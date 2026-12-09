@@ -1,0 +1,188 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+import 'widgets.dart';
+
+class HubTool {
+  const HubTool(this.label, this.icon, {this.ready = false});
+  final String label;
+  final IconData icon;
+  final bool ready;
+}
+
+/// All 19 approved hub tools (REFERENCE.md 2026-12-06), grouped.
+const hubToolGroups = <(String, List<HubTool>)>[
+  (
+    'المراقبة',
+    [
+      HubTool('التنبيهات', Icons.notifications_none),
+      HubTool('صحة السيرفرات', Icons.dns_outlined),
+      HubTool('نسخ التطبيق', Icons.system_update_alt),
+      HubTool('تقرير أسبوعي', Icons.event_note_outlined),
+    ],
+  ),
+  (
+    'التحكم بكل المحلات',
+    [
+      HubTool('رسائل وثيمات وإقفال', Icons.campaign_outlined),
+      HubTool('تجربة ميزة على محل', Icons.science_outlined),
+      HubTool('وضع قراءة بس', Icons.visibility_outlined),
+      HubTool('تأكيد بالبصمة', Icons.fingerprint),
+    ],
+  ),
+  (
+    'المحلات',
+    [
+      HubTool(
+        'لوحة مطوّر المحل',
+        Icons.admin_panel_settings_outlined,
+        ready: true,
+      ),
+      HubTool('محل جديد بكبسة', Icons.add_business_outlined),
+      HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined),
+      HubTool('نسخ احتياطي', Icons.backup_outlined),
+    ],
+  ),
+  (
+    'المال والتقارير',
+    [
+      HubTool('الدفعات والتذكير', Icons.payments_outlined),
+      HubTool('السجل والتصدير', Icons.receipt_long_outlined),
+      HubTool('تعدد العملات', Icons.currency_exchange),
+    ],
+  ),
+  (
+    'الحساب والأمان',
+    [
+      HubTool('بحث عام', Icons.search),
+      HubTool('موظفي الدعم', Icons.support_agent_outlined),
+      HubTool('شاشة الدخول', Icons.login, ready: true),
+      HubTool('بصمة و PIN', Icons.pin_outlined),
+    ],
+  ),
+];
+
+class ToolsSection extends StatelessWidget {
+  const ToolsSection({super.key, required this.onOpen});
+  final void Function(HubTool) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final wide = c.maxWidth > 700;
+        final groups = [
+          for (final (title, tools) in hubToolGroups)
+            Panel(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: HubColors.sage,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  GridView.count(
+                    crossAxisCount: 4,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: 0.72,
+                    children: [
+                      for (final t in tools)
+                        _ToolTile(t, onTap: () => onOpen(t)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ];
+        if (!wide) {
+          return Column(
+            children: [
+              for (final g in groups)
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: g),
+            ],
+          );
+        }
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final g in groups)
+              SizedBox(width: (c.maxWidth - 12) / 2, child: g),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ToolTile extends StatelessWidget {
+  const _ToolTile(this.t, {required this.onTap});
+  final HubTool t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: t.ready ? HubColors.line : null,
+              border: Border.all(
+                color: t.ready ? HubColors.line : HubColors.outline,
+                width: 1.4,
+              ),
+            ),
+            child: Icon(
+              t.icon,
+              color: t.ready ? HubColors.onSand : HubColors.line,
+              size: 26,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t.label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.25,
+              color: HubColors.text,
+            ),
+          ),
+          if (!t.ready)
+            const Text(
+              'قريباً',
+              style: TextStyle(fontSize: 11, color: HubColors.label),
+            ),
+        ],
+      ),
+    );
+  }
+}

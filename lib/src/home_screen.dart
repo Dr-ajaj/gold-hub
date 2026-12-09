@@ -5,6 +5,7 @@ import 'preview_data.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
+import 'tools_section.dart';
 import 'widgets.dart';
 
 /// List of shops registered in the hub.
@@ -234,6 +235,39 @@ class _HomeScreenState extends State<HomeScreen> {
                         childAspectRatio: 0.95,
                         children: [for (final s in shops) _tile(s), _addTile()],
                       );
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'الأدوات',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: HubColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ToolsSection(
+                    onOpen: (t) {
+                      if (t.label == 'لوحة مطوّر المحل' && shops.isNotEmpty) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ShopScreen(shop: shops.first, hub: widget.hub),
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: HubColors.line,
+                            content: Text(
+                              t.ready
+                                  ? '${t.label}: جاهز'
+                                  : '${t.label}: قريباً',
+                            ),
+                          ),
+                        );
+                      }
                     },
                   ),
                   const SizedBox(height: 24),
