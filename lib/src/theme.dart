@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Hub colours (approved 2026-12-06): flat, no gradients or glow.
-const _variant = String.fromEnvironment('VARIANT', defaultValue: 'cream');
-
 /// Light palette in the style of the approved reference: outlined pills,
-/// one soft panel, slate-blue filled button. Two previews: cream or beige page.
+/// one soft panel, slate-blue filled button. Approved 2026-12-09: cream page, beige panel.
 class HubColors {
   static const _beige = Color(0xFFE6DDCB);
   static const _cream = Color(0xFFF4F1DE);
-  static const bg = _variant == 'beige' ? _beige : _cream;
-  static const card = _variant == 'beige' ? _cream : _beige;
+  static const bg = _cream;
+  static const card = _beige;
   static const line = Color(0xFF415A77);
   static const outline = Color(0xFF8A97A8);
   static const sage = Color(0xFF778D7A);
