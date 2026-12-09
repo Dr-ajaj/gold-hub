@@ -5,6 +5,8 @@ import 'src/auth.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
 import 'src/login_screen.dart';
+import 'src/shop_link.dart';
+import 'src/shop_screen.dart';
 import 'src/theme.dart';
 
 Future<void> main() async {
@@ -38,8 +40,16 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: _signedIn
+      home: previewScreen.startsWith('shop')
+          ? ShopScreen(
+              shop: _previewShop,
+              hub: null,
+              initialTab: int.tryParse(previewScreen.substring(4)) ?? 0,
+            )
+          : _signedIn
           ? HomeScreen(
+              hub: widget.auth?.db,
+              preview: [_previewShop],
               onSignOut: () async {
                 await widget.auth?.signOut();
                 setState(() => _signedIn = false);
@@ -52,3 +62,5 @@ class _HubAppState extends State<HubApp> {
     );
   }
 }
+
+final _previewShop = HubShop('dar_dahab', 'دار دهب', 'SY', '', '');
