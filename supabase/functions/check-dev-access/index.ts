@@ -7,14 +7,18 @@
 // Token: Edge secret DEV_SUPABASE_PAT (developer's personal access token). It is
 // only sent to api.supabase.com and never stored or returned.
 //
-//   200      -> ok: denials = 0, unlocked
-//   403/404  -> denied: denials + 1, locked when denials >= 2
-//   401      -> token_error: nothing changes (my token's problem, not the shop's)
-//   other    -> error: nothing changes
+// Control first: the hub's own project (CONTROL_REF, in the developer's own org,
+// which the token must also cover). If the token can't read it, the token is the
+// problem (expired / revoked / Supabase down) and NOTHING changes for any shop.
+// With a working token, per shop:
+//   200          -> ok: denials = 0, unlocked
+//   401/403/404  -> denied: denials + 1, locked when denials >= 2
+//   other        -> error: nothing changes
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const LOCK_AFTER = 2;
+const CONTROL_REF = "izvrjdxmwscsieykrrgl"; // gold-hub itself
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -45,8 +49,7 @@ async function probe(ref: string, pat: string): Promise<{ kind: Kind; http: numb
     });
     await r.body?.cancel();
     const kind: Kind = r.status === 200 ? "ok"
-      : r.status === 403 || r.status === 404 ? "denied"
-      : r.status === 401 ? "token_error" : "error";
+      : r.status === 401 || r.status === 403 || r.status === 404 ? "denied" : "error";
     return { kind, http: r.status };
   } catch (_) {
     return { kind: "error", http: null };
@@ -61,6 +64,13 @@ Deno.serve(async (req) => {
 
   const pat = Deno.env.get("DEV_SUPABASE_PAT") ?? "";
   if (!pat) return json({ error: "no_token" }, 503);
+
+  const control = await probe(CONTROL_REF, pat);
+  if (control.kind !== "ok") {
+    await sql`update public.shop_access set status = 'token_error', last_http = ${control.http},
+      last_checked_at = now(), updated_at = now() where enabled`;
+    return json({ error: "token_error", http: control.http }, 503);
+  }
 
   const shops = await sql`select shop_id, project_ref, denials, locked from public.shop_access where enabled`;
   const out: unknown[] = [];
