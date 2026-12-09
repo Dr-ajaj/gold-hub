@@ -9,9 +9,16 @@ class HubAuth {
 
   Session? get session => db.auth.currentSession;
 
-  Future<String?> signIn(String email, String password, {bool remember = true}) async {
+  Future<String?> signIn(
+    String email,
+    String password, {
+    bool remember = true,
+  }) async {
     try {
-      await db.auth.signInWithPassword(email: email.trim().toLowerCase(), password: password);
+      await db.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();
       if (m.contains('invalid login')) return 'الإيميل أو كلمة السر غلط';
@@ -39,7 +46,8 @@ class HubAuth {
 
   /// Without «تذكّرني» the saved session is dropped at the next start.
   Future<void> applyRemember() async {
-    final keep = (await SharedPreferences.getInstance()).getBool('remember') ?? true;
+    final keep =
+        (await SharedPreferences.getInstance()).getBool('remember') ?? true;
     if (!keep && session != null) await db.auth.signOut();
   }
 

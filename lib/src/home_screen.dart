@@ -11,8 +11,17 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('قاعدة البيانات', style: TextStyle(fontWeight: FontWeight.w700)),
-        actions: [IconButton(tooltip: 'خروج', icon: const Icon(Icons.logout), onPressed: onSignOut)],
+        title: const Text(
+          'قاعدة البيانات',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'خروج',
+            icon: const Icon(Icons.logout),
+            onPressed: onSignOut,
+          ),
+        ],
       ),
       body: Center(
         child: Padding(
@@ -25,11 +34,24 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.storefront_outlined, size: 40, color: HubColors.sand),
+                    Icon(
+                      Icons.storefront_outlined,
+                      size: 40,
+                      color: HubColors.sand,
+                    ),
                     SizedBox(height: 12),
-                    Text('المحلات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text(
+                      'المحلات',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     SizedBox(height: 6),
-                    Text('لسا ما في محلات مربوطة', style: TextStyle(color: HubColors.label)),
+                    Text(
+                      'لسا ما في محلات مربوطة',
+                      style: TextStyle(color: HubColors.label),
+                    ),
                   ],
                 ),
               ),

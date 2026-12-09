@@ -39,11 +39,16 @@ class _HubAppState extends State<HubApp> {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: _signedIn
-          ? HomeScreen(onSignOut: () async {
-              await widget.auth?.signOut();
-              setState(() => _signedIn = false);
-            })
-          : LoginScreen(auth: widget.auth, onSignedIn: () => setState(() => _signedIn = true)),
+          ? HomeScreen(
+              onSignOut: () async {
+                await widget.auth?.signOut();
+                setState(() => _signedIn = false);
+              },
+            )
+          : LoginScreen(
+              auth: widget.auth,
+              onSignedIn: () => setState(() => _signedIn = true),
+            ),
     );
   }
 }
