@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'preview_data.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
@@ -24,13 +25,122 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<HubShop>> _shops = _load();
+  List<Map<String, dynamic>> _audit = [];
 
   Future<List<HubShop>> _load() async {
     final hub = widget.hub;
-    if (hub == null) return widget.preview;
+    if (hub == null) {
+      _audit = previewAudit;
+      return widget.preview;
+    }
     final rows = await hub.from('shops').select().order('created_at');
+    try {
+      _audit = List<Map<String, dynamic>>.from(
+        await hub
+            .from('audit_log')
+            .select()
+            .order('at', ascending: false)
+            .limit(8),
+      );
+    } catch (_) {}
     return [for (final r in rows) HubShop.fromRow(r)];
   }
+
+  String _actionAr(Object? a) => switch (a) {
+    'connect' => 'اتصال بالسيرفر',
+    'set_license' => 'تعديل الترخيص',
+    'set_pause' => 'إيقاف/تشغيل',
+    'set_owner_message' => 'رسالة للمالك',
+    'set_lock_grace' => 'مهلة',
+    'set_theme' => 'ثيم',
+    'set_block' => 'حظر موظف',
+    _ => '$a',
+  };
+
+  Widget _stat(String label, String value, IconData icon) => Expanded(
+    child: Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      child: Column(
+        children: [
+          Icon(icon, color: HubColors.line, size: 22),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: HubColors.label, fontSize: 13),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _tile(HubShop s) => InkWell(
+    borderRadius: BorderRadius.circular(28),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ShopScreen(shop: s, hub: widget.hub),
+      ),
+    ),
+    child: Panel(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: const BoxDecoration(
+              color: HubColors.line,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.storefront_outlined,
+              color: HubColors.onSand,
+              size: 28,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            s.name,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          PillTag(
+            s.country == 'SY'
+                ? 'سوريا'
+                : s.country == 'SA'
+                ? 'السعودية'
+                : s.country,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _addTile() => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: HubColors.outline, width: 1.4),
+    ),
+    child: const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.add, color: HubColors.line, size: 30),
+        SizedBox(height: 8),
+        Text('محل جديد', style: TextStyle(color: HubColors.label)),
+        Text(
+          '(قريباً)',
+          style: TextStyle(color: HubColors.label, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -62,89 +172,123 @@ class _HomeScreenState extends State<HomeScreen> {
           if (!snap.hasData)
             return const Center(child: CircularProgressIndicator());
           final shops = snap.data!;
+          final today = _audit.where((a) {
+            final d = DateTime.tryParse('${a['at']}')?.toLocal();
+            final n = DateTime.now();
+            return d != null &&
+                d.year == n.year &&
+                d.month == n.month &&
+                d.day == n.day;
+          }).length;
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: const BoxConstraints(maxWidth: 900),
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(
-                    'المحلات (${shops.length})',
-                    style: const TextStyle(
+                  Row(
+                    children: [
+                      _stat(
+                        'المحلات',
+                        '${shops.length}',
+                        Icons.storefront_outlined,
+                      ),
+                      const SizedBox(width: 10),
+                      _stat(
+                        'سوريا',
+                        '${shops.where((s) => s.country == 'SY').length}',
+                        Icons.place_outlined,
+                      ),
+                      const SizedBox(width: 10),
+                      _stat(
+                        'السعودية',
+                        '${shops.where((s) => s.country == 'SA').length}',
+                        Icons.place_outlined,
+                      ),
+                      const SizedBox(width: 10),
+                      _stat('عمليات اليوم', '$today', Icons.history),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'المحلات',
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: HubColors.text,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  if (shops.isEmpty)
-                    const Panel(
-                      child: Text(
-                        'لسا ما في محلات مربوطة',
-                        style: TextStyle(color: HubColors.label),
-                      ),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final cols = c.maxWidth > 700 ? 4 : 2;
+                      return GridView.count(
+                        crossAxisCount: cols,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 0.95,
+                        children: [for (final s in shops) _tile(s), _addTile()],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'آخر العمليات',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: HubColors.text,
                     ),
-                  for (final s in shops)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(28),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ShopScreen(shop: s, hub: widget.hub),
-                          ),
-                        ),
-                        child: Panel(
-                          child: Row(
+                  ),
+                  const SizedBox(height: 12),
+                  Panel(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 8,
+                    ),
+                    child: _audit.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: Text(
+                              'لسا ما في عمليات',
+                              style: TextStyle(color: HubColors.label),
+                            ),
+                          )
+                        : Column(
                             children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: const BoxDecoration(
-                                  color: HubColors.line,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.storefront_outlined,
-                                  color: HubColors.onSand,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.name,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700,
+                              for (final a in _audit)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.circle,
+                                        size: 8,
+                                        color: HubColors.sage,
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      s.country == 'SY'
-                                          ? 'سوريا'
-                                          : s.country == 'SA'
-                                          ? 'السعودية'
-                                          : s.country,
-                                      style: const TextStyle(
-                                        color: HubColors.label,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          '${_actionAr(a['action'])} · ${shops.where((s) => s.id == a['shop_id']).map((s) => s.name).firstOrNull ?? ''}',
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                      Text(
+                                        fmtDate(a['at']),
+                                        style: const TextStyle(
+                                          color: HubColors.label,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const Icon(
-                                Icons.chevron_left,
-                                color: HubColors.label,
-                              ),
                             ],
                           ),
-                        ),
-                      ),
-                    ),
+                  ),
                 ],
               ),
             ),

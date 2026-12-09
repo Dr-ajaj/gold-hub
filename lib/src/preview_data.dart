@@ -68,3 +68,12 @@ final previewEvents = <Map<String, dynamic>>[
     'at': '2026-12-09T12:02:00Z',
   },
 ];
+final previewAudit = <Map<String, dynamic>>[
+  {
+    'action': 'set_license',
+    'shop_id': 'dar_dahab',
+    'at': '2026-12-09T19:40:00Z',
+  },
+  {'action': 'set_theme', 'shop_id': 'dar_dahab', 'at': '2026-12-09T18:05:00Z'},
+  {'action': 'connect', 'shop_id': 'dar_dahab', 'at': '2026-12-08T10:00:00Z'},
+];
