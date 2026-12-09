@@ -186,28 +186,31 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Row(
-                    children: [
-                      _stat(
-                        'المحلات',
-                        '${shops.length}',
-                        Icons.storefront_outlined,
-                      ),
-                      const SizedBox(width: 10),
-                      _stat(
-                        'سوريا',
-                        '${shops.where((s) => s.country == 'SY').length}',
-                        Icons.place_outlined,
-                      ),
-                      const SizedBox(width: 10),
-                      _stat(
-                        'السعودية',
-                        '${shops.where((s) => s.country == 'SA').length}',
-                        Icons.place_outlined,
-                      ),
-                      const SizedBox(width: 10),
-                      _stat('عمليات اليوم', '$today', Icons.history),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _stat(
+                          'المحلات',
+                          '${shops.length}',
+                          Icons.storefront_outlined,
+                        ),
+                        const SizedBox(width: 10),
+                        _stat(
+                          'سوريا',
+                          '${shops.where((s) => s.country == 'SY').length}',
+                          Icons.place_outlined,
+                        ),
+                        const SizedBox(width: 10),
+                        _stat(
+                          'السعودية',
+                          '${shops.where((s) => s.country == 'SA').length}',
+                          Icons.place_outlined,
+                        ),
+                        const SizedBox(width: 10),
+                        _stat('عمليات اليوم', '$today', Icons.history),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
                   const Text(
