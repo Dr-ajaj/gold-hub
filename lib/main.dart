@@ -29,7 +29,7 @@ class HubApp extends StatefulWidget {
 }
 
 class _HubAppState extends State<HubApp> {
-  late bool _signedIn = previewScreen == 'home' || widget.auth?.session != null;
+  late bool _signedIn = (previewScreen == 'home' || previewScreen == 'update') || widget.auth?.session != null;
 
   @override
   Widget build(BuildContext context) {

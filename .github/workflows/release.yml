@@ -1,0 +1,129 @@
+name: Release
+
+# Builds every platform from the version in pubspec.yaml (x.y.z+build) and
+# publishes the download page, latest.json, the files and the PWA to the
+# public site under the hidden path (Dr-ajaj/dr-ajaj.github.io/h-7xurd54edw/).
+# Default = small (optional) update: the app shows a banner, never blocks.
+# Secrets (added by the owner in repo settings): SITE_TOKEN (push to the site
+# repo), ANDROID_KEY_SEED (same Android signing key every run).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: hub-release
+  cancel-in-progress: false
+
+env:
+  SITE_PATH: h-7xurd54edw
+  NAME: qaedat-albayanat
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          full=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          echo "version=${full%%+*}" >> "$GITHUB_OUTPUT"
+          echo "build=${full##*+}" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEY_SEED: ${{ secrets.ANDROID_KEY_SEED }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Release signing
+        run: |
+          if [ -z "$ANDROID_KEY_SEED" ]; then
+            echo "::error::ANDROID_KEY_SEED secret is missing (updates would not install over the old app)."; exit 1
+          fi
+          python3 -m pip install --quiet --break-system-packages cryptography >/dev/null 2>&1 || python3 -m pip install --quiet cryptography
+          python3 tool/derive_android_key.py "$RUNNER_TEMP"
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/$NAME-$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/*, if-no-files-found: error }
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Zip + installer
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          Compress-Archive -Path "$dir\*" -DestinationPath "out/$env:NAME-$env:VERSION-windows.zip" -Force
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+          & $iscc "/DAppName=Qaedat Albayanat" "/DAppVersion=$env:VERSION" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$env:NAME-$env:VERSION-setup" "/DAppId=goldhub" distribution/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/*, if-no-files-found: error }
+
+  web:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href "/$SITE_PATH/app/"
+      - run: find build/web -name '*.map' -delete
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: build/web, if-no-files-found: error }
+
+  publish:
+    needs: [prepare, android, windows, web]
+    runs-on: ubuntu-latest
+    env:
+      SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: art }
+      - name: Publish to the site
+        run: bash tool/publish_site.sh full
+      - name: Summary
+        run: echo "Published $VERSION ($BUILD) → https://dr-ajaj.github.io/$SITE_PATH/" >> "$GITHUB_STEP_SUMMARY"
+
+  # Separate and last: a macOS runner can wait a long time; the other
+  # platforms are already live by then.
+  macos:
+    needs: [prepare, publish]
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - run: mkdir -p art/macos && cd build/macos/Build/Products/Release && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/art/macos/$NAME-$VERSION-mac.zip"
+      - run: bash tool/publish_site.sh mac

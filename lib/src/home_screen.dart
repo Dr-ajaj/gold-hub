@@ -6,6 +6,7 @@ import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
 import 'tools_section.dart';
+import 'update/update_banner.dart';
 import 'widgets.dart';
 
 /// List of shops registered in the hub.
@@ -187,6 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  const UpdateBanner(),
                   IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
