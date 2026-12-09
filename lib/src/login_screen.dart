@@ -75,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(width: 36, height: 1, color: HubColors.line),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Icon(Icons.diamond_outlined, size: 14, color: HubColors.sand),
+                      child: Icon(Icons.diamond_outlined, size: 14, color: HubColors.sage),
                     ),
                     Container(width: 36, height: 1, color: HubColors.line),
                   ]),
@@ -171,7 +171,7 @@ class _PillField extends StatelessWidget {
           width: 72,
           height: 52,
           decoration: BoxDecoration(color: HubColors.line, borderRadius: BorderRadius.circular(999)),
-          child: Icon(icon, color: HubColors.text),
+          child: Icon(icon, color: HubColors.bg),
         ),
         const SizedBox(width: 14),
         Expanded(
