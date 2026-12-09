@@ -13,6 +13,7 @@ Future<void> main() async {
   if (previewScreen.isEmpty) {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
     auth = HubAuth(Supabase.instance.client);
+    await auth.applyRemember();
   }
   runApp(HubApp(auth: auth));
 }

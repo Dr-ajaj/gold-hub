@@ -25,7 +25,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.storefront_outlined, size: 40, color: HubColors.primary),
+                    Icon(Icons.storefront_outlined, size: 40, color: HubColors.sand),
                     SizedBox(height: 12),
                     Text('المحلات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 6),

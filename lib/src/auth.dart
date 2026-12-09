@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Signs in with e-mail + password, then asks the hub whether this account
@@ -8,7 +9,7 @@ class HubAuth {
 
   Session? get session => db.auth.currentSession;
 
-  Future<String?> signIn(String email, String password) async {
+  Future<String?> signIn(String email, String password, {bool remember = true}) async {
     try {
       await db.auth.signInWithPassword(email: email.trim().toLowerCase(), password: password);
     } on AuthException catch (e) {
@@ -23,6 +24,7 @@ class HubAuth {
       await db.auth.signOut();
       return 'هالحساب ما إله صلاحية';
     }
+    await (await SharedPreferences.getInstance()).setBool('remember', remember);
     return null;
   }
 
@@ -32,6 +34,21 @@ class HubAuth {
       return (r as Map)['developer'] == true;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Without «تذكّرني» the saved session is dropped at the next start.
+  Future<void> applyRemember() async {
+    final keep = (await SharedPreferences.getInstance()).getBool('remember') ?? true;
+    if (!keep && session != null) await db.auth.signOut();
+  }
+
+  Future<String?> sendReset(String email) async {
+    try {
+      await db.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      return null;
+    } catch (_) {
+      return 'ما زبط الإرسال، جرّب بعد شوي';
     }
   }
 

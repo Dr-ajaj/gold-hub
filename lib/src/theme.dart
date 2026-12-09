@@ -1,30 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Dark, flat colours (no gradients or glow). PREVIEW: awaiting approval.
+/// Hub colours (approved 2026-12-06): flat, no gradients or glow.
 class HubColors {
-  static const bg = Color(0xFF14110F);
-  static const card = Color(0xFF1E1A17);
-  static const line = Color(0xFF3A322C);
-  static const text = Color(0xFFF2ECE4);
-  static const label = Color(0xFFA8998C);
-  static const primary = Color(0xFFC9A44A);
-  static const onPrimary = Color(0xFF14110F);
-  static const danger = Color(0xFFD06A55);
+  static const bg = Color(0xFF0D1B2A);
+  static const card = Color(0xFF1B263B);
+  static const line = Color(0xFF415A77);
+  static const sage = Color(0xFF778D7A);
+  static const sand = Color(0xFFD4C4A8);
+  static const text = Color(0xFFF4F1DE);
+  static const label = Color(0xFFB9C2CF);
+  static const onSand = Color(0xFF0D1B2A);
+  static const danger = Color(0xFFE08A7A);
 }
 
 ThemeData hubTheme() {
   const font = 'IBM Plex Sans Arabic';
   final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(999));
-  OutlineInputBorder box(Color c) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c));
   return ThemeData(
     brightness: Brightness.dark,
     fontFamily: font,
     scaffoldBackgroundColor: HubColors.bg,
     colorScheme: const ColorScheme.dark(
       surface: HubColors.bg,
-      primary: HubColors.primary,
-      onPrimary: HubColors.onPrimary,
+      primary: HubColors.sand,
+      onPrimary: HubColors.onSand,
+      secondary: HubColors.sage,
       error: HubColors.danger,
     ),
     appBarTheme: const AppBarTheme(
@@ -38,38 +38,28 @@ ThemeData hubTheme() {
       color: HubColors.card,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: HubColors.line),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: HubColors.card,
-      labelStyle: const TextStyle(color: HubColors.label),
-      border: box(HubColors.line),
-      enabledBorder: box(HubColors.line),
-      focusedBorder: box(HubColors.primary),
-      errorBorder: box(HubColors.danger),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      side: const BorderSide(color: HubColors.line, width: 1.6),
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? HubColors.sage : null),
+      checkColor: const WidgetStatePropertyAll(HubColors.text),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: HubColors.primary,
-        foregroundColor: HubColors.onPrimary,
-        minimumSize: const Size.fromHeight(54),
+        backgroundColor: HubColors.sand,
+        foregroundColor: HubColors.onSand,
+        minimumSize: const Size.fromHeight(58),
         shape: pill,
         textStyle: const TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w700),
         elevation: 0,
       ),
     ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: HubColors.text,
-        minimumSize: const Size.fromHeight(54),
-        shape: pill,
-        side: const BorderSide(color: HubColors.line),
-        textStyle: const TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w500),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: HubColors.sand,
+        textStyle: const TextStyle(fontFamily: font, fontSize: 14, fontWeight: FontWeight.w500),
       ),
     ),
   );
