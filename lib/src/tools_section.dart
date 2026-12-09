@@ -10,7 +10,7 @@ class HubTool {
   final bool ready;
 }
 
-/// All 24 approved hub tools (REFERENCE.md 2026-12-06), grouped.
+/// All 29 approved hub tools (REFERENCE.md 2026-12-06), grouped.
 const hubToolGroups = <(String, List<HubTool>)>[
   (
     'المراقبة',
@@ -46,6 +46,8 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined),
       HubTool('نسخ احتياطي', Icons.backup_outlined),
     HubTool('سجل تغييرات النسخ', Icons.history_edu_outlined),
+    HubTool('عقود المحلات', Icons.description_outlined),
+    HubTool('رسائل الدعم', Icons.forum_outlined),
     ],
   ),
   (
@@ -54,6 +56,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('الدفعات والتذكير', Icons.payments_outlined),
       HubTool('السجل والتصدير', Icons.receipt_long_outlined),
       HubTool('تعدد العملات', Icons.currency_exchange),
+    HubTool('إحصائيات الاستعمال', Icons.insights_outlined),
     ],
   ),
   (
@@ -63,6 +66,8 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('موظفي الدعم', Icons.support_agent_outlined),
       HubTool('شاشة الدخول', Icons.login, ready: true),
       HubTool('بصمة و PIN', Icons.pin_outlined),
+    HubTool('قفل تلقائي', Icons.lock_clock_outlined),
+    HubTool('وضع ليلي', Icons.dark_mode_outlined),
     ],
   ),
 ];
