@@ -1,9 +1,14 @@
 name: Test builds
 
+# By hand only (decision 2026-12-10: save Actions minutes). Releases still
+# build every platform on push to main.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
+    inputs:
+      mac:
+        description: Build macOS too (counts ~10x minutes)
+        type: boolean
+        default: false
 
 jobs:
   android:
@@ -31,6 +36,7 @@ jobs:
         with: { name: gold-hub-windows, path: build/windows/x64/runner/Release }
 
   macos:
+    if: inputs.mac
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
