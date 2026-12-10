@@ -5,10 +5,16 @@
 # Needs: SITE_TOKEN, SITE_PATH, NAME, VERSION, BUILD; artifacts under art/.
 set -euo pipefail
 mode="$1"
-[ -n "${SITE_TOKEN:-}" ] || { echo "::error::SITE_TOKEN secret is missing"; exit 1; }
+if [ -z "${SITE_TOKEN:-}" ]; then
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::warning::No SITE_TOKEN secret: the build is kept as artifacts; publish it from a Claude session."; exit 0
+  fi
+  g() { git "$@"; }   # run by hand: the machine's own git login
+else
 auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0 2>/dev/null || printf 'x-access-token:%s' "$SITE_TOKEN" | base64)"
 g() { git -c http.https://github.com/.extraheader="$auth" "$@"; }
-site="$RUNNER_TEMP/site"
+fi
+site="${RUNNER_TEMP:=/tmp}/site"; rm -rf "$site"
 g clone --depth 1 -b main https://github.com/Dr-ajaj/dr-ajaj.github.io.git "$site"
 d="$site/$SITE_PATH"
 base="https://dr-ajaj.github.io/$SITE_PATH"

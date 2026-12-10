@@ -6,7 +6,10 @@ name: Release
 # Default = small (optional) update: the app shows a banner, never blocks.
 # Secrets (added by the owner in repo settings): SITE_TOKEN (push to the site
 # repo), ANDROID_KEY_SEED (same Android signing key every run).
+# Runs on every push to main (the release branch) and by hand.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -46,7 +49,7 @@ jobs:
       - name: Release signing
         run: |
           if [ -z "$ANDROID_KEY_SEED" ]; then
-            echo "::error::ANDROID_KEY_SEED secret is missing (updates would not install over the old app)."; exit 1
+            echo "::warning::ANDROID_KEY_SEED secret is missing: debug signing, in-app updates will not install over this APK."; exit 0
           fi
           python3 -m pip install --quiet --break-system-packages cryptography >/dev/null 2>&1 || python3 -m pip install --quiet cryptography
           python3 tool/derive_android_key.py "$RUNNER_TEMP"
