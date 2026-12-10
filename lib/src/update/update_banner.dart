@@ -75,7 +75,9 @@ class _UpdateBannerState extends State<UpdateBanner> {
                       ),
                       Text(
                         _error ?? 'الإصدار ${u.version}',
-                        textDirection: _error == null ? TextDirection.rtl : null,
+                        textDirection: _error == null
+                            ? TextDirection.rtl
+                            : null,
                         style: TextStyle(
                           color: _error == null
                               ? HubColors.label

@@ -1,0 +1,613 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'alerts.dart';
+import 'shop_link.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Links to every shop registered in the hub (saved developer sessions).
+Future<List<ShopLink>> _links(SupabaseClient hub, List<HubShop> shops) async =>
+    [for (final s in shops) ShopLink(s, hub)];
+
+/// Common frame of a tool screen: title, pull-to-refresh, centered column.
+class _ToolFrame extends StatelessWidget {
+  const _ToolFrame({
+    required this.title,
+    required this.children,
+    this.onRefresh,
+  });
+  final String title;
+  final List<Widget> children;
+  final Future<void> Function()? onRefresh;
+  @override
+  Widget build(BuildContext context) {
+    final list = ListView(
+      padding: const EdgeInsets.all(20),
+      children: children,
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: onRefresh == null
+              ? list
+              : RefreshIndicator(onRefresh: onRefresh!, child: list),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _empty(String t) => Panel(
+  child: Text(t, style: const TextStyle(color: HubColors.label)),
+);
+
+// ---------------------------------------------------------------- alerts
+
+class AlertsScreen extends StatefulWidget {
+  const AlertsScreen({
+    super.key,
+    this.hub,
+    this.shops = const [],
+    this.preview,
+  });
+  final SupabaseClient? hub;
+  final List<HubShop> shops;
+  final List<ShopSnapshot>? preview;
+  @override
+  State<AlertsScreen> createState() => _AlertsScreenState();
+}
+
+class _AlertsScreenState extends State<AlertsScreen> {
+  late Future<List<HubAlert>> _f = _load();
+
+  Future<List<HubAlert>> _load() async {
+    final snaps =
+        widget.preview ??
+        await Future.wait([
+          for (final l in await _links(widget.hub!, widget.shops))
+            snapshotOf(l),
+        ]);
+    final now = DateTime.now();
+    return [for (final s in snaps) ...alertsFor(s, now)]
+      ..sort((a, b) => a.level.index.compareTo(b.level.index));
+  }
+
+  Color _color(AlertLevel l) => switch (l) {
+    AlertLevel.danger => HubColors.danger,
+    AlertLevel.warning => HubColors.line,
+    AlertLevel.info => HubColors.sage,
+  };
+
+  String _levelAr(AlertLevel l) => switch (l) {
+    AlertLevel.danger => 'خطير',
+    AlertLevel.warning => 'انتباه',
+    AlertLevel.info => 'للعلم',
+  };
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<HubAlert>>(
+    future: _f,
+    builder: (context, snap) => _ToolFrame(
+      title: 'التنبيهات',
+      onRefresh: () async => setState(() => _f = _load()),
+      children: [
+        if (snap.hasError)
+          _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
+        else if (!snap.hasData)
+          const Center(child: CircularProgressIndicator())
+        else if (snap.data!.isEmpty)
+          _empty('كلشي تمام، ما في تنبيهات ✓')
+        else
+          for (final a in snap.data!)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _color(a.level),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            a.title,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${a.shopName} · ${a.detail}',
+                            style: const TextStyle(
+                              color: HubColors.label,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PillTag(_levelAr(a.level), color: _color(a.level)),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- versions
+
+class VersionsScreen extends StatefulWidget {
+  const VersionsScreen({
+    super.key,
+    this.hub,
+    this.shops = const [],
+    this.preview,
+  });
+  final SupabaseClient? hub;
+  final List<HubShop> shops;
+  final List<ShopSnapshot>? preview;
+  @override
+  State<VersionsScreen> createState() => _VersionsScreenState();
+}
+
+class _VersionsScreenState extends State<VersionsScreen> {
+  late Future<List<ShopSnapshot>> _f = _load();
+  Future<List<ShopSnapshot>> _load() async =>
+      widget.preview ??
+      await Future.wait([
+        for (final l in await _links(widget.hub!, widget.shops)) snapshotOf(l),
+      ]);
+
+  String _platformAr(Object? p) => switch ('$p') {
+    'android' => 'أندرويد',
+    'ios' => 'آيفون',
+    'windows' => 'ويندوز',
+    'web' => 'ويب',
+    'macos' => 'ماك',
+    _ => '—',
+  };
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<ShopSnapshot>>(
+    future: _f,
+    builder: (context, snap) => _ToolFrame(
+      title: 'نسخ التطبيق',
+      onRefresh: () async => setState(() => _f = _load()),
+      children: [
+        if (snap.hasError)
+          _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
+        else if (!snap.hasData)
+          const Center(child: CircularProgressIndicator())
+        else
+          for (final s in snap.data!) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, top: 4),
+              child: Row(
+                children: [
+                  Text(
+                    s.shopName,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (s.latestBuild > 0) PillTag('آخر نسخة: ${s.latestBuild}'),
+                ],
+              ),
+            ),
+            if (!s.connected)
+              _empty('مو متصل بسيرفر المحل')
+            else
+              Panel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 6,
+                ),
+                child: Column(
+                  children: [
+                    for (final p in s.presence.where((p) => p['build'] != null))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.circle,
+                              size: 9,
+                              color: p['online'] == true
+                                  ? HubColors.sage
+                                  : HubColors.outline,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${p['email']}',
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.right,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              _platformAr(p['platform']),
+                              style: const TextStyle(color: HubColors.label),
+                            ),
+                            const SizedBox(width: 10),
+                            PillTag(
+                              'نسخة ${p['build']}',
+                              color:
+                                  s.latestBuild > 0 &&
+                                      (p['build'] as num) < s.latestBuild
+                                  ? HubColors.danger
+                                  : HubColors.outline,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- search
+
+class SearchScreen extends StatefulWidget {
+  const SearchScreen({
+    super.key,
+    this.hub,
+    this.shops = const [],
+    this.preview,
+  });
+  final SupabaseClient? hub;
+  final List<HubShop> shops;
+
+  /// Preview rows: (shop name, member row).
+  final List<(String, Map<String, dynamic>)>? preview;
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  late final Future<List<(String, Map<String, dynamic>)>> _all = _load();
+  String _q = '';
+
+  Future<List<(String, Map<String, dynamic>)>> _load() async {
+    if (widget.preview != null) return widget.preview!;
+    final out = <(String, Map<String, dynamic>)>[];
+    for (final l in await _links(widget.hub!, widget.shops)) {
+      if (!await l.restore()) continue;
+      final lic = await l.license();
+      final id = lic?['shop_id'];
+      if (id == null) continue;
+      for (final m in await l.members('$id')) {
+        out.add((l.shop.name, m));
+      }
+    }
+    return out;
+  }
+
+  String _roleAr(Object? r) => switch ('$r') {
+    'owner' => 'مالك',
+    'manager' => 'مدير',
+    'sales' => 'مبيعات',
+    'viewer' => 'مشاهد',
+    _ => '$r',
+  };
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<(String, Map<String, dynamic>)>>(
+    future: _all,
+    builder: (context, snap) {
+      final q = _q.trim().toLowerCase();
+      final hits = [
+        for (final r in snap.data ?? const <(String, Map<String, dynamic>)>[])
+          if (q.isNotEmpty &&
+              ('${r.$2['email']} ${r.$2['name'] ?? ''}').toLowerCase().contains(
+                q,
+              ))
+            r,
+      ];
+      return _ToolFrame(
+        title: 'بحث عام',
+        children: [
+          TextField(
+            autofocus: true,
+            onChanged: (v) => setState(() => _q = v),
+            decoration: InputDecoration(
+              hintText: 'إيميل أو اسم موظف…',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: HubColors.card,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: const BorderSide(color: HubColors.outline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: const BorderSide(
+                  color: HubColors.outline,
+                  width: 1.4,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (snap.hasError)
+            _empty('ما زبط التحميل')
+          else if (!snap.hasData)
+            const Center(child: CircularProgressIndicator())
+          else if (q.isEmpty)
+            _empty('اكتب شي لتدوّر بكل المحلات (${snap.data!.length} حساب)')
+          else if (hits.isEmpty)
+            _empty('ما لقيت شي')
+          else
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              child: Column(
+                children: [
+                  for (final (shop, m) in hits)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${m['email']}',
+                                  textDirection: TextDirection.ltr,
+                                ),
+                                Text(
+                                  '$shop · ${_roleAr(m['role'])}',
+                                  style: const TextStyle(
+                                    color: HubColors.label,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (m['blocked_by_developer'] == true)
+                            const PillTag('محظور', color: HubColors.danger)
+                          else if (m['active'] == false)
+                            const PillTag('موقّف'),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+// ---------------------------------------------------------------- broadcast
+
+/// One tap for every connected shop: owner message, winter theme, pause.
+class BroadcastScreen extends StatefulWidget {
+  const BroadcastScreen({super.key, this.hub, this.shops = const []});
+  final SupabaseClient? hub;
+  final List<HubShop> shops;
+  @override
+  State<BroadcastScreen> createState() => _BroadcastScreenState();
+}
+
+class _BroadcastScreenState extends State<BroadcastScreen> {
+  final _msg = TextEditingController();
+  bool _busy = false;
+  String? _result;
+
+  @override
+  void dispose() {
+    _msg.dispose();
+    super.dispose();
+  }
+
+  Future<void> _all(
+    String title,
+    String body,
+    Future<void> Function(ShopLink l, String shopId) act,
+  ) async {
+    if (widget.hub == null) return;
+    if (!await confirmDialog(context, title, body)) return;
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    var ok = 0, skipped = 0;
+    for (final l in await _links(widget.hub!, widget.shops)) {
+      try {
+        if (!await l.restore()) {
+          skipped++;
+          continue;
+        }
+        final id = (await l.license())?['shop_id'];
+        if (id == null) {
+          skipped++;
+          continue;
+        }
+        await act(l, '$id');
+        ok++;
+      } catch (_) {
+        skipped++;
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _result =
+            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}';
+      });
+    }
+  }
+
+  Widget _section(String title, String note, List<Widget> actions) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            note,
+            style: const TextStyle(color: HubColors.label, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          ...actions,
+        ],
+      ),
+    ),
+  );
+
+  /// Two buttons of one row share the same height (rule: aligned rows).
+  Widget _pair(Widget a, Widget b) => Row(
+    children: [
+      Expanded(child: SizedBox(height: 50, child: a)),
+      const SizedBox(width: 10),
+      Expanded(child: SizedBox(height: 50, child: b)),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => _ToolFrame(
+    title: 'رسائل وثيمات وإقفال',
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(
+          'كل كبسة هون بتنطبق على كل المحلات المتصلة (${widget.shops.length}).',
+          style: const TextStyle(color: HubColors.label),
+        ),
+      ),
+      _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
+        TextField(
+          controller: _msg,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            hintText: 'نص الرسالة…',
+            filled: true,
+            fillColor: HubColors.bg,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(22),
+              borderSide: const BorderSide(color: HubColors.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(22),
+              borderSide: const BorderSide(
+                color: HubColors.outline,
+                width: 1.4,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _pair(
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'ابعت للكل؟',
+                    'الرسالة رح توصل لكل المحلات.',
+                    (l, id) => l.setOwnerMessage(id, _msg.text),
+                  ),
+            child: const Text('ابعت للكل'),
+          ),
+          OutlinePill(
+            'امسح الرسالة',
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'امسح الرسالة؟',
+                    'رح تنمسح الرسالة من كل المحلات.',
+                    (l, id) => l.setOwnerMessage(id, ''),
+                  ),
+          ),
+        ),
+      ]),
+      _section('الثيم الشتوي', 'بيتغيّر شكل تطبيق كل المحلات.', [
+        _pair(
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'شغّل الثيم للكل؟',
+                    'الثيم الشتوي رح يشتغل بكل المحلات.',
+                    (l, id) => l.setTheme(id, 'winter'),
+                  ),
+            child: const Text('شغّل للكل'),
+          ),
+          OutlinePill(
+            'طفّي للكل',
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'طفّي الثيم للكل؟',
+                    'رح يرجع الشكل العادي بكل المحلات.',
+                    (l, id) => l.setTheme(id, null),
+                  ),
+          ),
+        ),
+      ]),
+      _section('إقفال طوارئ', 'بيوقّف كل المحلات مؤقتاً لحتى ترجع تشغّلها.', [
+        _pair(
+          OutlinePill(
+            'وقّف الكل',
+            danger: true,
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'وقّف كل المحلات؟',
+                    'ولا محل رح يقدر يشتغل لحتى ترجع تشغّلهن.',
+                    (l, id) => l.setPaused(id, true),
+                  ),
+          ),
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _all(
+                    'شغّل كل المحلات؟',
+                    'رح يرجع كل محل يشتغل عادي.',
+                    (l, id) => l.setPaused(id, false),
+                  ),
+            child: const Text('شغّل الكل'),
+          ),
+        ),
+      ]),
+      if (_busy) const Center(child: CircularProgressIndicator()),
+      if (_result != null)
+        Panel(
+          child: Text(
+            _result!,
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
+        ),
+    ],
+  );
+}

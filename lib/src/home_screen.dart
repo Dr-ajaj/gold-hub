@@ -5,6 +5,7 @@ import 'preview_data.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
+import 'tool_screens.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
@@ -251,7 +252,35 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   ToolsSection(
                     onOpen: (t) {
-                      if (t.label == 'لوحة مطوّر المحل' && shops.isNotEmpty) {
+                      final hub = widget.hub;
+                      final prev = hub == null;
+                      final screen = switch (t.label) {
+                        'التنبيهات' => AlertsScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewSnapshots : null,
+                        ),
+                        'نسخ التطبيق' => VersionsScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewSnapshots : null,
+                        ),
+                        'بحث عام' => SearchScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewSearch : null,
+                        ),
+                        'رسائل وثيمات وإقفال' => BroadcastScreen(
+                          hub: hub,
+                          shops: shops,
+                        ),
+                        _ => null,
+                      };
+                      if (screen != null) {
+                        Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => screen));
+                      } else if (t.label == 'لوحة مطوّر المحل' &&
+                          shops.isNotEmpty) {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) =>

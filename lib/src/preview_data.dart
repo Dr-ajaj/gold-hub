@@ -1,4 +1,6 @@
 // Sample data for screenshots only (--dart-define=PREVIEW=...). Not real customers.
+import 'alerts.dart';
+
 final previewLicense = <String, dynamic>{
   'shop_id': 'dar_dahab',
   'type': 'until',
@@ -76,4 +78,97 @@ final previewAudit = <Map<String, dynamic>>[
   },
   {'action': 'set_theme', 'shop_id': 'dar_dahab', 'at': '2026-12-09T18:05:00Z'},
   {'action': 'connect', 'shop_id': 'dar_dahab', 'at': '2026-12-08T10:00:00Z'},
+];
+
+// Alerts / versions / search previews (fake data, screenshots only).
+final previewSnapshots = <ShopSnapshot>[
+  ShopSnapshot(
+    shopName: 'دار دهب',
+    license: {
+      'type': 'until',
+      'until': DateTime.now().add(const Duration(days: 9)).toIso8601String(),
+      'active': true,
+    },
+    presence: [
+      {
+        'email': 'owner@example.com',
+        'build': 25,
+        'platform': 'android',
+        'online': true,
+        'last_seen': DateTime.now().toIso8601String(),
+      },
+      {
+        'email': 'staff1@example.com',
+        'build': 23,
+        'platform': 'ios',
+        'online': false,
+        'last_seen': DateTime.now()
+            .subtract(const Duration(hours: 5))
+            .toIso8601String(),
+      },
+      {
+        'email': 'staff2@example.com',
+        'build': 25,
+        'platform': 'windows',
+        'online': false,
+        'last_seen': DateTime.now()
+            .subtract(const Duration(days: 1))
+            .toIso8601String(),
+      },
+    ],
+    pending: [
+      {'email': 'new@example.com'},
+      {'email': 'new2@example.com'},
+    ],
+    authEvents: [
+      for (var i = 0; i < 6; i++)
+        {
+          'outcome': 'denied_not_member',
+          'at': DateTime.now().subtract(Duration(hours: i)).toIso8601String(),
+        },
+    ],
+    latestBuild: 25,
+  ),
+  ShopSnapshot(
+    shopName: 'محل تجربة',
+    license: {
+      'type': 'until',
+      'until': DateTime.now()
+          .subtract(const Duration(days: 2))
+          .toIso8601String(),
+      'active': true,
+    },
+    presence: [
+      {
+        'email': 'test@example.com',
+        'build': 25,
+        'platform': 'web',
+        'online': false,
+        'last_seen': DateTime.now()
+            .subtract(const Duration(days: 4))
+            .toIso8601String(),
+      },
+    ],
+    priceHealth: [
+      {'alert': true},
+    ],
+    latestBuild: 25,
+  ),
+];
+final previewSearch = <(String, Map<String, dynamic>)>[
+  ('دار دهب', {'email': 'owner@example.com', 'role': 'owner', 'active': true}),
+  ('دار دهب', {'email': 'staff1@example.com', 'role': 'sales', 'active': true}),
+  (
+    'دار دهب',
+    {
+      'email': 'staff2@example.com',
+      'role': 'sales',
+      'active': true,
+      'blocked_by_developer': true,
+    },
+  ),
+  (
+    'محل تجربة',
+    {'email': 'staff@test.example.com', 'role': 'manager', 'active': true},
+  ),
 ];

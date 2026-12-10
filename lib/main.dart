@@ -7,7 +7,9 @@ import 'src/home_screen.dart';
 import 'src/login_screen.dart';
 import 'src/shop_link.dart';
 import 'src/shop_screen.dart';
+import 'src/preview_data.dart';
 import 'src/theme.dart';
+import 'src/tool_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +31,9 @@ class HubApp extends StatefulWidget {
 }
 
 class _HubAppState extends State<HubApp> {
-  late bool _signedIn = (previewScreen == 'home' || previewScreen == 'update') || widget.auth?.session != null;
+  late bool _signedIn =
+      (previewScreen == 'home' || previewScreen == 'update') ||
+      widget.auth?.session != null;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,15 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: previewScreen.startsWith('shop')
+      home: previewScreen == 'alerts'
+          ? AlertsScreen(preview: previewSnapshots)
+          : previewScreen == 'versions'
+          ? VersionsScreen(preview: previewSnapshots)
+          : previewScreen == 'search'
+          ? SearchScreen(preview: previewSearch)
+          : previewScreen == 'broadcast'
+          ? BroadcastScreen(shops: [_previewShop])
+          : previewScreen.startsWith('shop')
           ? ShopScreen(
               shop: _previewShop,
               hub: null,

@@ -32,8 +32,7 @@ Future<void> installHubUpdate(
   final file = File(
     '${dir.path}${Platform.pathSeparator}${Uri.parse(url).pathSegments.last}',
   );
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final res = await (await client.getUrl(Uri.parse(url))).close();
     if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');

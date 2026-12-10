@@ -111,6 +111,18 @@ class ShopLink {
       _list(await db.rpc('admin_members', params: {'p_shop': shopId}));
   Future<List<Map<String, dynamic>>> presence() async =>
       _list(await db.rpc('admin_presence'));
+  Future<List<Map<String, dynamic>>> pendingUsers() async =>
+      _list(await db.rpc('admin_pending_users'));
+
+  /// Server price fetch health (shops on 1.3.11+; empty when missing).
+  Future<List<Map<String, dynamic>>> priceHealth() async {
+    try {
+      return _list(await db.rpc('admin_price_health'));
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<Map<String, dynamic>>> authEvents() async => _list(
     await db
         .from('auth_events')
