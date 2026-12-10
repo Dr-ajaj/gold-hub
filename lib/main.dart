@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'src/auth.dart';
+import 'src/auto_lock.dart';
+import 'src/hub_prefs.dart';
+import 'src/tool_screens_3.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
 import 'src/login_screen.dart';
@@ -12,8 +15,17 @@ import 'src/theme.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
 
+/// Preview screen name (build flag, or ?p= in the «gallery» preview build).
+String _pv = '';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await HubPrefs.load();
+  _pv = previewScreen == 'gallery'
+      ? (Uri.base.queryParameters['p'] ?? 'home')
+      : previewScreen;
+  if (_pv.startsWith('dark')) HubPrefs.dark = true;
+  HubColors.apply(HubPrefs.dark);
   HubAuth? auth;
   if (previewScreen.isEmpty) {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
@@ -33,53 +45,103 @@ class HubApp extends StatefulWidget {
 
 class _HubAppState extends State<HubApp> {
   late bool _signedIn =
-      (previewScreen == 'home' || previewScreen == 'update') ||
-      widget.auth?.session != null;
+      (_pv.endsWith('home') || _pv == 'update') || widget.auth?.session != null;
+
+  int _themeGen = 0;
+  void _retheme() => setState(() {
+    HubColors.apply(HubPrefs.dark);
+    _themeGen++;
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = _pv.startsWith('dark')
+        ? _pv.substring(4).replaceFirst('_', '')
+        : _pv;
     return MaterialApp(
+      key: ValueKey(_themeGen),
       title: 'قاعدة البيانات',
       debugShowCheckedModeBanner: false,
       theme: hubTheme(),
+      builder: (context, child) =>
+          AutoLock(auth: widget.auth, child: child ?? const SizedBox()),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: previewScreen == 'alerts'
+      home: p == 'health'
+          ? ServerHealthScreen(preview: previewLive())
+          : p == 'score'
+          ? HealthScoreScreen(preview: previewLive())
+          : p == 'compare'
+          ? CompareScreen(preview: (previewLive(), previewBilling.$2))
+          : p == 'usage'
+          ? UsageScreen(preview: previewLive())
+          : p == 'weekly'
+          ? WeeklyReportScreen(preview: previewReport())
+          : p == 'newshop'
+          ? NewShopScreen()
+          : p == 'backup'
+          ? BackupScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewBackups,
+            )
+          : p == 'changelog'
+          ? ChangelogScreen(preview: previewChangelog)
+          : p == 'contracts'
+          ? ContractsScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewContracts(),
+            )
+          : p == 'map'
+          ? ShopsMapScreen(shops: [for (final x in previewLive()) x.shop])
+          : p == 'fx'
+          ? CurrenciesScreen(preview: (previewRates, previewBilling.$2))
+          : p == 'team'
+          ? TeamScreen(preview: previewTeam)
+          : p == 'pilot'
+          ? PilotScreen(shops: [_previewShop, _previewShop2])
+          : p == 'maint'
+          ? MaintenanceScreen(shops: [_previewShop, _previewShop2])
+          : p == 'settings'
+          ? HubSettingsScreen(onTheme: _retheme)
+          : p == 'export'
+          ? ExportScreen()
+          : p == 'alerts'
           ? AlertsScreen(preview: previewSnapshots)
-          : previewScreen == 'versions'
+          : p == 'versions'
           ? VersionsScreen(preview: previewSnapshots)
-          : previewScreen == 'search'
+          : p == 'search'
           ? SearchScreen(preview: previewSearch)
-          : previewScreen == 'payments'
+          : p == 'payments'
           ? PaymentsScreen(
               shops: [_previewShop, _previewShop2],
               preview: previewBilling,
             )
-          : previewScreen == 'notes'
+          : p == 'notes'
           ? NotesScreen(
               shops: [_previewShop, _previewShop2],
               preview: previewNotes,
             )
-          : previewScreen == 'templates'
+          : p == 'templates'
           ? TemplatesScreen(preview: previewTemplates)
-          : previewScreen == 'audit'
+          : p == 'audit'
           ? AuditScreen(
               shops: [_previewShop, _previewShop2],
               preview: previewAudit,
             )
-          : previewScreen == 'broadcast'
+          : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop])
-          : previewScreen.startsWith('shop')
+          : p.startsWith('shop')
           ? ShopScreen(
               shop: _previewShop,
               hub: null,
-              initialTab: int.tryParse(previewScreen.substring(4)) ?? 0,
+              initialTab: int.tryParse(p.substring(4)) ?? 0,
             )
           : _signedIn
           ? HomeScreen(
               hub: widget.auth?.db,
               preview: [_previewShop],
+              onTheme: _retheme,
               onSignOut: () async {
                 await widget.auth?.signOut();
                 setState(() => _signedIn = false);

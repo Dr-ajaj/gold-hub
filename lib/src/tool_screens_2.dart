@@ -8,45 +8,45 @@ import 'widgets.dart';
 
 // Hub-only tools (tables in the hub's own server, migration v003).
 
-class _Frame extends StatelessWidget {
-  const _Frame(this.title, this.children, {this.action});
+class ToolFrame2 extends StatelessWidget {
+  ToolFrame2(this.title, this.children, {this.action});
   final String title;
   final List<Widget> children;
   final Widget? action;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
     ),
     body: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
-        child: ListView(padding: const EdgeInsets.all(20), children: children),
+        constraints: BoxConstraints(maxWidth: 900),
+        child: ListView(padding: EdgeInsets.all(20), children: children),
       ),
     ),
     floatingActionButton: action,
   );
 }
 
-Widget _muted(String t) =>
-    Text(t, style: const TextStyle(color: HubColors.label, fontSize: 13));
+Widget muted(String t) =>
+    Text(t, style: TextStyle(color: HubColors.label, fontSize: 13));
 
-InputDecoration _pillInput(String hint) => InputDecoration(
+InputDecoration pillInput(String hint) => InputDecoration(
   hintText: hint,
   filled: true,
   fillColor: HubColors.bg,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(22),
-    borderSide: const BorderSide(color: HubColors.outline),
+    borderSide: BorderSide(color: HubColors.outline),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(22),
-    borderSide: const BorderSide(color: HubColors.outline, width: 1.4),
+    borderSide: BorderSide(color: HubColors.outline, width: 1.4),
   ),
 );
 
 /// Small form dialog: returns the typed values or null.
-Future<List<String>?> _ask(
+Future<List<String>?> askForm(
   BuildContext context,
   String title,
   List<String> hints, {
@@ -66,10 +66,10 @@ Future<List<String>?> _ask(
         children: [
           for (var i = 0; i < hints.length; i++)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(bottom: 10),
               child: TextField(
                 controller: cs[i],
-                decoration: _pillInput(hints[i]),
+                decoration: pillInput(hints[i]),
                 maxLines: hints[i].startsWith('نص') ? 4 : 1,
               ),
             ),
@@ -78,12 +78,12 @@ Future<List<String>?> _ask(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('إلغاء'),
+          child: Text('إلغاء'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(110, 46)),
+          style: FilledButton.styleFrom(minimumSize: Size(110, 46)),
           onPressed: () => Navigator.pop(c, true),
-          child: const Text('حفظ'),
+          child: Text('حفظ'),
         ),
       ],
     ),
@@ -95,17 +95,12 @@ Future<List<String>?> _ask(
   return ok == true ? v : null;
 }
 
-String _day(Object? v) => '${v ?? '—'}'.split('T').first;
+String dayOf(Object? v) => '${v ?? '—'}'.split('T').first;
 
 // ---------------------------------------------------------------- payments
 
 class PaymentsScreen extends StatefulWidget {
-  const PaymentsScreen({
-    super.key,
-    this.hub,
-    this.shops = const [],
-    this.preview,
-  });
+  PaymentsScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
 
@@ -135,7 +130,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   }
 
   Future<void> _addPayment(HubShop s, Map<String, dynamic>? bill) async {
-    final v = await _ask(
+    if (blockedByReadOnly(context)) return;
+    final v = await askForm(
       context,
       'دفعة جديدة · ${s.name}',
       ['المبلغ', 'العملة', 'ملاحظة (مثلاً: اشتراك كانون الثاني)'],
@@ -158,6 +154,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   }
 
   Future<void> _editDue(HubShop s, Map<String, dynamic>? bill) async {
+    if (blockedByReadOnly(context)) return;
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime.tryParse('${bill?['next_due']}') ?? DateTime.now(),
@@ -165,7 +162,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       lastDate: DateTime(2035),
     );
     if (picked == null || !mounted) return;
-    final v = await _ask(
+    final v = await askForm(
       context,
       'المبلغ المعتاد · ${s.name}',
       ['المبلغ', 'العملة'],
@@ -174,7 +171,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     if (v == null || widget.hub == null) return;
     await widget.hub!.from('billing').upsert({
       'shop_id': s.id,
-      'next_due': _day(picked.toIso8601String()),
+      'next_due': dayOf(picked.toIso8601String()),
       'amount': double.tryParse(v[0]),
       'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -187,15 +184,15 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     future: _f,
     builder: (context, snap) {
       if (!snap.hasData) {
-        return _Frame('الدفعات والتذكير', [
+        return ToolFrame2('الدفعات والتذكير', [
           snap.hasError
-              ? Panel(child: _muted('ما زبط التحميل'))
-              : const Center(child: CircularProgressIndicator()),
+              ? Panel(child: muted('ما زبط التحميل'))
+              : Center(child: CircularProgressIndicator()),
         ]);
       }
       final (bills, pays) = snap.data!;
       final today = DateTime.now();
-      return _Frame('الدفعات والتذكير', [
+      return ToolFrame2('الدفعات والتذكير', [
         for (final s in widget.shops)
           ...() {
             final bill = bills.where((b) => b['shop_id'] == s.id).firstOrNull;
@@ -218,12 +215,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       children: [
                         Text(
                           s.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const Spacer(),
+                        Spacer(),
                         if (days != null)
                           PillTag(
                             days < 0
@@ -239,35 +236,35 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    _muted(
+                    SizedBox(height: 4),
+                    muted(
                       due == null
                           ? 'ما في موعد دفعة محدد'
-                          : 'الدفعة الجاية: ${_day(bill?['next_due'])} · ${bill?['amount'] ?? '—'} ${bill?['currency'] ?? ''}',
+                          : 'الدفعة الجاية: ${dayOf(bill?['next_due'])} · ${bill?['amount'] ?? '—'} ${bill?['currency'] ?? ''}',
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     for (final p in mine)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: EdgeInsets.symmetric(vertical: 4),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.check_circle_outline,
                               size: 18,
                               color: HubColors.sage,
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '${p['amount']} ${p['currency']}${(p['period_note'] ?? '').toString().isEmpty ? '' : ' · ${p['period_note']}'}',
                               ),
                             ),
-                            _muted(_day(p['paid_on'])),
+                            muted(dayOf(p['paid_on'])),
                           ],
                         ),
                       ),
-                    if (mine.isEmpty) _muted('لسا ما في دفعات مسجّلة'),
-                    const SizedBox(height: 12),
+                    if (mine.isEmpty) muted('لسا ما في دفعات مسجّلة'),
+                    SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -275,11 +272,11 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             height: 50,
                             child: FilledButton(
                               onPressed: () => _addPayment(s, bill),
-                              child: const Text('سجّل دفعة'),
+                              child: Text('سجّل دفعة'),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         Expanded(
                           child: SizedBox(
                             height: 50,
@@ -294,7 +291,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
             ];
           }(),
       ]);
@@ -305,7 +302,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 // ---------------------------------------------------------------- notes
 
 class NotesScreen extends StatefulWidget {
-  const NotesScreen({super.key, this.hub, this.shops = const [], this.preview});
+  NotesScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<Map<String, dynamic>>? preview;
@@ -323,7 +320,7 @@ class _NotesScreenState extends State<NotesScreen> {
   Future<List<Map<String, dynamic>>> _load() async {
     if (widget.preview != null) return widget.preview!;
     final s = _shop;
-    if (s == null) return const [];
+    if (s == null) return [];
     return List<Map<String, dynamic>>.from(
       await widget.hub!
           .from('shop_notes')
@@ -334,6 +331,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _add() async {
+    if (blockedByReadOnly(context)) return;
     final t = _c.text.trim();
     if (t.isEmpty || widget.hub == null || _shop == null) return;
     await widget.hub!.from('shop_notes').insert({
@@ -351,7 +349,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => _Frame('ملاحظات وتواصل', [
+  Widget build(BuildContext context) => ToolFrame2('ملاحظات وتواصل', [
     PillTabs(
       labels: [for (final s in widget.shops) s.name],
       index: _i,
@@ -360,39 +358,37 @@ class _NotesScreenState extends State<NotesScreen> {
         _f = _load();
       }),
     ),
-    const SizedBox(height: 14),
+    SizedBox(height: 14),
     TextField(
       controller: _c,
       minLines: 2,
       maxLines: 4,
-      decoration: _pillInput('ملاحظة جديدة: اتصال، طلب، شي لازم تتذكره…'),
+      decoration: pillInput('ملاحظة جديدة: اتصال، طلب، شي لازم تتذكره…'),
     ),
-    const SizedBox(height: 10),
+    SizedBox(height: 10),
     SizedBox(
       height: 50,
-      child: FilledButton(onPressed: _add, child: const Text('ضيف الملاحظة')),
+      child: FilledButton(onPressed: _add, child: Text('ضيف الملاحظة')),
     ),
-    const SizedBox(height: 16),
+    SizedBox(height: 16),
     FutureBuilder<List<Map<String, dynamic>>>(
       future: _f,
       builder: (context, snap) {
-        if (!snap.hasData)
-          return const Center(child: CircularProgressIndicator());
-        if (snap.data!.isEmpty)
-          return Panel(child: _muted('لسا ما في ملاحظات'));
+        if (!snap.hasData) return Center(child: CircularProgressIndicator());
+        if (snap.data!.isEmpty) return Panel(child: muted('لسا ما في ملاحظات'));
         return Column(
           children: [
             for (final n in snap.data!)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: 10),
                 child: Panel(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('${n['body']}'),
-                      const SizedBox(height: 6),
-                      _muted(fmtDate(n['created_at'])),
+                      SizedBox(height: 6),
+                      muted(fmtDate(n['created_at'])),
                     ],
                   ),
                 ),
@@ -407,7 +403,7 @@ class _NotesScreenState extends State<NotesScreen> {
 // ---------------------------------------------------------------- templates
 
 class TemplatesScreen extends StatefulWidget {
-  const TemplatesScreen({super.key, this.hub, this.preview});
+  TemplatesScreen({super.key, this.hub, this.preview});
   final SupabaseClient? hub;
   final List<Map<String, dynamic>>? preview;
   @override
@@ -426,10 +422,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       widget.preview ?? await loadTemplates(widget.hub!);
 
   Future<void> _edit([Map<String, dynamic>? t]) async {
-    final v = await _ask(context, t == null ? 'قالب جديد' : 'تعديل القالب', [
+    if (blockedByReadOnly(context)) return;
+    final v = await askForm(context, t == null ? 'قالب جديد' : 'تعديل القالب', [
       'العنوان',
       'نص الرسالة',
-    ], initial: t == null ? const [] : ['${t['title']}', '${t['body']}']);
+    ], initial: t == null ? [] : ['${t['title']}', '${t['body']}']);
     if (v == null || v[0].isEmpty || v[1].isEmpty || widget.hub == null) return;
     final row = {'title': v[0], 'body': v[1]};
     if (t == null) {
@@ -441,6 +438,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> t) async {
+    if (blockedByReadOnly(context)) return;
     if (widget.hub == null ||
         !await confirmDialog(context, 'احذف القالب؟', '${t['title']}')) {
       return;
@@ -450,48 +448,47 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => _Frame('قوالب الرسائل', [
-    _muted('القوالب بتطلع بشاشة «رسائل وثيمات وإقفال» لتبعتها بكبسة.'),
-    const SizedBox(height: 12),
+  Widget build(BuildContext context) => ToolFrame2('قوالب الرسائل', [
+    muted('القوالب بتطلع بشاشة «رسائل وثيمات وإقفال» لتبعتها بكبسة.'),
+    SizedBox(height: 12),
     SizedBox(
       height: 50,
-      child: FilledButton(onPressed: _edit, child: const Text('قالب جديد')),
+      child: FilledButton(onPressed: _edit, child: Text('قالب جديد')),
     ),
-    const SizedBox(height: 16),
+    SizedBox(height: 16),
     FutureBuilder<List<Map<String, dynamic>>>(
       future: _f,
       builder: (context, snap) {
-        if (!snap.hasData)
-          return const Center(child: CircularProgressIndicator());
-        if (snap.data!.isEmpty) return Panel(child: _muted('لسا ما في قوالب'));
+        if (!snap.hasData) return Center(child: CircularProgressIndicator());
+        if (snap.data!.isEmpty) return Panel(child: muted('لسا ما في قوالب'));
         return Column(
           children: [
             for (final t in snap.data!)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: 10),
                 child: Panel(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 10),
+                  padding: EdgeInsets.fromLTRB(18, 14, 10, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
                         '${t['title']}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      _muted('${t['body']}'),
+                      muted('${t['body']}'),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           TextButton(
                             onPressed: () => _edit(t),
-                            child: const Text('تعديل'),
+                            child: Text('تعديل'),
                           ),
                           TextButton(
                             style: TextButton.styleFrom(
                               foregroundColor: HubColors.danger,
                             ),
                             onPressed: () => _delete(t),
-                            child: const Text('حذف'),
+                            child: Text('حذف'),
                           ),
                         ],
                       ),
@@ -509,7 +506,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 // ---------------------------------------------------------------- audit log
 
 class AuditScreen extends StatefulWidget {
-  const AuditScreen({super.key, this.hub, this.shops = const [], this.preview});
+  AuditScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<Map<String, dynamic>>? preview;
@@ -560,16 +557,16 @@ class _AuditScreenState extends State<AuditScreen> {
     builder: (context, snap) {
       final names = {for (final s in widget.shops) s.id: s.name};
       final rows = [
-        for (final r in snap.data ?? const <Map<String, dynamic>>[])
+        for (final r in snap.data ?? <Map<String, dynamic>>[])
           if (_i == 0 || r['shop_id'] == widget.shops[_i - 1].id) r,
       ];
-      return _Frame('السجل والتصدير', [
+      return ToolFrame2('السجل والتصدير', [
         PillTabs(
           labels: ['الكل', for (final s in widget.shops) s.name],
           index: _i,
           onTap: (i) => setState(() => _i = i),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         SizedBox(
           height: 50,
           child: OutlinePill(
@@ -593,33 +590,29 @@ class _AuditScreenState extends State<AuditScreen> {
                   },
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         if (!snap.hasData)
-          const Center(child: CircularProgressIndicator())
+          Center(child: CircularProgressIndicator())
         else if (rows.isEmpty)
-          Panel(child: _muted('لسا ما في عمليات'))
+          Panel(child: muted('لسا ما في عمليات'))
         else
           Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
             child: Column(
               children: [
                 for (final r in rows)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.circle,
-                          size: 8,
-                          color: HubColors.sage,
-                        ),
-                        const SizedBox(width: 10),
+                        Icon(Icons.circle, size: 8, color: HubColors.sage),
+                        SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             '${auditActionAr(r['action'])} · ${names[r['shop_id']] ?? ''}',
                           ),
                         ),
-                        _muted(fmtDate(r['at'])),
+                        muted(fmtDate(r['at'])),
                       ],
                     ),
                   ),

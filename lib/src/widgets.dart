@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'hub_prefs.dart';
 import 'theme.dart';
 
 /// Soft rounded panel (same as the sign-in panel).
 class Panel extends StatelessWidget {
-  const Panel({
+  Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
@@ -24,18 +25,14 @@ class Panel extends StatelessWidget {
 
 /// Thin outlined pill (tags, secondary buttons).
 class PillTag extends StatelessWidget {
-  const PillTag(
-    this.text, {
-    super.key,
-    this.color = HubColors.outline,
-    this.filled = false,
-  });
+  PillTag(this.text, {super.key, Color? color, this.filled = false})
+    : color = color ?? HubColors.outline;
   final String text;
   final Color color;
   final bool filled;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(
       color: filled ? color : null,
       borderRadius: BorderRadius.circular(999),
@@ -52,7 +49,7 @@ class PillTag extends StatelessWidget {
 }
 
 class OutlinePill extends StatelessWidget {
-  const OutlinePill(
+  OutlinePill(
     this.text, {
     super.key,
     required this.onPressed,
@@ -70,17 +67,17 @@ class OutlinePill extends StatelessWidget {
         color: danger ? HubColors.danger : HubColors.outline,
         width: 1.4,
       ),
-      shape: const StadiumBorder(),
-      minimumSize: const Size(0, 46),
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: StadiumBorder(),
+      minimumSize: Size(0, 46),
+      padding: EdgeInsets.symmetric(horizontal: 20),
     ),
-    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
+    child: Text(text, style: TextStyle(fontWeight: FontWeight.w500)),
   );
 }
 
 /// Row of pill tabs (one filled = selected).
 class PillTabs extends StatelessWidget {
-  const PillTabs({
+  PillTabs({
     super.key,
     required this.labels,
     required this.index,
@@ -96,15 +93,12 @@ class PillTabs extends StatelessWidget {
       children: [
         for (var i = 0; i < labels.length; i++)
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
+            padding: EdgeInsetsDirectional.only(end: 8),
             child: InkWell(
               borderRadius: BorderRadius.circular(999),
               onTap: () => onTap(i),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 decoration: BoxDecoration(
                   color: i == index ? HubColors.line : null,
                   borderRadius: BorderRadius.circular(999),
@@ -150,13 +144,29 @@ Future<bool> confirmDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('إلغاء'),
+            child: Text('إلغاء'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('تأكيد'),
+            child: Text('تأكيد'),
           ),
         ],
       ),
     ) ??
     false;
+
+/// True (and tells the user) when read-only mode blocks a change.
+bool blockedByReadOnly(BuildContext context) {
+  if (!HubPrefs.readOnly) return false;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      backgroundColor: HubColors.line,
+      content: Text(
+        HubPrefs.admin
+            ? 'وضع قراءة بس شغّال: طفّيه من «وضع قراءة بس» لتعدّل'
+            : 'حساب دعم: قراءة بس',
+      ),
+    ),
+  );
+  return true;
+}

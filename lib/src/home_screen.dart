@@ -7,20 +7,24 @@ import 'shop_screen.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
+import 'tool_screens_3.dart';
+import 'hub_prefs.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
 
 /// List of shops registered in the hub.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({
+  HomeScreen({
     super.key,
     required this.hub,
     required this.onSignOut,
+    this.onTheme,
     this.preview = const [],
   });
   final SupabaseClient? hub;
   final VoidCallback onSignOut;
+  final VoidCallback? onTheme;
   final List<HubShop> preview;
 
   @override
@@ -29,7 +33,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<HubShop>> _shops = _load();
-  List<Map<String, dynamic>> _audit = [];
+  List<Map<String, dynamic>> _audit = const [];
 
   Future<List<HubShop>> _load() async {
     final hub = widget.hub;
@@ -37,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _audit = previewAudit;
       return widget.preview;
     }
+    await HubPrefs.refresh(hub);
     final rows = await hub.from('shops').select().order('created_at');
     try {
       _audit = List<Map<String, dynamic>>.from(
@@ -47,8 +52,13 @@ class _HomeScreenState extends State<HomeScreen> {
             .limit(8),
       );
     } catch (_) {}
-    return [for (final r in rows) HubShop.fromRow(r)];
+    final shops = [for (final r in rows) HubShop.fromRow(r)];
+    autoBackup(hub, shops); // daily, quiet, never blocks the screen
+    return shops;
   }
+
+  void _open(Widget w) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
   String _actionAr(Object? a) => switch (a) {
     'connect' => 'اتصال بالسيرفر',
@@ -58,24 +68,33 @@ class _HomeScreenState extends State<HomeScreen> {
     'set_lock_grace' => 'مهلة',
     'set_theme' => 'ثيم',
     'set_block' => 'حظر موظف',
+    'add_shop' => 'محل جديد',
+    'backup' => 'نسخة احتياطية',
+    'set_contract' => 'عقد',
+    'set_pilot' => 'محل تجربة',
+    'set_maintenance' => 'صيانة',
+    'set_read_only' => 'وضع قراءة بس',
+    'add_support' => 'موظف دعم',
+    'remove_support' => 'شيل موظف دعم',
+    'export_hub' => 'تصدير القاعدة',
     _ => '$a',
   };
 
   Widget _stat(String label, String value, IconData icon) => Expanded(
     child: Panel(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       child: Column(
         children: [
           Icon(icon, color: HubColors.line, size: 22),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(color: HubColors.label, fontSize: 13),
+            style: TextStyle(color: HubColors.label, fontSize: 13),
             textAlign: TextAlign.center,
           ),
         ],
@@ -91,30 +110,30 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ),
     child: Panel(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
             width: 58,
             height: 58,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: HubColors.line,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.storefront_outlined,
               color: HubColors.onSand,
               size: 28,
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text(
             s.name,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           PillTag(
             s.country == 'SY'
                 ? 'سوريا'
@@ -127,22 +146,27 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _addTile() => Container(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: HubColors.outline, width: 1.4),
+  Widget _addTile() => InkWell(
+    borderRadius: BorderRadius.circular(28),
+    onTap: () => _open(
+      NewShopScreen(
+        hub: widget.hub,
+        onDone: () => setState(() => _shops = _load()),
+      ),
     ),
-    child: const Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.add, color: HubColors.line, size: 30),
-        SizedBox(height: 8),
-        Text('محل جديد', style: TextStyle(color: HubColors.label)),
-        Text(
-          '(قريباً)',
-          style: TextStyle(color: HubColors.label, fontSize: 12),
-        ),
-      ],
+    child: Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: HubColors.outline, width: 1.4),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add, color: HubColors.line, size: 30),
+          SizedBox(height: 8),
+          Text('محل جديد', style: TextStyle(color: HubColors.label)),
+        ],
+      ),
     ),
   );
 
@@ -150,14 +174,27 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'قاعدة البيانات',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
+            tooltip: 'الإعدادات',
+            icon: Icon(Icons.settings_outlined),
+            onPressed: () => _open(
+              HubSettingsScreen(
+                hub: widget.hub,
+                onTheme: () {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  widget.onTheme?.call();
+                },
+              ),
+            ),
+          ),
+          IconButton(
             tooltip: 'خروج',
-            icon: const Icon(Icons.logout),
+            icon: Icon(Icons.logout),
             onPressed: widget.onSignOut,
           ),
         ],
@@ -173,8 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             );
           }
-          if (!snap.hasData)
-            return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) return Center(child: CircularProgressIndicator());
           final shops = snap.data!;
           final today = _audit.where((a) {
             final d = DateTime.tryParse('${a['at']}')?.toLocal();
@@ -186,11 +222,11 @@ class _HomeScreenState extends State<HomeScreen> {
           }).length;
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: BoxConstraints(maxWidth: 900),
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(20),
                 children: [
-                  const UpdateBanner(),
+                  UpdateBanner(),
                   IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,25 +236,25 @@ class _HomeScreenState extends State<HomeScreen> {
                           '${shops.length}',
                           Icons.storefront_outlined,
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         _stat(
                           'سوريا',
                           '${shops.where((s) => s.country == 'SY').length}',
                           Icons.place_outlined,
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         _stat(
                           'السعودية',
                           '${shops.where((s) => s.country == 'SA').length}',
                           Icons.place_outlined,
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         _stat('عمليات اليوم', '$today', Icons.history),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
+                  SizedBox(height: 24),
+                  Text(
                     'المحلات',
                     style: TextStyle(
                       fontSize: 20,
@@ -226,14 +262,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: HubColors.text,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   LayoutBuilder(
                     builder: (context, c) {
                       final cols = c.maxWidth > 700 ? 4 : 2;
                       return GridView.count(
                         crossAxisCount: cols,
                         shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
+                        physics: NeverScrollableScrollPhysics(),
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
                         childAspectRatio: 0.95,
@@ -241,8 +277,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
+                  SizedBox(height: 24),
+                  Text(
                     'الأدوات',
                     style: TextStyle(
                       fontSize: 20,
@@ -250,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: HubColors.text,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   ToolsSection(
                     onOpen: (t) {
                       final hub = widget.hub;
@@ -294,6 +330,83 @@ class _HomeScreenState extends State<HomeScreen> {
                           shops: shops,
                           preview: prev ? previewAudit : null,
                         ),
+                        'صحة السيرفرات' => ServerHealthScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewLive() : null,
+                        ),
+                        'تقييم صحة المحل' => HealthScoreScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewLive() : null,
+                        ),
+                        'مقارنة المحلات' => CompareScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev
+                              ? (previewLive(), previewBilling.$2)
+                              : null,
+                        ),
+                        'إحصائيات الاستعمال' => UsageScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewLive() : null,
+                        ),
+                        'تقرير أسبوعي' => WeeklyReportScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewReport() : null,
+                        ),
+                        'محل جديد بكبسة' => NewShopScreen(
+                          hub: hub,
+                          onDone: () => setState(() => _shops = _load()),
+                        ),
+                        'نسخ احتياطي' => BackupScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewBackups : null,
+                        ),
+                        'سجل تغييرات النسخ' => ChangelogScreen(
+                          hub: hub,
+                          preview: prev ? previewChangelog : null,
+                        ),
+                        'عقود المحلات' => ContractsScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewContracts() : null,
+                        ),
+                        'خريطة المحلات' => ShopsMapScreen(
+                          hub: hub,
+                          shops: shops,
+                        ),
+                        'تعدد العملات' => CurrenciesScreen(
+                          hub: hub,
+                          preview: prev
+                              ? (previewRates, previewBilling.$2)
+                              : null,
+                        ),
+                        'موظفي الدعم' => TeamScreen(
+                          hub: hub,
+                          preview: prev ? previewTeam : null,
+                        ),
+                        'تجربة ميزة على محل' => PilotScreen(
+                          hub: hub,
+                          shops: shops,
+                        ),
+                        'وضع الصيانة' => MaintenanceScreen(
+                          hub: hub,
+                          shops: shops,
+                        ),
+                        'تصدير القاعدة' => ExportScreen(hub: hub),
+                        'وضع ليلي' ||
+                        'قفل تلقائي' ||
+                        'وضع قراءة بس' => HubSettingsScreen(
+                          hub: hub,
+                          onTheme: () {
+                            Navigator.of(context).popUntil((r) => r.isFirst);
+                            widget.onTheme?.call();
+                          },
+                        ),
                         _ => null,
                       };
                       if (screen != null) {
@@ -311,18 +424,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             backgroundColor: HubColors.line,
-                            content: Text(
-                              t.ready
-                                  ? '${t.label}: جاهز'
-                                  : '${t.label}: قريباً',
-                            ),
+                            content: Text(t.waiting ?? '${t.label}: جاهز'),
                           ),
                         );
                       }
                     },
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
+                  SizedBox(height: 24),
+                  Text(
                     'آخر العمليات',
                     style: TextStyle(
                       fontSize: 20,
@@ -330,14 +439,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: HubColors.text,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Panel(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                     child: _audit.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.all(10),
                             child: Text(
                               'لسا ما في عمليات',
@@ -348,17 +454,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               for (final a in _audit)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
+                                  padding: EdgeInsets.symmetric(vertical: 8),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.circle,
                                         size: 8,
                                         color: HubColors.sage,
                                       ),
-                                      const SizedBox(width: 10),
+                                      SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
                                           '${_actionAr(a['action'])} · ${shops.where((s) => s.id == a['shop_id']).map((s) => s.name).firstOrNull ?? ''}',
@@ -366,7 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                       Text(
                                         fmtDate(a['at']),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: HubColors.label,
                                           fontSize: 12,
                                         ),

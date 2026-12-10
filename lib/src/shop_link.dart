@@ -3,16 +3,36 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'hub_prefs.dart';
+
 /// A shop registered in the hub (table `shops`).
 class HubShop {
-  HubShop(this.id, this.name, this.country, this.url, this.key);
-  final String id, name, country, url, key;
+  HubShop(
+    this.id,
+    this.name,
+    this.country,
+    this.url,
+    this.key, {
+    this.city = '',
+    this.pilot = false,
+    this.maintenance = false,
+  });
+  final String id, name, country, url, key, city;
+
+  /// «تجربة ميزة على محل»: pilot shops get changes first.
+  final bool pilot;
+
+  /// «وضع الصيانة» is on for this shop.
+  final bool maintenance;
   factory HubShop.fromRow(Map<String, dynamic> r) => HubShop(
     r['id'] as String,
     r['name'] as String,
     r['country'] as String,
     (r['server_url'] ?? '') as String,
     (r['server_public_key'] ?? '') as String,
+    city: (r['city'] ?? '') as String,
+    pilot: r['pilot'] == true,
+    maintenance: r['maintenance'] == true,
   );
 }
 
@@ -131,6 +151,39 @@ class ShopLink {
         .limit(100),
   );
 
+  /// Database size against the free plan (shops on 1.3.12+; null when missing).
+  Future<Map<String, dynamic>?> storage(String shopUuid) async {
+    try {
+      return ((await db.rpc(
+        'storage_status',
+        params: {'p_shop': shopUuid},
+      )) as Map).cast();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The shop's own activity log (sales, edits ...), newest first.
+  Future<List<Map<String, dynamic>>> activity(
+    String shopUuid, {
+    int limit = 500,
+  }) async {
+    try {
+      return _list(
+        await db.rpc(
+          'admin_activity',
+          params: {'p_shop': shopUuid, 'p_limit': limit},
+        ),
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void _guard() {
+    if (HubPrefs.readOnly) throw ReadOnlyError();
+  }
+
   // ---------- write ----------
   Future<void> setLicense(
     String shopId, {
@@ -139,6 +192,7 @@ class ShopLink {
     required bool active,
     required String note,
   }) async {
+    _guard();
     await db.rpc(
       'admin_set_license',
       params: {
@@ -158,6 +212,7 @@ class ShopLink {
   }
 
   Future<void> setPaused(String shopId, bool paused) async {
+    _guard();
     await db.rpc(
       'admin_set_pause',
       params: {'p_shop': shopId, 'p_paused': paused},
@@ -166,6 +221,7 @@ class ShopLink {
   }
 
   Future<void> setOwnerMessage(String shopId, String message) async {
+    _guard();
     await db.rpc(
       'admin_set_owner_message',
       params: {'p_shop': shopId, 'p_message': message.trim()},
@@ -174,6 +230,7 @@ class ShopLink {
   }
 
   Future<void> setLockGrace(String shopId, DateTime? until) async {
+    _guard();
     await db.rpc(
       'admin_set_lock_grace',
       params: {'p_shop': shopId, 'p_until': until?.toUtc().toIso8601String()},
@@ -182,6 +239,7 @@ class ShopLink {
   }
 
   Future<void> setTheme(String shopId, String? theme) async {
+    _guard();
     await db.rpc(
       'admin_set_theme',
       params: {'p_shop': shopId, 'p_theme': theme},
@@ -195,6 +253,7 @@ class ShopLink {
     bool blocked,
     String reason,
   ) async {
+    _guard();
     await db.rpc(
       'admin_set_block',
       params: {'p_member': memberId, 'p_blocked': blocked, 'p_reason': reason},
@@ -209,6 +268,7 @@ class ShopLink {
 
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
+  if (e is ReadOnlyError) return e.toString();
   if (e is PostgrestException) {
     if (e.code == '42501') return 'السيرفر رفض: هالحساب مو مطوّر بهالمحل';
     return 'خطأ من السيرفر: ${e.message}';

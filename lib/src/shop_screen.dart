@@ -9,7 +9,7 @@ import 'widgets.dart';
 /// One shop: connect to its server as the developer, then license,
 /// staff, online devices and the sign-in log. Reads and writes.
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({
+  ShopScreen({
     super.key,
     required this.shop,
     required this.hub,
@@ -32,7 +32,9 @@ class _ShopScreenState extends State<ShopScreen> {
 
   // loaded data
   Map<String, dynamic>? _lic;
-  List<Map<String, dynamic>> _members = [], _presence = [], _events = [];
+  List<Map<String, dynamic>> _members = const [],
+      _presence = const [],
+      _events = const [];
 
   bool get _preview => widget.hub == null;
   String get _shopId => (_lic?['shop_id'] as String?) ?? widget.shop.id;
@@ -121,18 +123,18 @@ class _ShopScreenState extends State<ShopScreen> {
       appBar: AppBar(
         title: Text(
           widget.shop.name,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           if (_connected && !_preview) ...[
             IconButton(
               tooltip: 'تحديث',
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh),
               onPressed: _busy ? null : _reload,
             ),
             IconButton(
               tooltip: 'قطع الاتصال',
-              icon: const Icon(Icons.link_off),
+              icon: Icon(Icons.link_off),
               onPressed: () async {
                 await _link?.disconnect();
                 setState(() => _connected = false);
@@ -142,10 +144,10 @@ class _ShopScreenState extends State<ShopScreen> {
         ],
       ),
       body: !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
+                constraints: BoxConstraints(maxWidth: 760),
                 child: _connected ? _body() : _connectPanel(),
               ),
             ),
@@ -153,25 +155,25 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Widget _connectPanel() => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: EdgeInsets.all(20),
     children: [
       Panel(
-        padding: const EdgeInsets.all(26),
+        padding: EdgeInsets.all(26),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'الاتصال بسيرفر المحل',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
-            const Text(
+            SizedBox(height: 8),
+            Text(
               'بإيميل المطوّر نفسه. اكتب كلمة سرك بهالمحل.',
               style: TextStyle(color: HubColors.label),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             TextField(
               controller: _pass,
               obscureText: true,
@@ -180,35 +182,29 @@ class _ShopScreenState extends State<ShopScreen> {
               decoration: InputDecoration(
                 hintText: 'كلمة السر',
                 hintTextDirection: TextDirection.rtl,
-                prefixIcon: const Icon(Icons.lock_outline),
+                prefixIcon: Icon(Icons.lock_outline),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(999),
-                  borderSide: const BorderSide(
-                    color: HubColors.outline,
-                    width: 1.4,
-                  ),
+                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(999),
-                  borderSide: const BorderSide(
-                    color: HubColors.outline,
-                    width: 1.4,
-                  ),
+                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
                 ),
               ),
             ),
             if (_error != null) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(color: HubColors.danger),
+                style: TextStyle(color: HubColors.danger),
                 textAlign: TextAlign.center,
               ),
             ],
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             FilledButton(
               onPressed: _busy ? null : _connect,
-              child: const Text('اتصال'),
+              child: Text('اتصال'),
             ),
           ],
         ),
@@ -219,18 +215,18 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget _body() => Column(
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: PillTabs(
-          labels: const ['الترخيص', 'الموظفين', 'المتصلين', 'سجل الدخول'],
+          labels: ['الترخيص', 'الموظفين', 'المتصلين', 'سجل الدخول'],
           index: _tab,
           onTap: (i) => setState(() => _tab = i),
         ),
       ),
-      if (_busy) const LinearProgressIndicator(minHeight: 2),
+      if (_busy) LinearProgressIndicator(minHeight: 2),
       if (_error != null)
         Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(_error!, style: const TextStyle(color: HubColors.danger)),
+          padding: EdgeInsets.all(8),
+          child: Text(_error!, style: TextStyle(color: HubColors.danger)),
         ),
       Expanded(
         child: [_licenseTab, _membersTab, _presenceTab, _eventsTab][_tab](),
@@ -257,22 +253,22 @@ class _ShopScreenState extends State<ShopScreen> {
     }
 
     Widget row(String k, String v) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           SizedBox(
             width: 130,
-            child: Text(k, style: const TextStyle(color: HubColors.label)),
+            child: Text(k, style: TextStyle(color: HubColors.label)),
           ),
           Expanded(
-            child: Text(v, style: const TextStyle(fontWeight: FontWeight.w500)),
+            child: Text(v, style: TextStyle(fontWeight: FontWeight.w500)),
           ),
         ],
       ),
     );
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       children: [
         Panel(
           child: Column(
@@ -280,11 +276,11 @@ class _ShopScreenState extends State<ShopScreen> {
             children: [
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'الترخيص',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   PillTag(
                     state(),
                     filled: true,
@@ -294,7 +290,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               row('النوع', type == 'until' ? 'لتاريخ' : 'دائم'),
               row('ينتهي', until ?? '—'),
               row('الموظفين', '${l['members_used'] ?? '—'}'),
@@ -305,7 +301,7 @@ class _ShopScreenState extends State<ShopScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -388,7 +384,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       (k) => k.setLockGrace(
                         _shopId,
                         grace == null
-                            ? DateTime.now().add(const Duration(days: 3))
+                            ? DateTime.now().add(Duration(days: 3))
                             : null,
                       ),
                       grace == null ? 'انعطت مهلة ٣ أيام' : 'انشالت المهلة',
@@ -464,7 +460,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final d = await showDatePicker(
       context: context,
       initialDate:
-          DateTime.tryParse(until ?? '') ?? now.add(const Duration(days: 30)),
+          DateTime.tryParse(until ?? '') ?? now.add(Duration(days: 30)),
       firstDate: now,
       lastDate: DateTime(now.year + 10),
     );
@@ -496,13 +492,10 @@ class _ShopScreenState extends State<ShopScreen> {
         title: Text(title),
         content: TextField(controller: c, maxLines: 3),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('إلغاء')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text),
-            child: const Text('حفظ'),
+            child: Text('حفظ'),
           ),
         ],
       ),
@@ -512,17 +505,17 @@ class _ShopScreenState extends State<ShopScreen> {
 
   // ---------- members ----------
   Widget _membersTab() => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: EdgeInsets.all(20),
     children: [
       if (_members.isEmpty)
-        const Panel(
+        Panel(
           child: Text('ما في موظفين', style: TextStyle(color: HubColors.label)),
         ),
       for (final m in _members)
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(bottom: 10),
           child: Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               children: [
                 Expanded(
@@ -532,17 +525,17 @@ class _ShopScreenState extends State<ShopScreen> {
                       Text(
                         '${m['email']}',
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                        style: TextStyle(fontWeight: FontWeight.w500),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
                           PillTag(_role(m['role'])),
-                          if (m['active'] == false) const PillTag('معطّل'),
+                          if (m['active'] == false) PillTag('معطّل'),
                           if (m['blocked_by_developer'] == true)
-                            const PillTag(
+                            PillTag(
                               'محظور',
                               filled: true,
                               color: HubColors.danger,
@@ -596,17 +589,17 @@ class _ShopScreenState extends State<ShopScreen> {
 
   // ---------- presence ----------
   Widget _presenceTab() => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: EdgeInsets.all(20),
     children: [
       if (_presence.isEmpty)
-        const Panel(
+        Panel(
           child: Text('ما في أجهزة', style: TextStyle(color: HubColors.label)),
         ),
       for (final p in _presence)
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(bottom: 10),
           child: Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               children: [
                 Container(
@@ -619,7 +612,7 @@ class _ShopScreenState extends State<ShopScreen> {
                         : HubColors.outline,
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,15 +620,12 @@ class _ShopScreenState extends State<ShopScreen> {
                       Text(
                         '${p['email']}',
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                        style: TextStyle(fontWeight: FontWeight.w500),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
-                        style: const TextStyle(
-                          color: HubColors.label,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: HubColors.label, fontSize: 13),
                       ),
                     ],
                   ),
@@ -650,17 +640,17 @@ class _ShopScreenState extends State<ShopScreen> {
 
   // ---------- sign-in log ----------
   Widget _eventsTab() => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: EdgeInsets.all(20),
     children: [
       if (_events.isEmpty)
-        const Panel(
+        Panel(
           child: Text('السجل فاضي', style: TextStyle(color: HubColors.label)),
         ),
       for (final e in _events)
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.only(bottom: 8),
           child: Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             child: Row(
               children: [
                 Icon(
@@ -672,7 +662,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       : HubColors.danger,
                   size: 20,
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,17 +673,14 @@ class _ShopScreenState extends State<ShopScreen> {
                       ),
                       Text(
                         '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
-                        style: const TextStyle(
-                          color: HubColors.label,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: HubColors.label, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
                 Text(
                   fmtDate(e['at']),
-                  style: const TextStyle(color: HubColors.label, fontSize: 12),
+                  style: TextStyle(color: HubColors.label, fontSize: 12),
                 ),
               ],
             ),

@@ -4,7 +4,7 @@ import 'auth.dart';
 import 'theme.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.auth, required this.onSignedIn});
+  LoginScreen({super.key, required this.auth, required this.onSignedIn});
   final HubAuth? auth;
   final VoidCallback onSignedIn;
 
@@ -63,15 +63,15 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: BoxConstraints(maxWidth: 460),
               child: Container(
-                padding: const EdgeInsets.fromLTRB(26, 36, 26, 30),
+                padding: EdgeInsets.fromLTRB(26, 36, 26, 30),
                 decoration: BoxDecoration(
                   color: HubColors.card,
                   borderRadius: BorderRadius.circular(34),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
                       color: Color(0x14000000),
                       blurRadius: 18,
@@ -82,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'قاعدة البيانات',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -91,12 +91,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: HubColors.text,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(width: 36, height: 1, color: HubColors.line),
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(horizontal: 10),
                           child: Icon(
                             Icons.diamond_outlined,
@@ -107,13 +107,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         Container(width: 36, height: 1, color: HubColors.line),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    const Text(
+                    SizedBox(height: 10),
+                    Text(
                       'لوحة التحكم بكل المحلات',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, color: HubColors.label),
                     ),
-                    const SizedBox(height: 40),
+                    SizedBox(height: 40),
                     _PillField(
                       icon: Icons.mail_outline,
                       hint: 'الإيميل',
@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       keyboard: TextInputType.emailAddress,
                       autofill: AutofillHints.email,
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     _PillField(
                       icon: Icons.lock_outline,
                       hint: 'كلمة السر',
@@ -139,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: () => setState(() => _hide = !_hide),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Row(
                       children: [
                         Checkbox(
@@ -149,20 +149,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         GestureDetector(
                           onTap: () => setState(() => _remember = !_remember),
-                          child: const Text(
+                          child: Text(
                             'تذكّرني',
                             style: TextStyle(color: HubColors.label),
                           ),
                         ),
-                        const Spacer(),
+                        Spacer(),
                         TextButton(
                           onPressed: _busy ? null : _forgot,
-                          child: const Text('نسيت كلمة السر؟'),
+                          child: Text('نسيت كلمة السر؟'),
                         ),
                       ],
                     ),
                     if (_error != null || _info != null) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         _error ?? _info!,
                         textAlign: TextAlign.center,
@@ -173,11 +173,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 22),
+                    SizedBox(height: 22),
                     FilledButton(
                       onPressed: _busy ? null : _go,
                       child: _busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
@@ -185,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: HubColors.onSand,
                               ),
                             )
-                          : const Text('دخول'),
+                          : Text('دخول'),
                     ),
                   ],
                 ),
@@ -200,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
 /// Pill field with a round icon capsule on the leading side.
 class _PillField extends StatelessWidget {
-  const _PillField({
+  _PillField({
     required this.icon,
     required this.hint,
     required this.controller,
@@ -223,7 +223,7 @@ class _PillField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 58,
-      padding: const EdgeInsets.all(5),
+      padding: EdgeInsets.all(5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: HubColors.outline, width: 1.4),
@@ -239,7 +239,7 @@ class _PillField extends StatelessWidget {
             ),
             child: Icon(icon, color: HubColors.bg),
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: 14),
           Expanded(
             child: TextField(
               controller: controller,
@@ -248,19 +248,19 @@ class _PillField extends StatelessWidget {
               textDirection: TextDirection.ltr,
               autofillHints: autofill == null ? null : [autofill!],
               onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-              style: const TextStyle(color: HubColors.text, fontSize: 16),
+              style: TextStyle(color: HubColors.text, fontSize: 16),
               cursorColor: HubColors.sand,
               decoration: InputDecoration(
                 hintText: hint,
                 hintTextDirection: TextDirection.rtl,
-                hintStyle: const TextStyle(color: HubColors.label),
+                hintStyle: TextStyle(color: HubColors.label),
                 border: InputBorder.none,
                 isCollapsed: true,
               ),
             ),
           ),
           ?trailing,
-          if (trailing == null) const SizedBox(width: 18),
+          if (trailing == null) SizedBox(width: 18),
         ],
       ),
     );

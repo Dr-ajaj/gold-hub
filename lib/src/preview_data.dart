@@ -1,5 +1,8 @@
 // Sample data for screenshots only (--dart-define=PREVIEW=...). Not real customers.
 import 'alerts.dart';
+import 'insights.dart';
+import 'shop_link.dart';
+import 'tool_screens_3.dart';
 
 final previewLicense = <String, dynamic>{
   'shop_id': 'dar_dahab',
@@ -228,4 +231,142 @@ final previewTemplates = <Map<String, dynamic>>[
     'title': 'صيانة',
     'body': 'في صيانة الليلة من 2 لـ 3، ممكن يتأخر الحفظ شوي.',
   },
+];
+
+// ---- batch 3 previews ----
+List<LiveShop> previewLive() {
+  final now = DateTime.now();
+  List<Map<String, dynamic>> ev(int perDay, int days) => [
+    for (var d = 0; d < days; d++)
+      for (var i = 0; i < perDay + (d * 3) % 4; i++)
+        {
+          'email': 'u$i@example.com',
+          'outcome': 'success',
+          'at': now.subtract(Duration(days: d, hours: i)).toIso8601String(),
+        },
+  ];
+  final a = previewSnapshots.first;
+  return [
+    LiveShop(
+      HubShop('dar_dahab', 'دار دهب', 'SY', '', '', city: 'دمشق'),
+      ShopSnapshot(
+        shopName: a.shopName,
+        license: a.license,
+        presence: a.presence,
+        authEvents: ev(3, 7),
+        priceHealth: const [
+          {'alert': false},
+        ],
+        latestBuild: a.latestBuild,
+      ),
+      storage: {
+        'pct': 6.1,
+        'used_bytes': 31981568,
+        'limit_bytes': 524288000,
+        'logs_bytes': 1887436,
+        'data_bytes': 1677721,
+      },
+      activity: ev(9, 7),
+    ),
+    LiveShop(
+      HubShop('test_shop', 'محل تجربة', 'SA', '', '', city: 'الرياض'),
+      ShopSnapshot(
+        shopName: 'محل تجربة',
+        license: {
+          'type': 'until',
+          'until': now.add(const Duration(days: 120)).toIso8601String(),
+          'active': true,
+        },
+        presence: [
+          {
+            'email': 'o@example.com',
+            'build': 26,
+            'online': true,
+            'last_seen': now.toIso8601String(),
+          },
+        ],
+        authEvents: ev(1, 5),
+        priceHealth: const [
+          {'alert': true},
+        ],
+        latestBuild: 26,
+      ),
+      storage: {
+        'pct': 83.4,
+        'used_bytes': 437256192,
+        'limit_bytes': 524288000,
+        'logs_bytes': 301989888,
+        'data_bytes': 52428800,
+      },
+      activity: ev(4, 6),
+    ),
+  ];
+}
+
+String previewReport() => weeklyReport(
+  now: DateTime.now(),
+  alerts: [for (final x in previewLive()) ...alertsFor(x.snap, DateTime.now())],
+  payments: previewBilling.$2,
+  usdPerUnit: const {'SAR': 0.2667},
+  audit: previewAudit,
+  scores: {for (final x in previewLive()) x.shop.name: x.score(DateTime.now())},
+);
+
+final previewBackups = <Map<String, dynamic>>[
+  {
+    'id': 3,
+    'shop_id': 'dar_dahab',
+    'taken_at': DateTime.now().toIso8601String(),
+  },
+  {
+    'id': 2,
+    'shop_id': 'test_shop',
+    'taken_at': DateTime.now().toIso8601String(),
+  },
+  {
+    'id': 1,
+    'shop_id': 'dar_dahab',
+    'taken_at': DateTime.now()
+        .subtract(const Duration(days: 1))
+        .toIso8601String(),
+  },
+];
+
+final previewChangelog = <Map<String, dynamic>>[
+  {
+    'app': 'hub',
+    'version': '0.0.5',
+    'released_on': '2026-12-10',
+    'notes': 'باقي الأدوات: صحة السيرفرات، التقييم، المقارنة، العقود…',
+  },
+  {
+    'app': 'dar_dahab',
+    'version': '1.3.12',
+    'released_on': '2026-12-09',
+    'notes': 'قفل قراءة بس إذا انشال المطوّر + مهلة 10 أيام أوفلاين + المساحة.',
+  },
+];
+
+List<Map<String, dynamic>> previewContracts() => [
+  {
+    'shop_id': 'dar_dahab',
+    'starts_on': '2026-01-01',
+    'ends_on': DateTime.now()
+        .add(const Duration(days: 20))
+        .toIso8601String()
+        .split('T')
+        .first,
+    'remind_days': 30,
+    'terms': 'اشتراك سنوي، 50\$ بالشهر، دعم فني.',
+  },
+];
+
+final previewRates = <Map<String, dynamic>>[
+  {'currency': 'SAR', 'usd_per_unit': 0.2667, 'updated_at': '2026-12-10'},
+  {'currency': 'USD', 'usd_per_unit': 1, 'updated_at': '2026-12-10'},
+];
+
+final previewTeam = <Map<String, dynamic>>[
+  {'email': 'admin@example.com', 'name': 'المدير', 'role': 'admin'},
+  {'email': 'support@example.com', 'name': 'موظف دعم', 'role': 'support'},
 ];

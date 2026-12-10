@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
+import 'insights.dart';
 import 'tool_screens_2.dart';
 import 'shop_link.dart';
 import 'theme.dart';
@@ -13,27 +14,20 @@ Future<List<ShopLink>> _links(SupabaseClient hub, List<HubShop> shops) async =>
 
 /// Common frame of a tool screen: title, pull-to-refresh, centered column.
 class _ToolFrame extends StatelessWidget {
-  const _ToolFrame({
-    required this.title,
-    required this.children,
-    this.onRefresh,
-  });
+  _ToolFrame({required this.title, required this.children, this.onRefresh});
   final String title;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
   @override
   Widget build(BuildContext context) {
-    final list = ListView(
-      padding: const EdgeInsets.all(20),
-      children: children,
-    );
+    final list = ListView(padding: EdgeInsets.all(20), children: children);
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: BoxConstraints(maxWidth: 900),
           child: onRefresh == null
               ? list
               : RefreshIndicator(onRefresh: onRefresh!, child: list),
@@ -44,18 +38,13 @@ class _ToolFrame extends StatelessWidget {
 }
 
 Widget _empty(String t) => Panel(
-  child: Text(t, style: const TextStyle(color: HubColors.label)),
+  child: Text(t, style: TextStyle(color: HubColors.label)),
 );
 
 // ---------------------------------------------------------------- alerts
 
 class AlertsScreen extends StatefulWidget {
-  const AlertsScreen({
-    super.key,
-    this.hub,
-    this.shops = const [],
-    this.preview,
-  });
+  AlertsScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<ShopSnapshot>? preview;
@@ -74,16 +63,25 @@ class _AlertsScreenState extends State<AlertsScreen> {
             snapshotOf(l),
         ]);
     final now = DateTime.now();
-    var bills = const <Map<String, dynamic>>[];
+    var bills = <Map<String, dynamic>>[];
+    var contracts = <Map<String, dynamic>>[];
     if (widget.hub != null) {
       try {
         bills = List<Map<String, dynamic>>.from(
           await widget.hub!.from('billing').select(),
         );
       } catch (_) {}
+      try {
+        contracts = List<Map<String, dynamic>>.from(
+          await widget.hub!.from('contracts').select(),
+        );
+      } catch (_) {}
     }
     return [
       ...billingAlerts(bills, {
+        for (final s in widget.shops) s.id: s.name,
+      }, now),
+      ...contractAlerts(contracts, {
         for (final s in widget.shops) s.id: s.name,
       }, now),
       for (final s in snaps) ...alertsFor(s, now),
@@ -112,15 +110,15 @@ class _AlertsScreenState extends State<AlertsScreen> {
         if (snap.hasError)
           _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
         else if (!snap.hasData)
-          const Center(child: CircularProgressIndicator())
+          Center(child: CircularProgressIndicator())
         else if (snap.data!.isEmpty)
           _empty('كلشي تمام، ما في تنبيهات ✓')
         else
           for (final a in snap.data!)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(bottom: 10),
               child: Panel(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
                 child: Row(
                   children: [
                     Container(
@@ -131,18 +129,18 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             a.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           Text(
                             '${a.shopName} · ${a.detail}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: HubColors.label,
                               fontSize: 13,
                             ),
@@ -163,12 +161,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 // ---------------------------------------------------------------- versions
 
 class VersionsScreen extends StatefulWidget {
-  const VersionsScreen({
-    super.key,
-    this.hub,
-    this.shops = const [],
-    this.preview,
-  });
+  VersionsScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<ShopSnapshot>? preview;
@@ -203,21 +196,18 @@ class _VersionsScreenState extends State<VersionsScreen> {
         if (snap.hasError)
           _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
         else if (!snap.hasData)
-          const Center(child: CircularProgressIndicator())
+          Center(child: CircularProgressIndicator())
         else
           for (final s in snap.data!) ...[
             Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
+              padding: EdgeInsets.only(bottom: 10, top: 4),
               child: Row(
                 children: [
                   Text(
                     s.shopName,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   if (s.latestBuild > 0) PillTag('آخر نسخة: ${s.latestBuild}'),
                 ],
               ),
@@ -226,15 +216,12 @@ class _VersionsScreenState extends State<VersionsScreen> {
               _empty('مو متصل بسيرفر المحل')
             else
               Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 6,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                 child: Column(
                   children: [
                     for (final p in s.presence.where((p) => p['build'] != null))
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
                             Icon(
@@ -244,7 +231,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
                                   ? HubColors.sage
                                   : HubColors.outline,
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 '${p['email']}',
@@ -253,12 +240,12 @@ class _VersionsScreenState extends State<VersionsScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             Text(
                               _platformAr(p['platform']),
-                              style: const TextStyle(color: HubColors.label),
+                              style: TextStyle(color: HubColors.label),
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             PillTag(
                               'نسخة ${p['build']}',
                               color:
@@ -273,7 +260,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
           ],
       ],
     ),
@@ -283,12 +270,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
 // ---------------------------------------------------------------- search
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({
-    super.key,
-    this.hub,
-    this.shops = const [],
-    this.preview,
-  });
+  SearchScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
 
@@ -326,102 +308,101 @@ class _SearchScreenState extends State<SearchScreen> {
   };
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => FutureBuilder<List<(String, Map<String, dynamic>)>>(
-    future: _all,
-    builder: (context, snap) {
-      final q = _q.trim().toLowerCase();
-      final hits = [
-        for (final r in snap.data ?? const <(String, Map<String, dynamic>)>[])
-          if (q.isNotEmpty &&
-              ('${r.$2['email']} ${r.$2['name'] ?? ''}').toLowerCase().contains(
-                q,
-              ))
-            r,
-      ];
-      return _ToolFrame(
-        title: 'بحث عام',
-        children: [
-          TextField(
-            autofocus: true,
-            onChanged: (v) => setState(() => _q = v),
-            decoration: InputDecoration(
-              hintText: 'إيميل أو اسم موظف…',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: HubColors.card,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: const BorderSide(color: HubColors.outline),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: const BorderSide(
-                  color: HubColors.outline,
-                  width: 1.4,
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<(String, Map<String, dynamic>)>>(
+        future: _all,
+        builder: (context, snap) {
+          final q = _q.trim().toLowerCase();
+          final hits = [
+            for (final r in snap.data ?? <(String, Map<String, dynamic>)>[])
+              if (q.isNotEmpty &&
+                  ('${r.$2['email']} ${r.$2['name'] ?? ''}')
+                      .toLowerCase()
+                      .contains(q))
+                r,
+          ];
+          return _ToolFrame(
+            title: 'بحث عام',
+            children: [
+              TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => _q = v),
+                decoration: InputDecoration(
+                  hintText: 'إيميل أو اسم موظف…',
+                  prefixIcon: Icon(Icons.search),
+                  filled: true,
+                  fillColor: HubColors.card,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(color: HubColors.outline),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(
+                      color: HubColors.outline,
+                      width: 1.4,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (snap.hasError)
-            _empty('ما زبط التحميل')
-          else if (!snap.hasData)
-            const Center(child: CircularProgressIndicator())
-          else if (q.isEmpty)
-            _empty('اكتب شي لتدوّر بكل المحلات (${snap.data!.length} حساب)')
-          else if (hits.isEmpty)
-            _empty('ما لقيت شي')
-          else
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-              child: Column(
-                children: [
-                  for (final (shop, m) in hits)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${m['email']}',
-                                  textDirection: TextDirection.ltr,
+              SizedBox(height: 16),
+              if (snap.hasError)
+                _empty('ما زبط التحميل')
+              else if (!snap.hasData)
+                Center(child: CircularProgressIndicator())
+              else if (q.isEmpty)
+                _empty('اكتب شي لتدوّر بكل المحلات (${snap.data!.length} حساب)')
+              else if (hits.isEmpty)
+                _empty('ما لقيت شي')
+              else
+                Panel(
+                  padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                  child: Column(
+                    children: [
+                      for (final (shop, m) in hits)
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${m['email']}',
+                                      textDirection: TextDirection.ltr,
+                                    ),
+                                    Text(
+                                      '$shop · ${_roleAr(m['role'])}',
+                                      style: TextStyle(
+                                        color: HubColors.label,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Text(
-                                  '$shop · ${_roleAr(m['role'])}',
-                                  style: const TextStyle(
-                                    color: HubColors.label,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                              if (m['blocked_by_developer'] == true)
+                                PillTag('محظور', color: HubColors.danger)
+                              else if (m['active'] == false)
+                                PillTag('موقّف'),
+                            ],
                           ),
-                          if (m['blocked_by_developer'] == true)
-                            const PillTag('محظور', color: HubColors.danger)
-                          else if (m['active'] == false)
-                            const PillTag('موقّف'),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 // ---------------------------------------------------------------- broadcast
 
 /// One tap for every connected shop: owner message, winter theme, pause.
 class BroadcastScreen extends StatefulWidget {
-  const BroadcastScreen({super.key, this.hub, this.shops = const []});
+  BroadcastScreen({super.key, this.hub, this.shops = const []});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   @override
@@ -432,7 +413,12 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   final _msg = TextEditingController();
   bool _busy = false;
   String? _result;
+  bool _pilotOnly = false;
   List<Map<String, dynamic>> _templates = const [];
+  List<HubShop> get _targets => [
+    for (final s in widget.shops)
+      if (!_pilotOnly || s.pilot) s,
+  ];
 
   @override
   void initState() {
@@ -456,6 +442,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
     String body,
     Future<void> Function(ShopLink l, String shopId) act,
   ) async {
+    if (blockedByReadOnly(context)) return;
     if (widget.hub == null) return;
     if (!await confirmDialog(context, title, body)) return;
     setState(() {
@@ -463,7 +450,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _result = null;
     });
     var ok = 0, skipped = 0;
-    for (final l in await _links(widget.hub!, widget.shops)) {
+    for (final l in await _links(widget.hub!, _targets)) {
       try {
         if (!await l.restore()) {
           skipped++;
@@ -490,20 +477,17 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   }
 
   Widget _section(String title, String note, List<Widget> actions) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: EdgeInsets.only(bottom: 14),
     child: Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
-          Text(
-            note,
-            style: const TextStyle(color: HubColors.label, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
+          Text(note, style: TextStyle(color: HubColors.label, fontSize: 13)),
+          SizedBox(height: 12),
           ...actions,
         ],
       ),
@@ -514,7 +498,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   Widget _pair(Widget a, Widget b) => Row(
     children: [
       Expanded(child: SizedBox(height: 50, child: a)),
-      const SizedBox(width: 10),
+      SizedBox(width: 10),
       Expanded(child: SizedBox(height: 50, child: b)),
     ],
   );
@@ -524,10 +508,18 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
     title: 'رسائل وثيمات وإقفال',
     children: [
       Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: EdgeInsets.only(bottom: 14),
         child: Text(
-          'كل كبسة هون بتنطبق على كل المحلات المتصلة (${widget.shops.length}).',
-          style: const TextStyle(color: HubColors.label),
+          'كل كبسة هون بتنطبق على المحلات المختارة والمتصلة (${_targets.length}).',
+          style: TextStyle(color: HubColors.label),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.only(bottom: 14),
+        child: PillTabs(
+          labels: ['كل المحلات', 'محلات التجربة بس'],
+          index: _pilotOnly ? 1 : 0,
+          onTap: (i) => setState(() => _pilotOnly = i == 1),
         ),
       ),
       _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
@@ -544,7 +536,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
         ],
         TextField(
           controller: _msg,
@@ -556,18 +548,15 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
             fillColor: HubColors.bg,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(22),
-              borderSide: const BorderSide(color: HubColors.outline),
+              borderSide: BorderSide(color: HubColors.outline),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(22),
-              borderSide: const BorderSide(
-                color: HubColors.outline,
-                width: 1.4,
-              ),
+              borderSide: BorderSide(color: HubColors.outline, width: 1.4),
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         _pair(
           FilledButton(
             onPressed: _busy
@@ -577,7 +566,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'الرسالة رح توصل لكل المحلات.',
                     (l, id) => l.setOwnerMessage(id, _msg.text),
                   ),
-            child: const Text('ابعت للكل'),
+            child: Text('ابعت للكل'),
           ),
           OutlinePill(
             'امسح الرسالة',
@@ -601,7 +590,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'الثيم الشتوي رح يشتغل بكل المحلات.',
                     (l, id) => l.setTheme(id, 'winter'),
                   ),
-            child: const Text('شغّل للكل'),
+            child: Text('شغّل للكل'),
           ),
           OutlinePill(
             'طفّي للكل',
@@ -636,17 +625,14 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'رح يرجع كل محل يشتغل عادي.',
                     (l, id) => l.setPaused(id, false),
                   ),
-            child: const Text('شغّل الكل'),
+            child: Text('شغّل الكل'),
           ),
         ),
       ]),
-      if (_busy) const Center(child: CircularProgressIndicator()),
+      if (_busy) Center(child: CircularProgressIndicator()),
       if (_result != null)
         Panel(
-          child: Text(
-            _result!,
-            style: const TextStyle(fontWeight: FontWeight.w500),
-          ),
+          child: Text(_result!, style: TextStyle(fontWeight: FontWeight.w500)),
         ),
     ],
   );

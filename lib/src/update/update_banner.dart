@@ -63,7 +63,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
           children: [
             Row(
               children: [
-                const Icon(Icons.system_update_outlined, color: HubColors.line),
+                Icon(Icons.system_update_outlined, color: HubColors.line),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
