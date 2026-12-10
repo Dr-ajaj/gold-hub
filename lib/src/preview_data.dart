@@ -370,3 +370,25 @@ final previewTeam = <Map<String, dynamic>>[
   {'email': 'admin@example.com', 'name': 'المدير', 'role': 'admin'},
   {'email': 'support@example.com', 'name': 'موظف دعم', 'role': 'support'},
 ];
+
+Map<String, dynamic> previewPrices() {
+  final now = DateTime.now();
+  return {
+    'gold': {
+      'taken_at': now.toIso8601String(),
+      'gold': {
+        '14': {'usd_buy': 69, 'usd_sell': 71},
+        '18': {'usd_buy': 90, 'usd_sell': 92},
+        '21': {'usd_buy': 105.5, 'usd_sell': 107.5},
+        '22': {'usd_buy': 109, 'usd_sell': 111},
+        '24': {'usd_buy': 121.5, 'usd_sell': 123.5},
+      },
+    },
+    'fx': {'usd_buy': 154.5, 'usd_sell': 155},
+    'history': [
+      for (var i = 0; i < 48; i++)
+        {'g21': 106 + (i % 7) * 0.3 + (i > 30 ? 1 : 0)},
+    ],
+    'last_run': {'gold_status': 'ok'},
+  };
+}

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'alerts.dart';
 import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
+import 'security.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
@@ -1772,6 +1774,45 @@ class HubSettingsScreen extends StatefulWidget {
 
 class _SettingsState extends State<HubSettingsScreen> {
   bool _ro = HubPrefs.readOnly;
+  bool _bioOk = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HubSecurity.bioAvailable().then((v) {
+      if (mounted) setState(() => _bioOk = v);
+    });
+  }
+
+  Future<void> _pin() async {
+    if (HubSecurity.hasPin &&
+        !await HubSecurity.verify(context, 'الـ PIN الحالي')) {
+      return;
+    }
+    if (!mounted) return;
+    final a = await askPin(context, 'PIN جديد (4 لـ 6 أرقام)');
+    if (a == null || !mounted) return;
+    if (!HubSecurity.validPin(a)) {
+      _snack(context, 'الـ PIN لازم يكون 4 لـ 6 أرقام');
+      return;
+    }
+    final b = await askPin(context, 'عيد الـ PIN');
+    if (b != a) {
+      if (mounted) _snack(context, 'ما تطابقوا، جرّب كمان مرة');
+      return;
+    }
+    await HubSecurity.setPin(a);
+    if (mounted) {
+      setState(() {});
+      _snack(context, 'انحفظ الـ PIN ✓');
+    }
+  }
+
+  Future<void> _removePin() async {
+    if (!await HubSecurity.verify(context, 'شيل الـ PIN')) return;
+    await HubSecurity.setPin(null);
+    if (mounted) setState(() {});
+  }
 
   Widget _sw(String t, String sub, bool v, ValueChanged<bool>? f, IconData i) =>
       Padding(
@@ -1825,6 +1866,92 @@ class _SettingsState extends State<HubSettingsScreen> {
             }
           : null,
       Icons.visibility_outlined,
+    ),
+    SizedBox(height: 8),
+    _title('بصمة و PIN'),
+    _gap(10),
+    Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.pin_outlined, color: HubColors.line),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('PIN', style: TextStyle(fontWeight: FontWeight.w700)),
+                    muted(
+                      HubSecurity.hasPin
+                          ? 'مفعّل: بيفتح القفل وبيأكّد الأشياء الخطيرة'
+                          : 'مو مفعّل',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          _gap(),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinePill(
+                    HubSecurity.hasPin ? 'غيّر الـ PIN' : 'حط PIN',
+                    onPressed: _pin,
+                  ),
+                ),
+              ),
+              if (HubSecurity.hasPin) ...[
+                SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinePill(
+                      'شيله',
+                      danger: true,
+                      onPressed: _removePin,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    ),
+    _gap(10),
+    _sw(
+      'البصمة',
+      _bioOk ? 'بصمة أو وجه هالجهاز' : 'هالجهاز ما بيدعمها (أو ويب)',
+      HubSecurity.bioOn,
+      _bioOk
+          ? (v) async {
+              if (v) {
+                HubSecurity.bioOn = true; // bio() only asks when on
+                final ok = await HubSecurity.bio('فعّل البصمة');
+                HubSecurity.bioOn = false;
+                if (!ok) return;
+              }
+              await HubSecurity.setBio(v);
+              setState(() {});
+            }
+          : null,
+      Icons.fingerprint,
+    ),
+    _sw(
+      'تأكيد بالبصمة',
+      'الأشياء الخطيرة (إيقاف، صيانة، حظر، رسائل للكل…) بتطلب البصمة أو الـ PIN',
+      HubSecurity.secureConfirm,
+      (v) async {
+        if (!v && !await HubSecurity.verify(context, 'طفّي التأكيد')) return;
+        await HubSecurity.setSecureConfirm(v);
+        setState(() {});
+      },
+      Icons.verified_user_outlined,
     ),
   ]);
 }
@@ -1920,4 +2047,173 @@ class _ExportState extends State<ExportScreen> {
       ),
     ),
   ]);
+}
+
+// ================================================================ gold prices
+
+/// «أسعار الدهب»: the hub's own 15-minute fetch (sp-today gold, Telegram
+/// dollar), via hub_prices() (migration v005). Same sources as Dar Dahab.
+class GoldPricesScreen extends StatefulWidget {
+  GoldPricesScreen({super.key, this.hub, this.preview});
+  final SupabaseClient? hub;
+  final Map<String, dynamic>? preview;
+  @override
+  State<GoldPricesScreen> createState() => _GoldPricesState();
+}
+
+class _GoldPricesState extends State<GoldPricesScreen> {
+  late Future<Map<String, dynamic>> _f = _load();
+  Future<Map<String, dynamic>> _load() async =>
+      widget.preview ??
+      ((await widget.hub!.rpc('hub_prices', params: {'p_hours': 48})) as Map)
+          .cast();
+
+  String _num(Object? v) {
+    final d = double.tryParse('${v ?? ''}');
+    if (d == null) return '—';
+    return d == d.roundToDouble() ? d.toStringAsFixed(0) : d.toStringAsFixed(1);
+  }
+
+  @override
+  Widget build(BuildContext context) => ToolFrame2('أسعار الدهب', [
+    _info(
+      'من جلب السيرفر كل ربع ساعة (sp-today للدهب، وتلغرام للدولار)، نفس مصادر دار دهب.',
+    ),
+    _future(_f, (d) {
+      final gold =
+          ((d['gold'] as Map?)?['gold'] as Map?)?.cast<String, dynamic>() ?? {};
+      final fx = (d['fx'] as Map?)?.cast<String, dynamic>();
+      final hist = [
+        for (final h in (d['history'] as List? ?? const []))
+          double.tryParse('${(h as Map)['g21']}') ?? 0,
+      ];
+      final run = (d['last_run'] as Map?)?.cast<String, dynamic>();
+      final ok = run != null && run['gold_status'] == 'ok';
+      final karats = gold.keys.toList()
+        ..sort((a, b) => int.parse(b).compareTo(int.parse(a)));
+      return [
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _title('الدهب (دولار للغرام)')),
+                  PillTag(
+                    ok ? 'شغّال' : 'متوقف',
+                    color: ok ? HubColors.sage : HubColors.danger,
+                  ),
+                ],
+              ),
+              _gap(6),
+              muted('آخر سعر: ${fmtDate((d['gold'] as Map?)?['taken_at'])}'),
+              _gap(),
+              Row(
+                children: [
+                  Expanded(child: muted('العيار')),
+                  SizedBox(width: 90, child: muted('شراء')),
+                  SizedBox(width: 90, child: muted('مبيع')),
+                ],
+              ),
+              for (final k in karats)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'عيار $k',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text(_num((gold[k] as Map)['usd_buy'])),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text(_num((gold[k] as Map)['usd_sell'])),
+                      ),
+                    ],
+                  ),
+                ),
+              if (karats.isEmpty) muted('لسا ما في أسعار'),
+            ],
+          ),
+        ),
+        _gap(14),
+        Panel(
+          child: Row(
+            children: [
+              Icon(Icons.attach_money, color: HubColors.line),
+              SizedBox(width: 10),
+              Expanded(child: _title('الدولار')),
+              Text(
+                'شراء ${_num(fx?['usd_buy'])} · مبيع ${_num(fx?['usd_sell'])}',
+              ),
+            ],
+          ),
+        ),
+        _gap(14),
+        if (hist.length > 1)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _title('عيار 21 آخر 48 ساعة'),
+                _gap(6),
+                muted(
+                  'من ${_num(hist.reduce(min))} لـ ${_num(hist.reduce(max))}',
+                ),
+                _gap(),
+                SizedBox(
+                  height: 120,
+                  child: CustomPaint(
+                    painter: _LinePainter(hist, HubColors.line),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        _gap(14),
+        SizedBox(
+          height: 50,
+          child: OutlinePill(
+            'حدّث',
+            onPressed: () => setState(() => _f = _load()),
+          ),
+        ),
+      ];
+    }),
+  ]);
+}
+
+/// Flat line chart (no gradient fill).
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.v, this.c);
+  final List<double> v;
+  final Color c;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = v.reduce(min), hi = v.reduce(max);
+    final span = hi - lo == 0 ? 1 : hi - lo;
+    final path = Path();
+    for (var i = 0; i < v.length; i++) {
+      // RTL screen, but time runs left → right like every price chart.
+      final x = size.width * i / (v.length - 1);
+      final y = size.height - (v[i] - lo) / span * (size.height - 8) - 4;
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter o) => o.v != v;
 }

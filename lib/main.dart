@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/auth.dart';
 import 'src/auto_lock.dart';
 import 'src/hub_prefs.dart';
+import 'src/security.dart';
 import 'src/github_usage.dart';
 import 'src/tool_screens_3.dart';
 import 'src/config.dart';
@@ -22,6 +23,7 @@ String _pv = '';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await HubPrefs.load();
+  await HubSecurity.load();
   _pv = previewScreen == 'gallery'
       ? (Uri.base.queryParameters['p'] ?? 'home')
       : previewScreen;
@@ -69,7 +71,9 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: p == 'minutes'
+      home: p == 'prices'
+          ? GoldPricesScreen(preview: previewPrices())
+          : p == 'minutes'
           ? GithubMinutesScreen(
               preview: ActionsUsage({
                 'linux': 1150,

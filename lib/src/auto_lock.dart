@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart';
 import 'hub_prefs.dart';
+import 'security.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show pillInput;
 
@@ -27,7 +28,10 @@ class _AutoLockState extends State<AutoLock> {
     _t?.cancel();
     if (!HubPrefs.autoLock || widget.auth?.session == null || _locked) return;
     _t = Timer(Duration(minutes: HubPrefs.lockMinutes), () {
-      if (mounted && HubPrefs.autoLock) setState(() => _locked = true);
+      if (mounted && HubPrefs.autoLock) {
+        setState(() => _locked = true);
+        _tryBio();
+      }
     });
   }
 
@@ -44,10 +48,30 @@ class _AutoLockState extends State<AutoLock> {
     super.dispose();
   }
 
+  Future<void> _tryBio() async {
+    if (await HubSecurity.bio('افتح قاعدة البيانات') && mounted) {
+      setState(() => _locked = false);
+      _poke();
+    }
+  }
+
   Future<void> _unlock() async {
     final auth = widget.auth;
     final email = auth?.session?.user.email;
     if (auth == null || email == null) return;
+    if (HubSecurity.hasPin && HubSecurity.validPin(_pass.text)) {
+      if (await HubSecurity.checkPin(_pass.text)) {
+        setState(() {
+          _locked = false;
+          _err = null;
+          _pass.clear();
+        });
+        _poke();
+        return;
+      }
+      setState(() => _err = 'الـ PIN غلط');
+      return;
+    }
     setState(() {
       _busy = true;
       _err = null;
@@ -108,17 +132,31 @@ class _AutoLockState extends State<AutoLock> {
                           controller: _pass,
                           obscureText: _hide,
                           onSubmitted: (_) => _unlock(),
-                          decoration: pillInput('كلمة السر').copyWith(
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _hide
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
+                          decoration:
+                              pillInput(
+                                HubSecurity.hasPin
+                                    ? 'PIN أو كلمة السر'
+                                    : 'كلمة السر',
+                              ).copyWith(
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _hide
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _hide = !_hide),
+                                ),
                               ),
-                              onPressed: () => setState(() => _hide = !_hide),
-                            ),
-                          ),
                         ),
+                        if (HubSecurity.bioOn) ...[
+                          SizedBox(height: 10),
+                          TextButton.icon(
+                            onPressed: _tryBio,
+                            icon: Icon(Icons.fingerprint),
+                            label: Text('افتح بالبصمة'),
+                          ),
+                        ],
                         if (_err != null) ...[
                           SizedBox(height: 8),
                           Text(

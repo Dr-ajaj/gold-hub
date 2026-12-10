@@ -22,11 +22,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('صحة السيرفرات', Icons.dns_outlined, ready: true),
       HubTool('نسخ التطبيق', Icons.system_update_alt, ready: true),
       HubTool('تقرير أسبوعي', Icons.event_note_outlined, ready: true),
-      HubTool(
-        'أسعار الدهب',
-        Icons.show_chart,
-        waiting: 'بدها قرار: مصدر الأسعار (سيرفر المحل ما بيسمح للمطوّر يقرأ الأسعار، فبدها تعديل صغير بالمحل أو مصدر عام)',
-      ),
+      HubTool('أسعار الدهب', Icons.show_chart, ready: true),
       HubTool('تقييم صحة المحل', Icons.health_and_safety_outlined, ready: true),
       HubTool(
         'إشعارات الموبايل',
@@ -42,11 +38,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('رسائل وثيمات وإقفال', Icons.campaign_outlined, ready: true),
       HubTool('تجربة ميزة على محل', Icons.science_outlined, ready: true),
       HubTool('وضع قراءة بس', Icons.visibility_outlined, ready: true),
-      HubTool(
-        'تأكيد بالبصمة',
-        Icons.fingerprint,
-        waiting: 'بتنبنى مع «بصمة و PIN»',
-      ),
+      HubTool('تأكيد بالبصمة', Icons.fingerprint, ready: true),
       HubTool('وضع الصيانة', Icons.construction_outlined, ready: true),
       HubTool('قوالب الرسائل', Icons.mark_email_read_outlined, ready: true),
     ],
@@ -89,11 +81,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('بحث عام', Icons.search, ready: true),
       HubTool('موظفي الدعم', Icons.support_agent_outlined, ready: true),
       HubTool('شاشة الدخول', Icons.login, ready: true),
-      HubTool(
-        'بصمة و PIN',
-        Icons.pin_outlined,
-        waiting: 'بدها قرار منك: شكل شاشة الـ PIN وإيمت تنطلب البصمة',
-      ),
+      HubTool('بصمة و PIN', Icons.pin_outlined, ready: true),
       HubTool('قفل تلقائي', Icons.lock_clock_outlined, ready: true),
       HubTool(
         'حظر الأجهزة',

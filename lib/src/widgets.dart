@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'hub_prefs.dart';
+import 'security.dart';
 import 'theme.dart';
 
 /// Soft rounded panel (same as the sign-in panel).
@@ -130,11 +131,28 @@ String fmtDate(Object? v) {
   return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// Confirm a dangerous step. With «تأكيد بالبصمة» on, also asks for the
+/// fingerprint or the PIN (when one is set).
 Future<bool> confirmDialog(
   BuildContext context,
   String title,
   String body,
-) async =>
+) async {
+  final ok = await _confirm(context, title, body);
+  if (!ok || !HubSecurity.secureConfirm || !context.mounted) return ok;
+  final v = await HubSecurity.verify(context, 'أكّد: $title');
+  if (!v && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: HubColors.danger,
+        content: Text('ما تأكّد، ما انعمل شي'),
+      ),
+    );
+  }
+  return v;
+}
+
+Future<bool> _confirm(BuildContext context, String title, String body) async =>
     await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
