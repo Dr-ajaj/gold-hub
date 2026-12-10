@@ -6,6 +6,7 @@ import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
+import 'tool_screens_2.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
@@ -273,6 +274,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         'رسائل وثيمات وإقفال' => BroadcastScreen(
                           hub: hub,
                           shops: shops,
+                        ),
+                        'الدفعات والتذكير' => PaymentsScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewBilling : null,
+                        ),
+                        'ملاحظات وتواصل' => NotesScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewNotes : null,
+                        ),
+                        'قوالب الرسائل' => TemplatesScreen(
+                          hub: hub,
+                          preview: prev ? previewTemplates : null,
+                        ),
+                        'السجل والتصدير' => AuditScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewAudit : null,
                         ),
                         _ => null,
                       };

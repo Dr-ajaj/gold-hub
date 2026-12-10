@@ -178,3 +178,27 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
     latestBuild: r[5] as int,
   );
 }
+
+/// Pure: subscription payments due within 7 days or overdue (hub `billing`).
+List<HubAlert> billingAlerts(
+  List<Map<String, dynamic>> billing,
+  Map<String, String> shopNames,
+  DateTime now,
+) {
+  final today = DateTime(now.year, now.month, now.day);
+  return [
+    for (final b in billing)
+      if (_date(b['next_due']) case final due?)
+        if (due.difference(today).inDays case final d when d <= 7)
+          HubAlert(
+            shopNames[b['shop_id']] ?? '${b['shop_id']}',
+            d < 0 ? AlertLevel.danger : AlertLevel.warning,
+            d < 0 ? 'دفعة متأخرة' : 'دفعة قرّبت',
+            d < 0
+                ? 'متأخرة ${-d} يوم.'
+                : d == 0
+                ? 'مستحقة اليوم.'
+                : 'باقي $d يوم.',
+          ),
+  ];
+}

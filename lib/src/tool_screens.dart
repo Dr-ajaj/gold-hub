@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
+import 'tool_screens_2.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -73,8 +74,20 @@ class _AlertsScreenState extends State<AlertsScreen> {
             snapshotOf(l),
         ]);
     final now = DateTime.now();
-    return [for (final s in snaps) ...alertsFor(s, now)]
-      ..sort((a, b) => a.level.index.compareTo(b.level.index));
+    var bills = const <Map<String, dynamic>>[];
+    if (widget.hub != null) {
+      try {
+        bills = List<Map<String, dynamic>>.from(
+          await widget.hub!.from('billing').select(),
+        );
+      } catch (_) {}
+    }
+    return [
+      ...billingAlerts(bills, {
+        for (final s in widget.shops) s.id: s.name,
+      }, now),
+      for (final s in snaps) ...alertsFor(s, now),
+    ]..sort((a, b) => a.level.index.compareTo(b.level.index));
   }
 
   Color _color(AlertLevel l) => switch (l) {
@@ -419,6 +432,18 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   final _msg = TextEditingController();
   bool _busy = false;
   String? _result;
+  List<Map<String, dynamic>> _templates = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    final hub = widget.hub;
+    if (hub != null) {
+      loadTemplates(hub).then((t) {
+        if (mounted) setState(() => _templates = t);
+      }, onError: (_) {});
+    }
+  }
 
   @override
   void dispose() {
@@ -506,6 +531,21 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         ),
       ),
       _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
+        if (_templates.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in _templates)
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => setState(() => _msg.text = '${t['body']}'),
+                  child: PillTag('${t['title']}'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         TextField(
           controller: _msg,
           minLines: 2,

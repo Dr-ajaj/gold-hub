@@ -10,6 +10,7 @@ import 'src/shop_screen.dart';
 import 'src/preview_data.dart';
 import 'src/theme.dart';
 import 'src/tool_screens.dart';
+import 'src/tool_screens_2.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +51,23 @@ class _HubAppState extends State<HubApp> {
           ? VersionsScreen(preview: previewSnapshots)
           : previewScreen == 'search'
           ? SearchScreen(preview: previewSearch)
+          : previewScreen == 'payments'
+          ? PaymentsScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewBilling,
+            )
+          : previewScreen == 'notes'
+          ? NotesScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewNotes,
+            )
+          : previewScreen == 'templates'
+          ? TemplatesScreen(preview: previewTemplates)
+          : previewScreen == 'audit'
+          ? AuditScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewAudit,
+            )
           : previewScreen == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop])
           : previewScreen.startsWith('shop')
@@ -76,3 +94,4 @@ class _HubAppState extends State<HubApp> {
 }
 
 final _previewShop = HubShop('dar_dahab', 'دار دهب', 'SY', '', '');
+final _previewShop2 = HubShop('test_shop', 'محل تجربة', 'SA', '', '');

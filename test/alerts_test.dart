@@ -99,4 +99,17 @@ void main() {
       'مو متصل بسيرفر المحل',
     ]);
   });
+  test('billing: due soon and overdue', () {
+    final a = billingAlerts(
+      [
+        {'shop_id': 'a', 'next_due': '2026-12-15'},
+        {'shop_id': 'b', 'next_due': '2026-12-08'},
+        {'shop_id': 'c', 'next_due': '2027-01-30'},
+      ],
+      {'a': 'A'},
+      now,
+    );
+    expect([for (final x in a) x.title], ['دفعة قرّبت', 'دفعة متأخرة']);
+    expect(a.first.shopName, 'A');
+  });
 }

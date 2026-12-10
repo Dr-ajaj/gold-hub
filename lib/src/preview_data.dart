@@ -172,3 +172,60 @@ final previewSearch = <(String, Map<String, dynamic>)>[
     {'email': 'staff@test.example.com', 'role': 'manager', 'active': true},
   ),
 ];
+
+final previewBilling = (
+  <Map<String, dynamic>>[
+    {
+      'shop_id': 'dar_dahab',
+      'next_due': DateTime.now().add(const Duration(days: 5)).toIso8601String(),
+      'amount': 50,
+      'currency': 'USD',
+    },
+    {
+      'shop_id': 'test_shop',
+      'next_due': DateTime.now()
+          .subtract(const Duration(days: 3))
+          .toIso8601String(),
+      'amount': 300,
+      'currency': 'SAR',
+    },
+  ],
+  <Map<String, dynamic>>[
+    {
+      'shop_id': 'dar_dahab',
+      'amount': 50,
+      'currency': 'USD',
+      'paid_on': '2026-11-10',
+      'period_note': 'اشتراك تشرين الثاني',
+    },
+    {
+      'shop_id': 'dar_dahab',
+      'amount': 50,
+      'currency': 'USD',
+      'paid_on': '2026-10-10',
+      'period_note': 'اشتراك تشرين الأول',
+    },
+  ],
+);
+final previewNotes = <Map<String, dynamic>>[
+  {
+    'body': 'اتصل صاحب المحل، بدو يضيف موظف تالت الشهر الجاي.',
+    'created_at': '2026-12-09T14:20:00Z',
+  },
+  {
+    'body': 'طلب تقرير المبيعات الشهري بالإيميل.',
+    'created_at': '2026-12-02T10:05:00Z',
+  },
+];
+final previewTemplates = <Map<String, dynamic>>[
+  {
+    'id': 1,
+    'title': 'تذكير الاشتراك',
+    'body': 'تذكير: اشتراكك بيخلص قريباً، تواصل معنا للتجديد.',
+  },
+  {
+    'id': 2,
+    'title': 'صيانة',
+    'body': 'في صيانة الليلة من 2 لـ 3، ممكن يتأخر الحفظ شوي.',
+  },
+];

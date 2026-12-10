@@ -32,7 +32,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('وضع قراءة بس', Icons.visibility_outlined),
       HubTool('تأكيد بالبصمة', Icons.fingerprint),
       HubTool('وضع الصيانة', Icons.construction_outlined),
-      HubTool('قوالب الرسائل', Icons.mark_email_read_outlined),
+      HubTool('قوالب الرسائل', Icons.mark_email_read_outlined, ready: true),
     ],
   ),
   (
@@ -44,7 +44,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
         ready: true,
       ),
       HubTool('محل جديد بكبسة', Icons.add_business_outlined),
-      HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined),
+      HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined, ready: true),
       HubTool('نسخ احتياطي', Icons.backup_outlined),
       HubTool('سجل تغييرات النسخ', Icons.history_edu_outlined),
       HubTool('عقود المحلات', Icons.description_outlined),
@@ -56,8 +56,8 @@ const hubToolGroups = <(String, List<HubTool>)>[
   (
     'المال والتقارير',
     [
-      HubTool('الدفعات والتذكير', Icons.payments_outlined),
-      HubTool('السجل والتصدير', Icons.receipt_long_outlined),
+      HubTool('الدفعات والتذكير', Icons.payments_outlined, ready: true),
+      HubTool('السجل والتصدير', Icons.receipt_long_outlined, ready: true),
       HubTool('تعدد العملات', Icons.currency_exchange),
       HubTool('إحصائيات الاستعمال', Icons.insights_outlined),
     ],
