@@ -15,6 +15,7 @@ auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -
 g() { git -c http.https://github.com/.extraheader="$auth" "$@"; }
 fi
 site="${RUNNER_TEMP:=/tmp}/site"; rm -rf "$site"
+export RUNNER_TEMP
 g clone --depth 1 -b main https://github.com/Dr-ajaj/dr-ajaj.github.io.git "$site"
 d="$site/$SITE_PATH"
 base="https://dr-ajaj.github.io/$SITE_PATH"
