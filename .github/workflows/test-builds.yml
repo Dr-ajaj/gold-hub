@@ -3,7 +3,7 @@ name: Test builds
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/**', 'main']
+    branches: ['claude/**']
 
 jobs:
   android:

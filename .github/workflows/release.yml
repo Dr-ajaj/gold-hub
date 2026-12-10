@@ -129,4 +129,6 @@ jobs:
       - run: flutter pub get
       - run: flutter build macos --release
       - run: mkdir -p art/macos && cd build/macos/Build/Products/Release && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/art/macos/$NAME-$VERSION-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: art/macos/*, if-no-files-found: error }
       - run: bash tool/publish_site.sh mac
