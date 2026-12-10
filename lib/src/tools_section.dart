@@ -13,7 +13,7 @@ class HubTool {
   final String? waiting;
 }
 
-/// All 34 approved hub tools (REFERENCE.md 2026-12-06), grouped.
+/// All approved hub tools (REFERENCE.md §15; 34 + «دقايق البناء» 2026-12-10), grouped.
 const hubToolGroups = <(String, List<HubTool>)>[
   (
     'المراقبة',
@@ -33,6 +33,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
         Icons.notifications_active_outlined,
         waiting: 'بدها إعداد منك: Firebase Cloud Messaging لإشعارات الموبايل',
       ),
+      HubTool('دقايق البناء', Icons.timer_outlined, ready: true),
     ],
   ),
   (

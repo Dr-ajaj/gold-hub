@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/auth.dart';
 import 'src/auto_lock.dart';
 import 'src/hub_prefs.dart';
+import 'src/github_usage.dart';
 import 'src/tool_screens_3.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
@@ -68,7 +69,15 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: p == 'health'
+      home: p == 'minutes'
+          ? GithubMinutesScreen(
+              preview: ActionsUsage({
+                'linux': 1150,
+                'windows': 260,
+                'macos': 14,
+              }, 0),
+            )
+          : p == 'health'
           ? ServerHealthScreen(preview: previewLive())
           : p == 'score'
           ? HealthScoreScreen(preview: previewLive())

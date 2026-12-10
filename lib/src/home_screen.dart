@@ -9,6 +9,7 @@ import 'tool_screens.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_3.dart';
 import 'hub_prefs.dart';
+import 'github_usage.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
@@ -398,6 +399,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           shops: shops,
                         ),
                         'تصدير القاعدة' => ExportScreen(hub: hub),
+                        'دقايق البناء' => GithubMinutesScreen(
+                          preview: prev
+                              ? ActionsUsage({
+                                  'linux': 1150,
+                                  'windows': 260,
+                                  'macos': 14,
+                                }, 0)
+                              : null,
+                        ),
                         'وضع ليلي' ||
                         'قفل تلقائي' ||
                         'وضع قراءة بس' => HubSettingsScreen(
