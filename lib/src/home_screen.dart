@@ -8,6 +8,7 @@ import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_3.dart';
+import 'tool_screens_4.dart';
 import 'hub_prefs.dart';
 import 'github_usage.dart';
 import 'tools_section.dart';
@@ -399,6 +400,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           shops: shops,
                         ),
                         'تصدير القاعدة' => ExportScreen(hub: hub),
+                        'رسائل الدعم' => SupportInboxScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewSupport() : null,
+                        ),
+                        'حظر الأجهزة' => DevicesScreen(
+                          hub: hub,
+                          shops: shops,
+                          preview: prev ? previewDevices() : null,
+                        ),
                         'دقايق البناء' => GithubMinutesScreen(
                           preview: prev
                               ? ActionsUsage({

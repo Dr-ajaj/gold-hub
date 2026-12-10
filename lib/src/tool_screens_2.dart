@@ -523,6 +523,8 @@ String auditActionAr(Object? a) => switch (a) {
   'set_theme' => 'ثيم',
   'set_block' => 'حظر موظف',
   'payment' => 'دفعة',
+  'support_reply' => 'رد على رسالة دعم',
+  'device_block' => 'حظر/فك جهاز',
   _ => '$a',
 };
 

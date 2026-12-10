@@ -3,6 +3,7 @@ import 'alerts.dart';
 import 'insights.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
+import 'tool_screens_4.dart';
 
 final previewLicense = <String, dynamic>{
   'shop_id': 'dar_dahab',
@@ -392,3 +393,73 @@ Map<String, dynamic> previewPrices() {
     'last_run': {'gold_status': 'ok'},
   };
 }
+
+// ---------- «رسائل الدعم» + «حظر الأجهزة» ----------
+final _pvDar = HubShop('dar_dahab', 'دار دهب', 'SY', '', '', city: 'دمشق');
+final _pvTest = HubShop('test_shop', 'محل تجربة', 'SA', '', '', city: 'الرياض');
+
+String _ago(Duration d) => DateTime.now().subtract(d).toUtc().toIso8601String();
+
+List<ServerRows> previewSupport() => [
+  ServerRows(_pvDar, [
+    {
+      'shop_id': 'u1',
+      'shop_name': 'دار دهب',
+      'email': 'owner@example.com',
+      'body': 'مرحبا، سعر الأونصة ما عم يتحدث من الصبح',
+      'from_developer': false,
+      'created_at': _ago(Duration(hours: 5)),
+      'read_at': _ago(Duration(hours: 4)),
+    },
+    {
+      'shop_id': 'u1',
+      'shop_name': 'دار دهب',
+      'body': 'أهلين، صلّحتو. جرّب تحدّث هلق',
+      'from_developer': true,
+      'created_at': _ago(Duration(hours: 4)),
+    },
+    {
+      'shop_id': 'u1',
+      'shop_name': 'دار دهب',
+      'email': 'owner@example.com',
+      'body': 'تمام زبط، شكراً. وبدي اسأل عن إضافة موظف جديد',
+      'from_developer': false,
+      'created_at': _ago(Duration(minutes: 20)),
+    },
+  ]),
+  ServerRows(
+    _pvTest,
+    const [],
+    note: 'سيرفر هالمحل لسّا ما عليه التحديث (v142)',
+  ),
+];
+
+List<ServerRows> previewDevices() => [
+  ServerRows(_pvDar, [
+    {
+      'device_id': 'a1',
+      'label': '',
+      'platform': 'android',
+      'email': 'owner@example.com',
+      'last_seen': _ago(Duration(minutes: 12)),
+      'blocked': false,
+    },
+    {
+      'device_id': 'a2',
+      'label': 'DESKTOP-SHOP',
+      'platform': 'windows',
+      'email': 'staff1@example.com',
+      'last_seen': _ago(Duration(hours: 3)),
+      'blocked': false,
+    },
+    {
+      'device_id': 'a3',
+      'label': '',
+      'platform': 'ios',
+      'email': 'old.staff@example.com',
+      'last_seen': _ago(Duration(days: 9)),
+      'blocked': true,
+      'blocked_reason': 'موظف قديم',
+    },
+  ]),
+];

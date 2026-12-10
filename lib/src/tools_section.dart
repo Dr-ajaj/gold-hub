@@ -56,12 +56,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('نسخ احتياطي', Icons.backup_outlined, ready: true),
       HubTool('سجل تغييرات النسخ', Icons.history_edu_outlined, ready: true),
       HubTool('عقود المحلات', Icons.description_outlined, ready: true),
-      HubTool(
-        'رسائل الدعم',
-        Icons.forum_outlined,
-        waiting:
-            'بدها تعديل بتطبيق المحل (زر «راسل الدعم») بنسخة جاية من دار دهب',
-      ),
+      HubTool('رسائل الدعم', Icons.forum_outlined, ready: true),
       HubTool('خريطة المحلات', Icons.map_outlined, ready: true),
       HubTool('مقارنة المحلات', Icons.compare_arrows, ready: true),
     ],
@@ -83,11 +78,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool('شاشة الدخول', Icons.login, ready: true),
       HubTool('بصمة و PIN', Icons.pin_outlined, ready: true),
       HubTool('قفل تلقائي', Icons.lock_clock_outlined, ready: true),
-      HubTool(
-        'حظر الأجهزة',
-        Icons.phonelink_lock_outlined,
-        waiting: 'بدها تعديل بسيرفر المحل (ما في أمر لحظر جهاز هلق)',
-      ),
+      HubTool('حظر الأجهزة', Icons.phonelink_lock_outlined, ready: true),
       HubTool('تصدير القاعدة', Icons.archive_outlined, ready: true),
       HubTool('وضع ليلي', Icons.dark_mode_outlined, ready: true),
     ],

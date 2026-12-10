@@ -7,6 +7,7 @@ import 'src/hub_prefs.dart';
 import 'src/security.dart';
 import 'src/github_usage.dart';
 import 'src/tool_screens_3.dart';
+import 'src/tool_screens_4.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
 import 'src/login_screen.dart';
@@ -71,7 +72,11 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: p == 'prices'
+      home: p == 'support'
+          ? SupportInboxScreen(preview: previewSupport())
+          : p == 'devices'
+          ? DevicesScreen(preview: previewDevices())
+          : p == 'prices'
           ? GoldPricesScreen(preview: previewPrices())
           : p == 'minutes'
           ? GithubMinutesScreen(

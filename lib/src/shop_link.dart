@@ -266,6 +266,42 @@ class ShopLink {
   }
 }
 
+extension SupportDevices on ShopLink {
+  // «رسائل الدعم» + «حظر الأجهزة» (shop migration v142, 2026-12-10).
+  Future<List<Map<String, dynamic>>> supportInbox() async =>
+      _list(await db.rpc('admin_support_inbox'));
+
+  Future<void> supportReply(String shopUuid, String body) async {
+    _guard();
+    await db.rpc(
+      'admin_support_reply',
+      params: {'p_shop': shopUuid, 'p_body': body},
+    );
+    await _log('support_reply', {'chars': body.length});
+  }
+
+  Future<List<Map<String, dynamic>>> devices() async =>
+      _list(await db.rpc('admin_devices'));
+
+  Future<void> setDeviceBlock(
+    String deviceId,
+    String label,
+    bool blocked,
+    String reason,
+  ) async {
+    _guard();
+    await db.rpc(
+      'admin_set_device_block',
+      params: {'p_device': deviceId, 'p_blocked': blocked, 'p_reason': reason},
+    );
+    await _log('device_block', {
+      'device': label,
+      'blocked': blocked,
+      'reason': reason,
+    });
+  }
+}
+
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
