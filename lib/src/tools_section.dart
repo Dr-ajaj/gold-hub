@@ -85,127 +85,131 @@ const hubToolGroups = <(String, List<HubTool>)>[
   ),
 ];
 
-class ToolsSection extends StatelessWidget {
-  ToolsSection({super.key, required this.onOpen});
-  final void Function(HubTool) onOpen;
+/// Short names for the side bar / category pills.
+const hubGroupIcons = <IconData>[
+  Icons.monitor_heart_outlined,
+  Icons.tune,
+  Icons.storefront_outlined,
+  Icons.account_balance_wallet_outlined,
+  Icons.shield_outlined,
+];
 
+/// Round icon capsule used by every row (filled when the tool is ready).
+class IconCapsule extends StatelessWidget {
+  IconCapsule(this.icon, {super.key, this.filled = true, this.size = 40});
+  final IconData icon;
+  final bool filled;
+  final double size;
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final wide = c.maxWidth > 700;
-        final groups = [
-          for (final (title, tools) in hubToolGroups)
-            Panel(
-              padding: EdgeInsets.fromLTRB(16, 18, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: HubColors.sage,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 14),
-                  GridView.count(
-                    crossAxisCount: 4,
-                    shrinkWrap: true,
-                    physics: NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 6,
-                    childAspectRatio: 0.72,
-                    children: [
-                      for (final t in tools)
-                        _ToolTile(t, onTap: () => onOpen(t)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-        ];
-        if (!wide) {
-          return Column(
-            children: [
-              for (final g in groups)
-                Padding(padding: EdgeInsets.only(bottom: 12), child: g),
-            ],
-          );
-        }
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final g in groups)
-              SizedBox(width: (c.maxWidth - 12) / 2, child: g),
-          ],
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: filled ? HubColors.line : null,
+      border: Border.all(
+        color: filled ? HubColors.line : HubColors.outline,
+        width: 1.4,
+      ),
+    ),
+    child: Icon(
+      icon,
+      size: size * 0.5,
+      color: filled ? HubColors.onSand : HubColors.line,
+    ),
+  );
 }
 
-class _ToolTile extends StatelessWidget {
-  _ToolTile(this.t, {required this.onTap});
-  final HubTool t;
+/// Wide oval button for one tools category (home screen, design «ب»).
+class CategoryPill extends StatelessWidget {
+  CategoryPill(this.index, {super.key, required this.onTap});
+  final int index;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: t.ready ? HubColors.line : null,
-              border: Border.all(
-                color: t.ready ? HubColors.line : HubColors.outline,
-                width: 1.4,
-              ),
-            ),
-            child: Icon(
-              t.icon,
-              color: t.ready ? HubColors.onSand : HubColors.line,
-              size: 26,
-            ),
-          ),
-          SizedBox(height: 8),
-          Text(
-            t.label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.25,
-              color: HubColors.text,
+    final (title, tools) = hubToolGroups[index];
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: HubColors.card,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          key: ValueKey('cat_$index'),
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(8, 8, 18, 8),
+            child: Row(
+              children: [
+                IconCapsule(hubGroupIcons[index], size: 44),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text(
+                  '${tools.length} أدوات',
+                  style: TextStyle(color: HubColors.label, fontSize: 13),
+                ),
+                SizedBox(width: 6),
+                Icon(Icons.chevron_right, color: HubColors.outline),
+              ],
             ),
           ),
-          if (!t.ready)
-            Text(
-              'بدها قرار',
-              style: TextStyle(fontSize: 11, color: HubColors.label),
-            ),
-        ],
+        ),
       ),
     );
   }
 }
+
+/// One panel listing [tools] as rows (icon capsule, name, chevron).
+class ToolList extends StatelessWidget {
+  ToolList(this.tools, {super.key, required this.onOpen});
+  final List<HubTool> tools;
+  final void Function(HubTool) onOpen;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    child: Column(
+      children: [
+        for (var i = 0; i < tools.length; i++) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              color: HubColors.outline.withValues(alpha: 0.35),
+            ),
+          InkWell(
+            onTap: () => onOpen(tools[i]),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  IconCapsule(tools[i].icon, filled: tools[i].ready),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(tools[i].label, style: TextStyle(fontSize: 15)),
+                  ),
+                  if (!tools[i].ready) ...[
+                    PillTag('بدها قرار'),
+                    SizedBox(width: 6),
+                  ],
+                  Icon(Icons.chevron_right, color: HubColors.outline),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// All tools whose name contains [q] (home search).
+List<HubTool> searchTools(String q) => [
+  for (final (_, tools) in hubToolGroups)
+    for (final t in tools)
+      if (t.label.contains(q.trim())) t,
+];
