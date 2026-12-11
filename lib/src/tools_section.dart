@@ -27,7 +27,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
       HubTool(
         'إشعارات الموبايل',
         Icons.notifications_active_outlined,
-        waiting: 'بدها إعداد منك: Firebase Cloud Messaging لإشعارات الموبايل',
+        ready: true,
       ),
       HubTool('دقايق البناء', Icons.timer_outlined, ready: true),
     ],

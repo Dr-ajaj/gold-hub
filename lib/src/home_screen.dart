@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'preview_data.dart';
+import 'push.dart';
+import 'push_screen.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
@@ -44,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return widget.preview;
     }
     await HubPrefs.refresh(hub);
+    HubPush.refresh(hub); // keeps this device's token fresh, never blocks
     final rows = await hub.from('shops').select().order('created_at');
     try {
       _audit = List<Map<String, dynamic>>.from(
@@ -215,6 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
         shops: shops,
         preview: prev ? previewDevices() : null,
       ),
+      'إشعارات الموبايل' => PushScreen(hub: hub),
       'دقايق البناء' => GithubMinutesScreen(
         preview: prev
             ? ActionsUsage({'linux': 1150, 'windows': 260, 'macos': 14}, 0)
