@@ -1,0 +1,39 @@
+# Windows build on Azure Pipelines (free Microsoft-hosted Windows agent,
+# separate from GitHub Actions minutes). Manual only: run it from Azure DevOps
+# when a release needs Windows. Output: pipeline artifact «windows»
+# (zip + Inno Setup installer), published to the site from the Claude session.
+trigger: none
+pr: none
+
+pool:
+  vmImage: windows-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 1
+  - pwsh: |
+      git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$(Agent.TempDirectory)/flutter"
+      Write-Host "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
+    displayName: Install Flutter (stable)
+  - pwsh: |
+      $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
+      $ver, $build = $v.Split('+')
+      Write-Host "##vso[task.setvariable variable=VERSION]$ver"
+      Write-Host "##vso[task.setvariable variable=BUILD]$build"
+      flutter --version
+      flutter pub get
+    displayName: Version + pub get
+  - pwsh: |
+      flutter build windows --release
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      New-Item -ItemType Directory -Force -Path out | Out-Null
+      $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+      Compress-Archive -Path "$dir\*" -DestinationPath "out/qaedat-albayanat-$(VERSION)-windows.zip" -Force
+      $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+      if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+      $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+      & $iscc "/DAppName=Qaedat Albayanat" "/DAppVersion=$(VERSION)" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=qaedat-albayanat-$(VERSION)-setup" "/DAppId=goldhub" distribution/windows/installer.iss
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    displayName: Build Windows + installer
+  - publish: out
+    artifact: windows
