@@ -135,6 +135,8 @@ class _HubAppState extends State<HubApp> {
               shops: [_previewShop, _previewShop2],
               preview: previewBilling,
             )
+          : p == 'broadcast'
+          ? BroadcastScreen(shops: [_previewShop, _previewShop2])
           : p == 'notes'
           ? NotesScreen(
               shops: [_previewShop, _previewShop2],

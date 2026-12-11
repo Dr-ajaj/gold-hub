@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
+import 'push.dart';
 import 'insights.dart';
 import 'tool_screens_2.dart';
 import 'shop_link.dart';
@@ -414,6 +415,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   bool _busy = false;
   String? _result;
   bool _pilotOnly = false;
+  /// «إشعار للموبايل»: off = the change shows inside the apps only.
+  bool _notify = false;
   List<Map<String, dynamic>> _templates = const [];
   List<HubShop> get _targets => [
     for (final s in widget.shops)
@@ -440,8 +443,9 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   Future<void> _all(
     String title,
     String body,
-    Future<void> Function(ShopLink l, String shopId) act,
-  ) async {
+    Future<void> Function(ShopLink l, String shopId) act, {
+    (String, String)? push,
+  }) async {
     if (blockedByReadOnly(context)) return;
     if (widget.hub == null) return;
     if (!await confirmDialog(context, title, body)) return;
@@ -449,7 +453,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _busy = true;
       _result = null;
     });
-    var ok = 0, skipped = 0;
+    var ok = 0, skipped = 0, phones = 0;
     for (final l in await _links(widget.hub!, _targets)) {
       try {
         if (!await l.restore()) {
@@ -463,6 +467,21 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         }
         await act(l, '$id');
         ok++;
+        if (_notify && push != null) {
+          final tokens = await l.pushTokens('$id');
+          if (tokens.isNotEmpty) {
+            try {
+              final (sent, _) = await HubPush.send(
+                widget.hub!,
+                tokens: tokens,
+                title: push.$1,
+                text: push.$2,
+                shop: l.shop.id,
+              );
+              phones += sent;
+            } catch (_) {}
+          }
+        }
       } catch (_) {
         skipped++;
       }
@@ -471,7 +490,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       setState(() {
         _busy = false;
         _result =
-            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}';
+            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}'
+            '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}';
       });
     }
   }
@@ -522,6 +542,14 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
           onTap: (i) => setState(() => _pilotOnly = i == 1),
         ),
       ),
+      Padding(
+        padding: EdgeInsets.only(bottom: 14),
+        child: PillTabs(
+          labels: ['بالتطبيق بس', 'بالتطبيق + إشعار للموبايل'],
+          index: _notify ? 1 : 0,
+          onTap: (i) => setState(() => _notify = i == 1),
+        ),
+      ),
       _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
         if (_templates.isNotEmpty) ...[
           Wrap(
@@ -565,6 +593,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'ابعت للكل؟',
                     'الرسالة رح توصل لكل المحلات.',
                     (l, id) => l.setOwnerMessage(id, _msg.text),
+                    push: ('رسالة جديدة', _msg.text),
                   ),
             child: Text('ابعت للكل'),
           ),
@@ -589,6 +618,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'شغّل الثيم للكل؟',
                     'الثيم الشتوي رح يشتغل بكل المحلات.',
                     (l, id) => l.setTheme(id, 'winter'),
+                    push: ('شكل جديد للتطبيق', 'اشتغل الثيم الشتوي ❄️'),
                   ),
             child: Text('شغّل للكل'),
           ),
@@ -615,6 +645,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'وقّف كل المحلات؟',
                     'ولا محل رح يقدر يشتغل لحتى ترجع تشغّلهن.',
                     (l, id) => l.setPaused(id, true),
+                    push: ('إيقاف مؤقت', 'التطبيق متوقف مؤقتاً'),
                   ),
           ),
           FilledButton(
@@ -624,6 +655,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     'شغّل كل المحلات؟',
                     'رح يرجع كل محل يشتغل عادي.',
                     (l, id) => l.setPaused(id, false),
+                    push: ('رجع التطبيق يشتغل', 'فيك تكمّل شغلك عادي'),
                   ),
             child: Text('شغّل الكل'),
           ),

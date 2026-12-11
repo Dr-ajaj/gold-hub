@@ -280,6 +280,16 @@ extension SupportDevices on ShopLink {
     await _log('support_reply', {'chars': body.length});
   }
 
+  /// Push tokens of a shop's devices (v143 admin_push_tokens); [] on old servers.
+  Future<List<String>> pushTokens(String shopId) async {
+    try {
+      final r = await db.rpc('admin_push_tokens', params: {'p_shop': shopId});
+      return [for (final t in (r as List? ?? const [])) '$t'];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<Map<String, dynamic>>> devices() async =>
       _list(await db.rpc('admin_devices'));
 
