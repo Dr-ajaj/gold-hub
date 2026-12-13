@@ -7,6 +7,7 @@
 //     to=developer -> all push_devices; to=shop -> the tokens the shop sent.
 //  2. The signed-in developer (hub app, Authorization: Bearer <jwt>).
 //     Body: {tokens?: string[], title, text, toDeveloper?: boolean}
+//  3. The hub database itself (x-cron-secret), e.g. a new crash kind (v007).
 // Secret: Edge secret FIREBASE_SA = the service-account JSON (never returned/logged).
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -109,6 +110,20 @@ Deno.serve(async (req) => {
   const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
   try {
+    // 3. The hub's own database (report_crashes, v007): header x-cron-secret
+    //    (Vault 'access_cron_secret'). Always to the developer.
+    const cronSecret = req.headers.get("x-cron-secret");
+    if (cronSecret) {
+      const [s] = await sql`select decrypted_secret as s from vault.decrypted_secrets where name = 'access_cron_secret'`;
+      if (!s || s.s !== cronSecret) return json({ error: "forbidden" }, 403);
+      const tokens = (await sql`select token from public.push_devices`).map((r) => r.token as string);
+      const r = await send(tokens, clip(b.title, 80) || "عطل جديد", clip(b.text, 180));
+      if (r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
+      await sql`insert into public.push_log (shop_id, direction, sent, failed)
+        values (${clip(b.shop, 64) || null}, ${"crash_push"}, ${r.sent}, ${r.failed})`;
+      return json({ sent: r.sent, failed: r.failed });
+    }
+
     const shopSecret = req.headers.get("x-shop-secret");
     if (shopSecret) {
       const shop = clip(b.shop, 64);
