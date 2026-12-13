@@ -257,7 +257,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openShop(HubShop s) => _open(ShopScreen(shop: s, hub: widget.hub));
+  void _openShop(HubShop s) => _open(
+    ShopScreen(
+      shop: s,
+      hub: widget.hub,
+      onDeleted: () => setState(() => _shops = _load()),
+    ),
+  );
 
   void _openGroup(int i, List<HubShop> shops) => _open(
     Scaffold(

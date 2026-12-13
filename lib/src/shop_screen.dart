@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'preview_data.dart';
 import 'shop_link.dart';
 import 'theme.dart';
+import 'tool_screens_2.dart' show askForm;
 import 'widgets.dart';
 
 /// One shop: connect to its server as the developer, then license,
@@ -14,8 +15,12 @@ class ShopScreen extends StatefulWidget {
     required this.shop,
     required this.hub,
     this.initialTab = 0,
+    this.onDeleted,
   });
   final HubShop shop;
+
+  /// Called after «احذف المحل» removed this shop from the hub.
+  final VoidCallback? onDeleted;
   final SupabaseClient? hub;
   final int initialTab;
 
@@ -209,8 +214,47 @@ class _ShopScreenState extends State<ShopScreen> {
           ],
         ),
       ),
+      SizedBox(height: 24),
+      Center(
+        child: OutlinePill(
+          'احذف المحل من القاعدة',
+          danger: true,
+          onPressed: _busy ? null : _deleteShop,
+        ),
+      ),
     ],
   );
+
+  /// Removes the shop from the hub only (its own server is not touched).
+  /// The developer types the shop id to confirm.
+  Future<void> _deleteShop() async {
+    if (blockedByReadOnly(context)) return;
+    final s = widget.shop;
+    final v = await askForm(context, 'حذف «${s.name}» من القاعدة', [
+      'اكتب: ${s.id}',
+    ]);
+    if (v == null || !mounted) return;
+    if (v[0].trim() != s.id) {
+      setState(() => _error = 'الاسم مو مطابق، ما انحذف شي');
+      return;
+    }
+    final ok = await confirmDialog(
+      context,
+      'حذف «${s.name}»',
+      'بينشال المحل وكل سجلاته من القاعدة بس. سيرفر المحل وبياناته ما بيتأثروا.',
+    );
+    if (!ok || widget.hub == null) return;
+    setState(() => _busy = true);
+    try {
+      await widget.hub!.from('shops').delete().eq('id', s.id);
+      widget.onDeleted?.call();
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Widget _body() => Column(
     children: [
