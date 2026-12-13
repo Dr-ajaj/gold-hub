@@ -17,6 +17,7 @@ import 'src/preview_data.dart';
 import 'src/theme.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
+import 'src/tool_screens_5.dart';
 
 /// Preview screen name (build flag, or ?p= in the «gallery» preview build).
 String _pv = '';
@@ -137,6 +138,11 @@ class _HubAppState extends State<HubApp> {
             )
           : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop, _previewShop2])
+          : p == 'handoff'
+          ? HandoffScreen(
+              shops: previewHandoffShops,
+              store: previewHandoffStore(),
+            )
           : p == 'notes'
           ? NotesScreen(
               shops: [_previewShop, _previewShop2],

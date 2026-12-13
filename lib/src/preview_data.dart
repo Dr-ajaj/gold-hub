@@ -1,5 +1,6 @@
 // Sample data for screenshots only (--dart-define=PREVIEW=...). Not real customers.
 import 'alerts.dart';
+import 'handoff.dart';
 import 'insights.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
@@ -463,3 +464,23 @@ List<ServerRows> previewDevices() => [
     },
   ]),
 ];
+
+// «ملف تسليم محل جديد» demo: Dar Dahab has every wire; a made-up new shop
+// is half way.
+final previewHandoffShops = [
+  HubShop('dar_dahab', 'دار دهب', 'SY', '', ''),
+  HubShop('gold_riyadh', 'محل تجربة', 'SA', '', ''),
+];
+
+MemoryHandoffStore previewHandoffStore() {
+  final at = DateTime(2026, 12, 13, 10);
+  var dd = HandoffFile('dar_dahab');
+  for (final w in handoffWires) {
+    dd = dd.toggle(w.id, at);
+  }
+  final demo = HandoffFile('gold_riyadh')
+      .toggle('folder', at)
+      .toggle('server', at)
+      .setNote('dev_email', 'بانتظار صاحب المحل يأكد الإيميل', at);
+  return MemoryHandoffStore({'dar_dahab': dd, 'gold_riyadh': demo});
+}

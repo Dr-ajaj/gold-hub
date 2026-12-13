@@ -52,6 +52,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
         ready: true,
       ),
       HubTool('محل جديد بكبسة', Icons.add_business_outlined, ready: true),
+      HubTool('ملف تسليم محل', Icons.fact_check_outlined, ready: true),
       HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined, ready: true),
       HubTool('نسخ احتياطي', Icons.backup_outlined, ready: true),
       HubTool('سجل تغييرات النسخ', Icons.history_edu_outlined, ready: true),

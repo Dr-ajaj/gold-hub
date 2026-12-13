@@ -13,6 +13,7 @@ import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
 import 'hub_prefs.dart';
 import 'github_usage.dart';
+import 'tool_screens_5.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
@@ -184,6 +185,11 @@ class _HomeScreenState extends State<HomeScreen> {
       'محل جديد بكبسة' => NewShopScreen(
         hub: hub,
         onDone: () => setState(() => _shops = _load()),
+      ),
+      'ملف تسليم محل' => HandoffScreen(
+        hub: hub,
+        shops: prev ? previewHandoffShops : shops,
+        store: prev ? previewHandoffStore() : null,
       ),
       'نسخ احتياطي' => BackupScreen(
         hub: hub,
