@@ -201,6 +201,9 @@ class _HandoffScreenState extends State<HandoffScreen> {
     'dev_email' => Icons.alternate_email,
     'site' => Icons.language,
     'firebase' => Icons.notifications_active_outlined,
+    'android_key' => Icons.vpn_key_outlined,
+    'first_release' => Icons.install_mobile_outlined,
+    'ownership' => Icons.handshake_outlined,
     _ => Icons.circle_outlined,
   };
 }

@@ -4,10 +4,19 @@ import 'package:gold_hub/src/handoff.dart';
 void main() {
   final now = DateTime(2026, 12, 13, 12);
 
-  test('the five §23 wires, in order', () {
+  test('the eight §23 wires, in order', () {
     expect(
       [for (final w in handoffWires) w.id],
-      ['folder', 'server', 'dev_email', 'site', 'firebase'],
+      [
+        'folder',
+        'server',
+        'dev_email',
+        'site',
+        'firebase',
+        'android_key',
+        'first_release',
+        'ownership',
+      ],
     );
   });
 
@@ -16,7 +25,7 @@ void main() {
     expect(f.doneCount, 0);
     expect(f.complete, isFalse);
     expect(f.next!.id, 'folder');
-    expect(f.summary, 'ناقص ٥ من ٥');
+    expect(f.summary, 'ناقص ٨ من ٨');
   });
 
   test('toggle marks done and back, with the time', () {
@@ -43,9 +52,16 @@ void main() {
     final f = HandoffFile('x').toggle('site', now).toggle('server', now);
     expect(
       [for (final w in f.missing) w.id],
-      ['folder', 'dev_email', 'firebase'],
+      [
+        'folder',
+        'dev_email',
+        'firebase',
+        'android_key',
+        'first_release',
+        'ownership',
+      ],
     );
-    expect(f.summary, 'ناقص ٣ من ٥');
+    expect(f.summary, 'ناقص ٦ من ٨');
   });
 
   test('note is trimmed and keeps done state', () {

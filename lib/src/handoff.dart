@@ -43,6 +43,21 @@ const handoffWires = <HandoffWire>[
     'تطبيق Firebase',
     'تطبيق ويب للمحل بمشروع Firebase، والإشعارات مربوطة بالقاعدة',
   ),
+  HandoffWire(
+    'android_key',
+    'مفتاح توقيع أندرويد',
+    'مفتاح خاص بالمحل محفوظ كسر (مو بالكود)، ونفسه لكل نسخة',
+  ),
+  HandoffWire(
+    'first_release',
+    'أول نسخة للمحل',
+    'التطبيق انبنى ونزل عند صاحب المحل وفتح معه',
+  ),
+  HandoffWire(
+    'ownership',
+    'تسليم ملكية السيرفر',
+    'مشروع Supabase صار باسم صاحب المحل، والمطوّر بيدخل بإيميله بس',
+  ),
 ];
 
 /// The saved state of one wire for one shop.
