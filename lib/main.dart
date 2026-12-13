@@ -8,6 +8,7 @@ import 'src/security.dart';
 import 'src/github_usage.dart';
 import 'src/tool_screens_3.dart';
 import 'src/tool_screens_4.dart';
+import 'src/tool_screens_5.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
 import 'src/login_screen.dart';
@@ -72,7 +73,9 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: p == 'support'
+      home: p == 'crashes'
+          ? CrashReportsScreen(preview: previewCrashes())
+          : p == 'support'
           ? SupportInboxScreen(preview: previewSupport())
           : p == 'devices'
           ? DevicesScreen(preview: previewDevices())

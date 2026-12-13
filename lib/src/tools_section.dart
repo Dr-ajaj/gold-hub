@@ -30,6 +30,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
         ready: true,
       ),
       HubTool('دقايق البناء', Icons.timer_outlined, ready: true),
+      HubTool('تقارير الأعطال', Icons.bug_report_outlined, ready: true),
     ],
   ),
   (

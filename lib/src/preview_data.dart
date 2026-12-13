@@ -463,3 +463,45 @@ List<ServerRows> previewDevices() => [
     },
   ]),
 ];
+
+// ---------- «تقارير الأعطال» ----------
+List<Map<String, dynamic>> previewCrashes() => [
+  {
+    'id': 'c1',
+    'shop_id': 'dar_dahab',
+    'kind': 'RangeError',
+    'message':
+        'RangeError (index): Invalid value: Not in inclusive range #..#: #',
+    'stack': '#0 List.[] (dart:core-patch/growable_array.dart:264:36)\n#1 SalesView.build (package:gold_shop_app/features/sales/widgets/sales_view.dart:212:18)\n#2 StatelessElement.build (package:flutter/src/widgets/framework.dart:5799:49)',
+    'platform': 'android',
+    'app_version': '1.3.15',
+    'count': 7,
+    'first_at': _ago(Duration(hours: 3)),
+    'last_at': _ago(Duration(minutes: 25)),
+  },
+  {
+    'id': 'c2',
+    'shop_id': 'dar_dahab',
+    'kind': 'TimeoutException',
+    'message': 'TimeoutException after #:#:#.######: Future not completed',
+    'stack': '#0 LivePrices.refresh (package:gold_shop_app/data/prices/live_prices.dart:88:7)',
+    'platform': 'windows',
+    'app_version': '1.3.13',
+    'count': 31,
+    'first_at': _ago(Duration(days: 4)),
+    'last_at': _ago(Duration(hours: 2)),
+  },
+  {
+    'id': 'c3',
+    'shop_id': 'test_shop',
+    'kind': 'FormatException',
+    'message': 'FormatException: Invalid number (at character #)',
+    'stack': '#0 double.parse (dart:core-patch/double_patch.dart:112:28)\n#1 SaleForm._weight (package:gold_shop_app/features/sales/sale_form.dart:140:20)',
+    'platform': 'web',
+    'app_version': '1.3.15',
+    'count': 1,
+    'first_at': _ago(Duration(days: 2)),
+    'last_at': _ago(Duration(days: 2)),
+    'resolved_at': _ago(Duration(days: 1)),
+  },
+];

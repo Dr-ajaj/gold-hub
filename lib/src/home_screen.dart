@@ -11,6 +11,7 @@ import 'tool_screens.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
+import 'tool_screens_5.dart';
 import 'hub_prefs.dart';
 import 'github_usage.dart';
 import 'tools_section.dart';
@@ -208,6 +209,11 @@ class _HomeScreenState extends State<HomeScreen> {
       'تجربة ميزة على محل' => PilotScreen(hub: hub, shops: shops),
       'وضع الصيانة' => MaintenanceScreen(hub: hub, shops: shops),
       'تصدير القاعدة' => ExportScreen(hub: hub),
+      'تقارير الأعطال' => CrashReportsScreen(
+        hub: hub,
+        shops: shops,
+        preview: prev ? previewCrashes() : null,
+      ),
       'رسائل الدعم' => SupportInboxScreen(
         hub: hub,
         shops: shops,
