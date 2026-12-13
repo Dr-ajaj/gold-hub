@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'push/web_token.dart';
@@ -13,14 +14,14 @@ class HubPush {
   /// Returns null on success, else an Arabic reason.
   static Future<String?> enable(SupabaseClient hub, {bool ask = true}) async {
     if (!supported) {
-      return 'هالجهاز ما بيدعم الإشعارات. افتح نسخة الويب من الموبايل (ومن الآيفون: ضيفها عالشاشة الرئيسية أول).';
+      return 'هالجهاز ما بيدعم الإشعارات. بتشتغل على تطبيق الأندرويد، أو نسخة الويب (الآيفون: ضيفها عالشاشة الرئيسية أول).';
     }
     try {
       final token = await webPushToken(ask: ask);
       if (token.isEmpty) return 'لسا ما فعّلت الإشعارات';
       await hub.from('push_devices').upsert({
         'token': token,
-        'platform': 'web',
+        'platform': kIsWeb ? 'web' : 'android',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
       return null;
