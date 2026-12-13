@@ -38,16 +38,41 @@ class _HandoffScreenState extends State<HandoffScreen> {
     _load();
   }
 
+  String? _err;
+
+  bool get _demo => widget.store is MemoryHandoffStore;
+
   Future<void> _load() async {
     final s = _shop;
     if (s == null) return;
-    final f = await widget.store.load(s.id);
-    if (mounted) setState(() => _f = f);
+    try {
+      final f = await widget.store.load(s.id);
+      if (!mounted) return;
+      setState(() {
+        _f = f;
+        _err = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _err = 'ما زبط التحميل: $e');
+    }
   }
 
   Future<void> _set(HandoffFile f) async {
-    setState(() => _f = f);
-    await widget.store.save(f);
+    if (!_demo && blockedByReadOnly(context)) return;
+    final old = _f;
+    setState(() {
+      _f = f;
+      _err = null;
+    });
+    try {
+      await widget.store.save(f);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _f = old;
+        _err = 'ما انحفظ: $e';
+      });
+    }
   }
 
   Future<void> _note(HandoffWire w) async {
@@ -68,8 +93,10 @@ class _HandoffScreenState extends State<HandoffScreen> {
       muted(
         'لكل محل جديد: نفس التطبيق + أسلاكه (§23). كبسة على السلك بتعلّمه خلص أو ناقص، والقلم لملاحظة.',
       ),
-      SizedBox(height: 6),
-      muted('وضع تجريبي: العلامات ما بتنحفظ عالسيرفر لسا.'),
+      if (_demo) ...[
+        SizedBox(height: 6),
+        muted('وضع تجريبي: العلامات ما بتنحفظ عالسيرفر.'),
+      ],
       SizedBox(height: 14),
       if (widget.shops.isEmpty)
         Panel(child: muted('لسا ما في محلات'))
@@ -86,9 +113,14 @@ class _HandoffScreenState extends State<HandoffScreen> {
           },
         ),
         SizedBox(height: 14),
-        if (f == null)
+        if (_err != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(_err!, style: TextStyle(color: HubColors.danger)),
+          ),
+        if (f == null && _err == null)
           Center(child: CircularProgressIndicator())
-        else ...[
+        else if (f != null) ...[
           _progress(f),
           SizedBox(height: 14),
           for (final w in handoffWires) _row(f, w),

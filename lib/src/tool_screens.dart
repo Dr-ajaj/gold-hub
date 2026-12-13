@@ -414,8 +414,10 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   final _msg = TextEditingController();
   bool _busy = false;
   String? _result;
+
   /// 0 = all shops, 1 = pilot shops, 2+ = one shop (widget.shops[i - 2]).
   int _scope = 0;
+
   /// «إشعار للموبايل»: off = the change shows inside the apps only.
   bool _notify = false;
   List<Map<String, dynamic>> _templates = const [];

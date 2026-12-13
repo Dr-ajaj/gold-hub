@@ -82,4 +82,22 @@ void main() {
     expect((await s.load('a')).doneCount, 1);
     expect((await s.load('b')).doneCount, 0);
   });
+
+  test('server rows round trip, unknown wire skipped', () {
+    final f = HandoffFile('x')
+        .toggle('folder', now)
+        .setNote('server', 'ناقص إيميل', now);
+    final rows = handoffToRows(f);
+    expect(rows.length, 2);
+    expect(rows.every((r) => r['shop_id'] == 'x'), isTrue);
+    final back = handoffFromRows('x', [
+      ...rows,
+      {'wire': 'future_wire', 'done': true, 'note': '', 'updated_at': null},
+    ]);
+    expect(back.of('folder').done, isTrue);
+    expect(back.of('server').note, 'ناقص إيميل');
+    expect(back.of('server').done, isFalse);
+    expect(back.states.containsKey('future_wire'), isFalse);
+    expect(back.of('folder').at, now.toUtc());
+  });
 }

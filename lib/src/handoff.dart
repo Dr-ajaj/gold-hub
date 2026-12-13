@@ -125,6 +125,31 @@ String arabicDigits(int n) {
   return n.toString().split('').map((c) => d[int.parse(c)]).join();
 }
 
+/// Server rows (hub table `shop_handoff`, migration v007) → one checklist.
+/// Unknown wires are skipped, so an old app never breaks on a new wire.
+HandoffFile handoffFromRows(String shopId, List<Map<String, dynamic>> rows) =>
+    HandoffFile(shopId, {
+      for (final r in rows)
+        if (handoffWires.any((w) => w.id == r['wire']))
+          r['wire'] as String: WireState(
+            done: r['done'] == true,
+            note: (r['note'] ?? '') as String,
+            at: DateTime.tryParse('${r['updated_at']}'),
+          ),
+    });
+
+/// One checklist → rows to upsert (only wires that were touched).
+List<Map<String, dynamic>> handoffToRows(HandoffFile f) => [
+  for (final e in f.states.entries)
+    {
+      'shop_id': f.shopId,
+      'wire': e.key,
+      'done': e.value.done,
+      'note': e.value.note,
+      'updated_at': (e.value.at ?? DateTime.now()).toUtc().toIso8601String(),
+    },
+];
+
 /// Where the checklists are kept (the «socket»).
 abstract class HandoffStore {
   Future<HandoffFile> load(String shopId);

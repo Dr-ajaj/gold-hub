@@ -13,6 +13,7 @@ import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
 import 'hub_prefs.dart';
 import 'github_usage.dart';
+import 'handoff_server.dart';
 import 'tool_screens_5.dart';
 import 'tools_section.dart';
 import 'update/update_banner.dart';
@@ -189,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'ملف تسليم محل' => HandoffScreen(
         hub: hub,
         shops: prev ? previewHandoffShops : shops,
-        store: prev ? previewHandoffStore() : null,
+        store: prev ? previewHandoffStore() : SupabaseHandoffStore(hub),
       ),
       'نسخ احتياطي' => BackupScreen(
         hub: hub,
