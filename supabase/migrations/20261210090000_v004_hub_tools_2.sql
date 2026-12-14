@@ -1,3 +1,5 @@
+-- NOTE (2026-12-14): this file was applied to the live hub server outside the migration history
+-- (its tables and columns exist live, but schema_migrations has no row for it). Kept here as the record.
 -- v004: the rest of the hub tools (hub server only, nothing on the shops' servers).
 -- Support staff (read only), read-only mode, pilot shops, maintenance,
 -- settings backups, changelog, contracts, exchange rates.

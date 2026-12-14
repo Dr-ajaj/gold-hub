@@ -1,0 +1,163 @@
+// push (gold-hub): sends notifications through Firebase Cloud Messaging (HTTP v1).
+// Firebase project: gold-hub-cbbb5 (hub's Google account), decision 2026-12-11.
+//
+// Callers:
+//  1. A shop's database trigger (header x-shop-secret; hub keeps only its sha256
+//     in push_shop_keys). Body: {shop, kind, to: 'developer'|'shop', text, tokens}
+//     to=developer -> all push_devices; to=shop -> the tokens the shop sent.
+//  2. The signed-in developer (hub app, Authorization: Bearer <jwt>).
+//     Body: {tokens?: string[], title, text, toDeveloper?: boolean}
+//  3. The hub database itself (x-cron-secret), e.g. a new crash kind (v007).
+// Secret: Edge secret FIREBASE_SA = the service-account JSON (never returned/logged).
+import postgres from "npm:postgres@3.4.5";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-shop-secret",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", ...CORS } });
+
+async function sha256(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function isDeveloper(req: Request): Promise<boolean> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return false;
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: auth } },
+  });
+  const { data, error } = await sb.rpc("hub_whoami");
+  return !error && data?.developer === true;
+}
+
+// ---- Google OAuth token from the service account (cached ~50 min) ----
+let _tok: { v: string; exp: number } | null = null;
+const b64u = (b: ArrayBuffer | Uint8Array | string) => {
+  const bytes = typeof b === "string" ? new TextEncoder().encode(b) : new Uint8Array(b as ArrayBuffer);
+  let s = "";
+  for (const x of bytes) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+function sa(): { client_email: string; private_key: string; project_id: string } {
+  const raw = Deno.env.get("FIREBASE_SA");
+  if (!raw) throw new Error("FIREBASE_SA missing");
+  return JSON.parse(raw);
+}
+async function accessToken(): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (_tok && _tok.exp > now + 60) return _tok.v;
+  const { client_email, private_key } = sa();
+  const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = b64u(JSON.stringify({
+    iss: client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  }));
+  const pem = private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${head}.${claim}`));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${head}.${claim}.${b64u(sig)}`,
+    }),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("google token failed");
+  _tok = { v: j.access_token, exp: now + 3000 };
+  return _tok.v;
+}
+
+/** Sends to each token; returns counts and the tokens FCM says are gone. */
+async function send(tokens: string[], title: string, body: string, link?: string) {
+  const t = await accessToken();
+  const pid = sa().project_id;
+  let sent = 0, failed = 0;
+  const dead: string[] = [];
+  await Promise.all([...new Set(tokens)].slice(0, 500).map(async (token) => {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${pid}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: {
+        token,
+        notification: { title, body },
+        webpush: { fcm_options: link ? { link } : undefined, notification: { dir: "rtl", lang: "ar" } },
+        android: { priority: "high" },
+      } }),
+    });
+    if (r.ok) sent++;
+    else {
+      failed++;
+      const e = await r.text();
+      if (r.status === 404 || e.includes("UNREGISTERED")) dead.push(token);
+    }
+  }));
+  return { sent, failed, dead };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  let b: Record<string, unknown>;
+  try { b = await req.json(); } catch { return json({ error: "bad json" }, 400); }
+  const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
+
+  try {
+    // 3. The hub's own database (report_crashes, v007): header x-cron-secret
+    //    (Vault 'access_cron_secret'). Always to the developer.
+    const cronSecret = req.headers.get("x-cron-secret");
+    if (cronSecret) {
+      const [s] = await sql`select decrypted_secret as s from vault.decrypted_secrets where name = 'access_cron_secret'`;
+      if (!s || s.s !== cronSecret) return json({ error: "forbidden" }, 403);
+      const tokens = (await sql`select token from public.push_devices`).map((r) => r.token as string);
+      const r = await send(tokens, clip(b.title, 80) || "عطل جديد", clip(b.text, 180));
+      if (r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
+      await sql`insert into public.push_log (shop_id, direction, sent, failed)
+        values (${clip(b.shop, 64) || null}, ${"crash_push"}, ${r.sent}, ${r.failed})`;
+      return json({ sent: r.sent, failed: r.failed });
+    }
+
+    const shopSecret = req.headers.get("x-shop-secret");
+    if (shopSecret) {
+      const shop = clip(b.shop, 64);
+      const [k] = await sql`select k.secret_hash, s.name from public.push_shop_keys k
+        join public.shops s on s.id = k.shop_id where k.shop_id = ${shop}`;
+      if (!k || k.secret_hash !== await sha256(shopSecret)) return json({ error: "forbidden" }, 403);
+      const toDev = b.to === "developer";
+      const tokens = toDev
+        ? (await sql`select token from public.push_devices`).map((r) => r.token as string)
+        : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
+      // kind 'notify' = the shop's developer panel sent a message/theme/update
+      // with «إشعار للموبايل» on: it carries its own title.
+      const title = toDev
+        ? `رسالة دعم · ${k.name}`
+        : b.kind === "notify" ? (clip(b.title, 80) || String(k.name)) : "ردّ من الدعم";
+      const r = await send(tokens, title, clip(b.text, 180));
+      if (toDev && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
+      await sql`insert into public.push_log (shop_id, direction, sent, failed)
+        values (${shop}, ${toDev ? "to_developer" : "to_shop"}, ${r.sent}, ${r.failed})`;
+      return json({ sent: r.sent, failed: r.failed });
+    }
+
+    if (!(await isDeveloper(req))) return json({ error: "forbidden" }, 403);
+    const tokens = b.toDeveloper === true
+      ? (await sql`select token from public.push_devices`).map((r) => r.token as string)
+      : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
+    const r = await send(tokens, clip(b.title, 80) || "قاعدة البيانات", clip(b.text, 300));
+    if (b.toDeveloper === true && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
+    await sql`insert into public.push_log (shop_id, direction, sent, failed)
+      values (${clip(b.shop, 64) || null}, ${b.toDeveloper === true ? "test" : "broadcast"}, ${r.sent}, ${r.failed})`;
+    return json({ sent: r.sent, failed: r.failed });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "error";
+    try { await sql`insert into public.push_log (direction, error) values ('error', ${msg.slice(0, 200)})`; } catch { /* ignore */ }
+    return json({ error: msg === "FIREBASE_SA missing" ? "not configured" : "send failed" }, 500);
+  }
+});
