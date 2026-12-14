@@ -6,12 +6,15 @@ name: Release
 # Default = small (optional) update: the app shows a banner, never blocks.
 # Secrets (added by the owner in repo settings): SITE_TOKEN (push to the site
 # repo), ANDROID_KEY_SEED (same Android signing key every run).
-# Runs on every push to main (the release branch) and by hand.
+# Runs by hand, or by itself when a push to main raises the +build in
+# pubspec.yaml above the published one (decision 2026-12-14, like Dar Dahab:
+# save Actions minutes; other pushes build nothing).
 # macOS only by hand with «mac» ticked (decision 2026-12-10: save Actions
 # minutes; a macOS minute counts ~10x on private repos).
 on:
   push:
     branches: [main]
+    paths: ['pubspec.yaml']
   workflow_dispatch:
     inputs:
       mac:
@@ -33,16 +36,32 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
+      go: ${{ steps.v.outputs.go }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
       - id: v
         run: |
-          full=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          full=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          build="${full##*+}"
           echo "version=${full%%+*}" >> "$GITHUB_OUTPUT"
-          echo "build=${full##*+}" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != "push" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Published build from the site; if unreachable, the previous commit's pubspec.
+          prev=$(curl -fsSL "https://dr-ajaj.github.io/$SITE_PATH/latest.json" | python3 -c 'import json,sys; print(int(json.load(sys.stdin).get("build") or 0))' 2>/dev/null) || prev=""
+          if [ -z "$prev" ]; then
+            pf=$(git show HEAD~1:pubspec.yaml 2>/dev/null | grep -E '^version:' | awk '{print $2}' | tr -d '\r')
+            prev="${pf##*+}"; [[ "$prev" =~ ^[0-9]+$ ]] || prev=0
+          fi
+          if [[ "$build" =~ ^[0-9]+$ ]] && [ "$build" -gt "$prev" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"; echo "No version bump ($build, published $prev) - skipping."
+          fi
 
   android:
     needs: prepare
+    if: needs.prepare.outputs.go == 'true'
     runs-on: ubuntu-latest
     env:
       ANDROID_KEY_SEED: ${{ secrets.ANDROID_KEY_SEED }}
@@ -68,6 +87,7 @@ jobs:
 
   windows:
     needs: prepare
+    if: needs.prepare.outputs.go == 'true'
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -92,6 +112,7 @@ jobs:
 
   web:
     needs: prepare
+    if: needs.prepare.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
