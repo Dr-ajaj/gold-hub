@@ -64,7 +64,7 @@ jobs:
       - run: flutter build apk --release
       - run: mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/$NAME-$VERSION.apk"
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: out/*, if-no-files-found: error }
+        with: { name: android, path: out/*, if-no-files-found: error, retention-days: 1 }
 
   windows:
     needs: prepare
@@ -88,7 +88,7 @@ jobs:
           & $iscc "/DAppName=Qaedat Albayanat" "/DAppVersion=$env:VERSION" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$env:NAME-$env:VERSION-setup" "/DAppId=goldhub" distribution/windows/installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: out/*, if-no-files-found: error }
+        with: { name: windows, path: out/*, if-no-files-found: error, retention-days: 1 }
 
   web:
     needs: prepare
@@ -101,7 +101,7 @@ jobs:
       - run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href "/$SITE_PATH/app/"
       - run: find build/web -name '*.map' -delete
       - uses: actions/upload-artifact@v4
-        with: { name: web, path: build/web, if-no-files-found: error }
+        with: { name: web, path: build/web, if-no-files-found: error, retention-days: 1 }
 
   publish:
     needs: [prepare, android, windows, web]
@@ -138,5 +138,5 @@ jobs:
       - run: flutter build macos --release
       - run: mkdir -p art/macos && cd build/macos/Build/Products/Release && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/art/macos/$NAME-$VERSION-mac.zip"
       - uses: actions/upload-artifact@v4
-        with: { name: macos, path: art/macos/*, if-no-files-found: error }
+        with: { name: macos, path: art/macos/*, if-no-files-found: error, retention-days: 1 }
       - run: bash tool/publish_site.sh mac

@@ -22,7 +22,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
-        with: { name: gold-hub-android, path: build/app/outputs/flutter-apk/app-release.apk }
+        with: { name: gold-hub-android, path: build/app/outputs/flutter-apk/app-release.apk, retention-days: 1 }
 
   windows:
     runs-on: windows-latest
@@ -33,7 +33,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
       - uses: actions/upload-artifact@v4
-        with: { name: gold-hub-windows, path: build/windows/x64/runner/Release }
+        with: { name: gold-hub-windows, path: build/windows/x64/runner/Release, retention-days: 1 }
 
   macos:
     if: inputs.mac
@@ -46,7 +46,7 @@ jobs:
       - run: flutter build macos --release
       - run: cd build/macos/Build/Products/Release && ditto -c -k --keepParent *.app ../../../../../gold-hub-macos.zip
       - uses: actions/upload-artifact@v4
-        with: { name: gold-hub-macos, path: gold-hub-macos.zip }
+        with: { name: gold-hub-macos, path: gold-hub-macos.zip, retention-days: 1 }
 
   web:
     runs-on: ubuntu-latest
@@ -57,4 +57,4 @@ jobs:
       - run: flutter pub get
       - run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href /h-7xurd54edw/app/
       - uses: actions/upload-artifact@v4
-        with: { name: gold-hub-web, path: build/web }
+        with: { name: gold-hub-web, path: build/web, retention-days: 1 }
