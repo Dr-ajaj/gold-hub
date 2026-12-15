@@ -368,7 +368,7 @@ extension ShopLinkFeatures on ShopLink {
     await _log('set_feature_released', {'key': key, 'released': released});
   }
 
-  /// 'trial' | 'monthly' | 'annual' | 'permanent' | null.
+  /// 'trial' | 'basic' | 'full' | null (old: monthly/annual/permanent).
   Future<void> setPlan(String shopId, String? plan) async {
     _guard();
     await db.rpc('admin_set_plan', params: {'p_shop': shopId, 'p_plan': plan});

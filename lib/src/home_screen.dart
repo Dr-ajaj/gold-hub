@@ -1053,12 +1053,40 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _h2('الحدود بتنضبط من صفحة كل محل'),
+            _h2('خطتين الاشتراك'),
+            _li(first: true, [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('عادية', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      'أندرويد وويب. الأدوات الجديدة (الكسر، الورشة، التفصيل، التصليح…) '
+                      'مقفولة لحد ما تفتحها إنت لهالمحل.',
+                      style: _muted.copyWith(height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+            _li([
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('كاملة', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      'كل الأدوات بتنفتح لحالها، مع نسخة ويندوز ودعم أسرع.',
+                      style: _muted.copyWith(height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+            SizedBox(height: 10),
             Text(
-              'لسا ما في شاشة عامة للخطط. خطة المحل وحدودو وتشغيل أدواتو '
-              '(الكسر، الورشة، طلبات التفصيل، التصليح…) بتنضبط من صفحة المحل، '
-              'تبويب «الأدوات». وفيك تجرّب أي ميزة على محل واحد قبل الكل '
-              'من «تجربة ميزة على محل».',
+              'الآيفون ويب للخطتين. خطة كل محل بتنختار من صفحتو، تبويب «الأدوات»، '
+              'وفيك تجرّب أي ميزة على محل واحد قبل الكل.',
               style: _muted.copyWith(height: 1.6),
             ),
             SizedBox(height: 14),

@@ -212,10 +212,7 @@ class _ShopScreenState extends State<ShopScreen> {
   String _subLine() {
     final s = widget.shop, l = _lic ?? const {};
     final plan = _features?['plan'] as String?;
-    final planAr = ShopToolsTab.plans
-        .where((p) => p.$1 == plan)
-        .map((p) => p.$2)
-        .firstOrNull;
+    final planAr = ShopToolsTab.planName(plan);
     final until = l['until'] as String?;
     return [
       if (s.city.isNotEmpty) s.city,

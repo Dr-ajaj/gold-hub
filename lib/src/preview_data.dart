@@ -546,7 +546,7 @@ List<Map<String, dynamic>> previewCrashes() => [
 
 /// «الأدوات» of the preview shop (v145 admin_features shape).
 final previewFeatures = <String, dynamic>{
-  'plan': 'monthly',
+  'plan': 'basic',
   'full': false,
   'features': [
     {

@@ -45,13 +45,13 @@ void main() {
     }
     expect(find.text('لسا عم تنبنى'), findsNWidgets(5));
     await t.tap(find.descendant(of: find.byKey(const ValueKey('tool_scrap')), matching: find.text('افتحها')));
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('planPanel')), matching: find.text('دائم')));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('planPanel')), matching: find.text('كاملة')));
     await t.ensureVisible(find.byKey(const ValueKey('updatePanel')));
     await t.pump();
     await t.tap(find.descendant(of: find.byKey(const ValueKey('updatePanel')), matching: find.text('كبير')));
     // Tapping the selected option does nothing.
     await t.tap(find.descendant(of: find.byKey(const ValueKey('updatePanel')), matching: find.text('صغير')));
-    expect(calls, ['scrap=on', 'plan=permanent', 'big=true']);
+    expect(calls, ['scrap=on', 'plan=full', 'big=true']);
 
     if (out != null) {
       await t.pumpAndSettle();

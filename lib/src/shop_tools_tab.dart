@@ -35,12 +35,25 @@ class ShopToolsTab extends StatelessWidget {
   /// true = big (locks older builds), false = small (update dot only).
   final void Function(bool big) onSetUpdate;
 
+  /// The plans the developer can pick (v146).
   static const plans = [
     ('trial', 'تجربة'),
-    ('monthly', 'شهري'),
-    ('annual', 'سنوي'),
-    ('permanent', 'دائم'),
+    ('basic', 'عادية'),
+    ('full', 'كاملة'),
   ];
+
+  /// Older saved values still shown with their tier (v145).
+  static const legacyPlans = {
+    'monthly': 'basic',
+    'annual': 'full',
+    'permanent': 'full',
+  };
+
+  /// Arabic name of a saved plan value, old values included.
+  static String? planName(String? plan) {
+    final p = legacyPlans[plan] ?? plan;
+    return plans.where((e) => e.$1 == p).map((e) => e.$2).firstOrNull;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,14 +154,16 @@ class ShopToolsTab extends StatelessWidget {
   }
 
   Widget _planPanel() {
-    final plan = features?['plan'] as String?;
+    final saved = features?['plan'] as String?;
+    final plan = legacyPlans[saved] ?? saved;
     return Panel(
       key: ValueKey('planPanel'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _title('الخطة'),
-          _muted('السنوي والدائم بيفتحوا كل الأدوات تلقائي. التجربة والشهري مقفولة لحد ما تفتحها.'),
+          _muted('الكاملة: كل الأدوات بتنفتح لحالها، مع ويندوز ودعم أسرع. '
+              'العادية والتجربة: الأدوات مقفولة لحد ما تفتحها إنت لهالمحل.'),
           SizedBox(height: 12),
           _Seg(
             options: plans,
