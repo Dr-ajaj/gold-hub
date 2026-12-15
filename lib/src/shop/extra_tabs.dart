@@ -280,7 +280,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
                 ),
               ),
               SizedBox(width: 10),
-              FillPill(
+              ShopFillPill(
                 'احفظ',
                 onPressed: _working || widget.minBuild == null
                     ? null
@@ -463,7 +463,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
           children: [
             cardTitle(
               'نسخ إعدادات ${widget.shop.name}',
-              trailing: FillPill(
+              trailing: ShopFillPill(
                 _taking ? 'عم ياخد…' : 'خدلي نسخة هلق',
                 onPressed: _taking ? null : _take,
               ),
@@ -626,7 +626,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
             SizedBox(height: 10),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: FillPill('ضيف', onPressed: _add),
+              child: ShopFillPill('ضيف', onPressed: _add),
             ),
           ],
         ),

@@ -41,8 +41,8 @@ Widget mutedText(String t) =>
     Text(t, style: TextStyle(color: HubColors.label, fontSize: 13));
 
 /// Filled oval button sized to its text (safe inside a Row).
-class FillPill extends StatelessWidget {
-  const FillPill(this.text, {super.key, required this.onPressed});
+class ShopFillPill extends StatelessWidget {
+  const ShopFillPill(this.text, {super.key, required this.onPressed});
   final String text;
   final VoidCallback? onPressed;
   @override

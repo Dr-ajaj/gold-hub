@@ -157,7 +157,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
               onPressed: () => Navigator.pop(c, false),
               child: Text('إلغاء'),
             ),
-            FillPill('قبول', onPressed: () => Navigator.pop(c, true)),
+            ShopFillPill('قبول', onPressed: () => Navigator.pop(c, true)),
           ],
         ),
       ),
@@ -322,7 +322,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
               ],
             ),
             [
-              FillPill('قبول', onPressed: _locked ? null : () => _approve(p)),
+              ShopFillPill('قبول', onPressed: _locked ? null : () => _approve(p)),
               OutlinePill(
                 'رفض',
                 danger: true,
@@ -376,7 +376,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         SizedBox(height: 14),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: FillPill('ضيف', onPressed: _locked ? null : _add),
+          child: ShopFillPill('ضيف', onPressed: _locked ? null : _add),
         ),
       ],
     ),
@@ -662,7 +662,7 @@ class _MemberSheetState extends State<_MemberSheet> {
               SizedBox(height: 10),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: FillPill('احفظ الدور', onPressed: _saveRole),
+                child: ShopFillPill('احفظ الدور', onPressed: _saveRole),
               ),
             ],
             _label('كلمة سر جديدة'),
