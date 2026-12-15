@@ -376,6 +376,24 @@ extension ShopLinkFeatures on ShopLink {
   }
 }
 
+extension ShopLinkHubPush on ShopLink {
+  /// Stores the hub push settings in the shop's Vault (shop RPC
+  /// admin_connect_hub_push, added to the shop template later). The secret
+  /// goes straight to the shop server and is never logged or kept.
+  Future<void> connectHubPush({
+    required String url,
+    required String secret,
+    required String shopId,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_connect_hub_push',
+      params: {'p_url': url, 'p_secret': secret, 'p_shop': shopId},
+    );
+    await _log('connect_hub_push');
+  }
+}
+
 /// Members of one shop (same RPCs and params the shop app's own
 /// developer screen uses, admin_backend.dart). Role keys are the shop app's
 /// `Role` enum: owner, manager, sales, viewer.
