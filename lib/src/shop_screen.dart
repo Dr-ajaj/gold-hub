@@ -10,6 +10,7 @@ import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show askForm, editPaymentDue, recordPayment;
+import 'whats_new.dart';
 import 'widgets.dart';
 
 /// Tabs of the shop page (approved dense preview, 2026-12-15).
@@ -25,6 +26,7 @@ const shopMoreSections = [
   'ملاحظات الدعم',
   'ملاحظة داخلية',
   'الثيم',
+  'شو الجديد',
 ];
 
 /// The tab (and the open «أكتر» section) for an index of the older 8-tab
@@ -839,6 +841,14 @@ class _ShopScreenState extends State<ShopScreen> {
               ],
             ),
             note: theme == null ? 'مطفي' : 'شغّال',
+          ),
+          fold(
+            8,
+            ShopWhatsNewPanel(
+              link: _link,
+              shopId: _shopId,
+              preview: _preview ? previewWhatsNew : null,
+            ),
           ),
         ],
       ),

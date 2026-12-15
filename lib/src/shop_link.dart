@@ -376,6 +376,73 @@ extension ShopLinkFeatures on ShopLink {
   }
 }
 
+/// True when the shop server lacks an RPC (older app server): PostgREST
+/// PGRST202 (function not in the schema cache) or Postgres 42883.
+bool isMissingRpc(Object e) =>
+    e is PostgrestException && (e.code == 'PGRST202' || e.code == '42883');
+
+/// «شو الجديد» (shop migration v147): updates offered in the shop app, a
+/// global show switch per update (on that shop server) and a per-shop
+/// override. Missing functions throw [PostgrestException] (see
+/// [isMissingRpc]).
+extension ShopLinkWhatsNew on ShopLink {
+  /// Updates for [shopUuid], newest build first: {version, build, title_ar,
+  /// video_url, show, audience, updated_at, state ('auto'|'on'|'off'),
+  /// shop_updated_at, shop_updated_by, effective}.
+  Future<List<Map<String, dynamic>>> whatsNew(String shopUuid) async {
+    final r = await db.rpc('admin_whats_new', params: {'p_shop': shopUuid});
+    return _list((r as Map?)?['items']);
+  }
+
+  /// Adds an update or edits its text / audience ('all' | 'admins').
+  /// A new update starts off. The video address stays null for now (the
+  /// app's default address).
+  Future<void> upsertWhatsNew({
+    required String version,
+    required int build,
+    required String titleAr,
+    required String audience,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_upsert_whats_new',
+      params: {
+        'p_version': version,
+        'p_build': build,
+        'p_title_ar': titleAr,
+        'p_video_url': null,
+        'p_audience': audience,
+      },
+    );
+    await _log('upsert_whats_new', {'version': version, 'build': build});
+  }
+
+  /// The update's global switch on this shop server.
+  Future<void> setWhatsNewShow(String version, bool show) async {
+    _guard();
+    await db.rpc(
+      'admin_set_whats_new_show',
+      params: {'p_version': version, 'p_show': show},
+    );
+    await _log('set_whats_new_show', {'version': version, 'show': show});
+  }
+
+  /// [state]: 'auto' (follow the global switch), 'on' or 'off'.
+  Future<List<Map<String, dynamic>>> setShopWhatsNew(
+    String shopUuid,
+    String version,
+    String state,
+  ) async {
+    _guard();
+    final r = await db.rpc(
+      'admin_set_shop_whats_new',
+      params: {'p_shop': shopUuid, 'p_version': version, 'p_state': state},
+    );
+    await _log('set_shop_whats_new', {'version': version, 'state': state});
+    return _list((r as Map?)?['items']);
+  }
+}
+
 extension ShopLinkHubPush on ShopLink {
   /// Stores the hub push settings in the shop's Vault (shop RPC
   /// admin_connect_hub_push, added to the shop template later). The secret

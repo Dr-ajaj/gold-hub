@@ -4,6 +4,7 @@ import 'insights.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
+import 'whats_new.dart';
 
 final previewLicense = <String, dynamic>{
   'shop_id': 'dar_dahab',
@@ -591,3 +592,53 @@ final previewFeatures = <String, dynamic>{
     },
   ],
 };
+
+/// «شو الجديد» of the preview shop (v147 admin_whats_new items).
+final previewWhatsNew = <Map<String, dynamic>>[
+  {
+    'version': '1.3.19',
+    'build': 33,
+    'title_ar': 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر',
+    'video_url': null,
+    'show': false,
+    'audience': 'admins',
+    'state': 'on',
+    'effective': true,
+  },
+  {
+    'version': '1.3.18',
+    'build': 32,
+    'title_ar': 'شاشة البيع صارت أسرع',
+    'video_url': null,
+    'show': true,
+    'audience': 'all',
+    'state': 'auto',
+    'effective': true,
+  },
+  {
+    'version': '1.3.17',
+    'build': 31,
+    'title_ar': 'تقرير آخر الشهر',
+    'video_url': null,
+    'show': true,
+    'audience': 'admins',
+    'state': 'off',
+    'effective': false,
+  },
+];
+
+/// «شو الجديد» in الإعدادات: two working servers (one differs on 1.3.18)
+/// and one that still needs the update.
+List<WnServer> previewWhatsNewServers() => [
+  WnServer([_pvDar], items: previewWhatsNew),
+  WnServer(
+    [_pvTest],
+    items: [
+      for (final w in previewWhatsNew)
+        {...w, if (w['version'] == '1.3.18') 'show': false},
+    ],
+  ),
+  WnServer([
+    HubShop('nour', 'مجوهرات النور', 'SA', '', '', city: 'جدة'),
+  ], missing: true),
+];

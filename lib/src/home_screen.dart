@@ -22,6 +22,7 @@ import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
 import 'tool_screens_5.dart';
 import 'update/update_banner.dart';
+import 'whats_new.dart';
 import 'widgets.dart';
 
 /// The hub as a dense admin dashboard (approved preview «hub-simple»,
@@ -297,6 +298,15 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => null,
     };
   }
+
+  /// الإعدادات → «شو الجديد» (preview data without a hub).
+  void _openWhatsNew(List<HubShop> shops) => _open(
+    WhatsNewScreen(
+      hub: widget.hub,
+      shops: shops,
+      preview: widget.hub == null ? previewWhatsNewServers() : null,
+    ),
+  );
 
   /// Opens a hub tool's own screen.
   void _openTool(String label, List<HubShop> shops) {
@@ -959,6 +969,13 @@ class _HomeScreenState extends State<HomeScreen> {
             end: [
               ActText('التفاصيل', onTap: () => _openTool('نسخ التطبيق', shops)),
             ],
+          ),
+          DRow(
+            key: ValueKey('whatsNewRow'),
+            title: 'شو الجديد',
+            sub: 'تحديثات بتطلع لأصحاب المحلات بالتطبيق',
+            onTap: () => _openWhatsNew(shops),
+            end: [ActText('افتح', onTap: () => _openWhatsNew(shops))],
           ),
           DRow(
             title: 'الأعطال',
