@@ -63,6 +63,7 @@ const toolPlaces = <String, ToolPlace>{
   'قوالب الرسائل': ToolPlace.hidden,
   'لوحة مطوّر المحل': ToolPlace.shopPage,
   'محل جديد بكبسة': ToolPlace.shops,
+  'ملف تسليم محل': ToolPlace.shops,
   'ملاحظات وتواصل': ToolPlace.shopPage,
   'نسخ احتياطي': ToolPlace.advanced,
   'سجل تغييرات النسخ': ToolPlace.hidden,

@@ -6,6 +6,7 @@ import 'src/auto_lock.dart';
 import 'src/hub_prefs.dart';
 import 'src/security.dart';
 import 'src/github_usage.dart';
+import 'src/handoff_screen.dart';
 import 'src/tool_screens_3.dart';
 import 'src/tool_screens_4.dart';
 import 'src/tool_screens_5.dart';
@@ -144,6 +145,11 @@ class _HubAppState extends State<HubApp> {
             )
           : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop, _previewShop2])
+          : p == 'handoff'
+          ? HandoffScreen(
+              shops: previewHandoffShops,
+              store: previewHandoffStore(),
+            )
           : p == 'notes'
           ? NotesScreen(
               shops: [_previewShop, _previewShop2],

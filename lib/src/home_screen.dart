@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
 import 'github_usage.dart';
+import 'handoff_screen.dart';
+import 'handoff_server.dart';
 import 'hub_prefs.dart';
 import 'preview_data.dart';
 import 'push.dart';
@@ -236,6 +238,11 @@ class _HomeScreenState extends State<HomeScreen> {
         preview: prev ? previewReport() : null,
       ),
       'محل جديد بكبسة' => NewShopScreen(hub: hub, onDone: _reload),
+      'ملف تسليم محل' => HandoffScreen(
+        hub: hub,
+        shops: prev ? previewHandoffShops : shops,
+        store: prev ? previewHandoffStore() : SupabaseHandoffStore(hub),
+      ),
       'نسخ احتياطي' => BackupScreen(
         hub: hub,
         shops: shops,
@@ -719,6 +726,21 @@ class _HomeScreenState extends State<HomeScreen> {
     onPressed: () => _open(NewShopScreen(hub: widget.hub, onDone: _reload)),
   );
 
+  /// «ملف التسليم» beside «محل جديد» (owner's pick, 2026-12-15).
+  Widget _shopsHeadEnd(List<HubShop> shops) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      OutlinePill(
+        'ملف التسليم',
+        key: ValueKey('handoff'),
+        small: true,
+        onPressed: () => _open(_toolScreen('ملف تسليم محل', shops)!),
+      ),
+      SizedBox(width: 8),
+      _newShopButton(),
+    ],
+  );
+
   ShopScreen _shopPage(HubShop s, {required bool wide}) => ShopScreen(
     key: ValueKey('shop_${s.id}_$_shopTab'),
     shop: s,
@@ -738,7 +760,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final s = _shop;
       if (s != null) return _shopPage(s, wide: false);
       return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
-        PageHead('المحلات', meta: _shopsMeta(shops), end: _newShopButton()),
+        PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(shops)),
         Sec(children: [_shopTable(shops)]),
       ]);
     }
@@ -760,7 +782,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   PageHead(
                     'المحلات',
                     meta: _shopsMeta(shops),
-                    end: _newShopButton(),
+                    end: _shopsHeadEnd(shops),
                   ),
                   Sec(
                     children: [_shopTable(shops, compact: true, selected: sel)],
