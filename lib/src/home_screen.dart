@@ -7,25 +7,29 @@ import 'hub_prefs.dart';
 import 'preview_data.dart';
 import 'push.dart';
 import 'push_screen.dart';
+import 'security.dart';
+import 'shell/nav.dart';
 import 'shell/overview.dart';
 import 'shell/sections.dart';
+import 'shell/ui.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
+import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
 import 'tool_screens_5.dart';
-import 'tools_section.dart';
 import 'update/update_banner.dart';
 import 'widgets.dart';
 
-/// The hub: side bar (or chips on a phone) with the 10 sections of the
-/// approved preview (2026-12-15). Home and shops are built here; the other
-/// sections show the existing tool screens in place, one pill tab each.
+/// The hub as a dense admin dashboard (approved preview «hub-simple»,
+/// 2026-12-15): 4 pages (الرئيسية، المحلات، الرسائل، الإعدادات) in a compact
+/// floating bar on phones, or a narrow rail on wide screens and in
+/// landscape. Everything else opens from these pages or «أدوات متقدمة».
 class HomeScreen extends StatefulWidget {
-  HomeScreen({
+  const HomeScreen({
     super.key,
     required this.hub,
     required this.onSignOut,
@@ -38,33 +42,33 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onTheme;
   final List<HubShop> preview;
 
-  /// Opens on this section (preview builds); otherwise the last one.
+  /// Opens on this page (0..3, preview builds); otherwise the last one.
   final int? initialSection;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+/// Wide layout (rail, two columns, master-detail): wide windows, and any
+/// landscape screen (a phone turned sideways included).
+bool hubWide(BuildContext context, double width) =>
+    width >= 900 || MediaQuery.orientationOf(context) == Orientation.landscape;
+
 class _HomeScreenState extends State<HomeScreen> {
   /// Kept across the rebuild that a theme switch causes.
-  static int _lastSection = secHome;
-  static final _lastTabs = <int, int>{};
+  static int _lastPage = pageHome;
 
   late Future<List<HubShop>> _shops = _load();
   List<Map<String, dynamic>> _audit = const [];
   HubOverview? _overview;
 
-  late int _section = widget.initialSection ?? _lastSection;
-  final _search = TextEditingController();
-  final _shopSearch = TextEditingController();
-  String _filter = 'الكل';
+  late int _page = (widget.initialSection ?? _lastPage).clamp(0, 3);
 
-  @override
-  void dispose() {
-    _search.dispose();
-    _shopSearch.dispose();
-    super.dispose();
-  }
+  /// Shop open on the shops page (phone) or selected beside the list.
+  HubShop? _shop;
+
+  /// Older 8-tab index to open the shop page on (see `shopTabFor`).
+  int _shopTab = 0;
 
   Future<List<HubShop>> _load() async {
     final hub = widget.hub;
@@ -91,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return shops;
   }
 
-  /// Live numbers for the home and the side bar; never blocks the screen.
+  /// Live numbers for the pages and the bar; never blocks the screen.
   void _readOverview(List<HubShop> shops) {
     loadOverview(widget.hub, shops).then(
       (o) {
@@ -108,13 +112,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _shops = _load();
   });
 
+  Future<void> _refresh() async {
+    _reload();
+    await _shops;
+  }
+
   void _open(Widget w) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
-  void _go(int section, [int? tab]) => setState(() {
-    _section = section;
-    _lastSection = section;
-    if (tab != null) _lastTabs[section] = tab;
+  void _go(int page) => setState(() {
+    if (page == pageShops && _page == pageShops) _shop = null;
+    _page = page;
+    _lastPage = page;
+  });
+
+  /// Opens a shop's page inside the shops page (tab: older 8-tab index).
+  void _openShop(HubShop s, [int tab = 0]) => setState(() {
+    _page = pageShops;
+    _lastPage = pageShops;
+    _shop = s;
+    _shopTab = tab;
   });
 
   Future<void> _setDark(bool v) async {
@@ -122,6 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
     await HubPrefs.setDark(v);
     widget.onTheme?.call();
   }
+
+  void _toast(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   String _actionAr(Object? a) => switch (a) {
     'connect' => 'اتصال بالسيرفر',
@@ -278,202 +298,13 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
-  /// A tool picked from the search: its tab, else its own page.
-  void _openTool(HubTool t, List<HubShop> shops) {
-    if (t.label == 'لوحة مطوّر المحل') {
-      _search.clear();
-      _go(secShops);
-      return;
-    }
-    if (t.label == 'محل جديد بكبسة') {
-      _open(NewShopScreen(hub: widget.hub, onDone: _reload));
-      return;
-    }
-    final loc = toolLocation(t.label);
-    if (loc != null) {
-      _search.clear();
-      _go(loc.$1, loc.$2);
-      return;
-    }
-    final screen = _toolScreen(t.label, shops);
-    if (screen != null) {
-      _open(screen);
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.waiting ?? '${t.label}: جاهز')));
-    }
+  /// Opens a hub tool's own screen.
+  void _openTool(String label, List<HubShop> shops) {
+    final s = _toolScreen(label, shops);
+    if (s != null) _open(s);
   }
 
-  void _openShop(HubShop s) => _open(
-    ShopScreen(
-      shop: s,
-      hub: widget.hub,
-      onDeleted: () => setState(() => _shops = _load()),
-    ),
-  );
-
   // ------------------------------------------------------------ small parts
-
-  TextStyle get _muted => TextStyle(color: HubColors.label, fontSize: 14);
-
-  Widget _h2(String t, {Widget? trailing, String? count}) => Padding(
-    padding: EdgeInsets.only(bottom: 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            t,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: HubColors.text,
-            ),
-          ),
-        ),
-        if (count != null) Text(count, style: _muted),
-        ?trailing,
-      ],
-    ),
-  );
-
-  /// Page title (+ things on its end, + sub line), the preview's `.top`.
-  Widget _top(
-    String title, {
-    String sub = '',
-    List<Widget> end = const [],
-    required bool wide,
-  }) => Padding(
-    padding: EdgeInsets.only(bottom: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: wide ? 32 : 26,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-                color: HubColors.text,
-              ),
-            ),
-            if (end.isNotEmpty)
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: end,
-              ),
-          ],
-        ),
-        if (sub.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text(sub, style: _muted),
-          ),
-      ],
-    ),
-  );
-
-  /// Pill search field (the preview's `.search`).
-  Widget _pillSearch(
-    TextEditingController c,
-    String hint, {
-    Key? key,
-    double? width,
-  }) => SizedBox(
-    width: width,
-    height: 44,
-    child: TextField(
-      key: key,
-      controller: c,
-      onChanged: (_) => setState(() {}),
-      style: TextStyle(fontSize: 15.5, color: HubColors.text),
-      decoration: InputDecoration(
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: HubColors.card,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: HubColors.edge),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: HubColors.edge),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: HubColors.sand, width: 1.4),
-        ),
-        prefixIcon: Icon(Icons.search, color: HubColors.label, size: 20),
-        suffixIcon: c.text.isEmpty
-            ? null
-            : IconButton(
-                icon: Icon(Icons.close, color: HubColors.label, size: 18),
-                onPressed: () => setState(c.clear),
-              ),
-      ),
-    ),
-  );
-
-  /// Grid of equal columns; rows take the height of their tallest item.
-  Widget _grid(List<Widget> items, int cols, {double gap = 14}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var r = 0; r < items.length; r += cols)
-        Padding(
-          padding: EdgeInsets.only(top: r == 0 ? 0 : gap),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = r; i < r + cols; i++) ...[
-                  if (i > r) SizedBox(width: gap),
-                  Expanded(
-                    child: i < items.length ? items[i] : SizedBox.shrink(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-    ],
-  );
-
-  /// Filter chip (the preview's `.chip`: selected one is ink).
-  Widget _chip(String label, bool on, VoidCallback onTap) => Material(
-    color: on ? HubColors.text : Colors.transparent,
-    shape: StadiumBorder(
-      side: BorderSide(color: on ? HubColors.text : HubColors.outline),
-    ),
-    child: InkWell(
-      customBorder: StadiumBorder(),
-      onTap: onTap,
-      child: Container(
-        height: 38,
-        padding: EdgeInsets.symmetric(horizontal: 16),
-        child: Center(
-          widthFactor: 1,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: on ? HubColors.bg : HubColors.label,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Color _stateColor(ShopState s) => switch (s) {
     ShopState.active => HubColors.sage,
@@ -482,384 +313,373 @@ class _HomeScreenState extends State<HomeScreen> {
     ShopState.loading || ShopState.offline => HubColors.outline,
   };
 
-  Widget _stateTag(HubShop s, DateTime now) {
-    final snap = _overview?.snap(s);
-    final st = _overview == null ? ShopState.loading : shopState(snap, now);
-    return PillTag(
-      _overview == null ? 'عم يتحمّل' : shopStateLabel(snap, now),
-      color: _stateColor(st),
-      dot: true,
-    );
-  }
-
-  String _country(HubShop s) => switch (s.country) {
-    'SY' => 'سوريا',
-    'SA' => 'السعودية',
-    final c => c,
-  };
-
-  String _place(HubShop s) =>
-      [_country(s), if (s.city.isNotEmpty) s.city].join(' · ');
-
-  // ------------------------------------------------------------ home
-
-  String get _greeting => DateTime.now().hour < 12 ? 'صباح الخير' : 'مسا الخير';
-
-  Widget _kpi(String label, String value, String sub, {Color? color}) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: _muted),
-        SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 34,
-            height: 1.15,
-            fontWeight: FontWeight.w700,
-            color: color ?? HubColors.text,
-          ),
-        ),
-        if (sub.isNotEmpty)
-          Text(sub, style: TextStyle(fontSize: 13, color: HubColors.label)),
-      ],
-    ),
-  );
-
-  List<Widget> _kpis(List<HubShop> shops) {
-    final o = _overview;
-    final now = DateTime.now();
-    if (o == null) {
-      return [
-        _kpi('محلات فعّالة', '…', 'عم نقرا المحلات'),
-        _kpi('متصلين هلق', '…', ''),
-        _kpi('تراخيص بتخلص خلال 30 يوم', '…', ''),
-        _kpi('أعطال آخر 24 ساعة', '…', ''),
-      ];
-    }
-    final states = [for (final s in shops) shopState(o.snap(s), now)];
-    final any = o.connected.isNotEmpty;
-    final working = states
-        .where((s) => s == ShopState.active || s == ShopState.ending)
-        .length;
-    final stopped = states.where((s) => s == ShopState.stopped).length;
-    final offline = states
-        .where((s) => s == ShopState.offline || s == ShopState.loading)
-        .length;
-    final online = o.connected.fold<int>(0, (a, s) => a + onlineCount(s));
-    final devices = o.connected.fold<int>(0, (a, s) => a + s.presence.length);
-    final ending = [
-      for (final s in shops)
-        if (shopState(o.snap(s), now) == ShopState.ending) s.name,
-    ];
-    final notes = [
-      if (stopped > 0) '$stopped موقوف',
-      if (offline > 0) '$offline مو متصل',
-    ].join(' · ');
-    return [
-      _kpi(
-        'محلات فعّالة',
-        any ? '$working من ${shops.length}' : '—',
-        !any
-            ? 'ما في محل متصل'
-            : notes.isEmpty
-            ? 'كلهن شغّالين'
-            : notes,
-        color: any ? HubColors.sage : null,
-      ),
-      _kpi(
-        'متصلين هلق',
-        any ? '$online' : '—',
-        any ? 'من $devices جهاز' : 'ما في محل متصل',
-      ),
-      _kpi(
-        'تراخيص بتخلص خلال 30 يوم',
-        any ? '${ending.length}' : '—',
-        !any
-            ? 'ما في محل متصل'
-            : ending.isEmpty
-            ? 'ما في شي قريب'
-            : ending.take(2).join('، '),
-        color: ending.isNotEmpty ? HubColors.danger : null,
-      ),
-      _kpi(
-        'أعطال آخر 24 ساعة',
-        o.crashes24h == null ? '—' : '${o.crashes24h}',
-        o.crashes24h == null
-            ? 'جدول الأعطال لسا مو جاهز'
-            : 'أخطاء مفتوحة بتطبيقات المحلات',
-        color: (o.crashes24h ?? 0) > 0 ? HubColors.danger : null,
-      ),
-    ];
-  }
-
   Color _alertColor(AlertLevel l) => switch (l) {
     AlertLevel.danger => HubColors.danger,
     AlertLevel.warning => HubColors.warn,
     AlertLevel.info => HubColors.sand,
   };
 
-  void _openAlert(HubAlert a, List<HubShop> shops) {
-    if (a.title.startsWith('دفعة')) return _go(secPayments, 0);
-    if (a.title.startsWith('العقد')) return _go(secPayments, 1);
-    final s = shops.where((x) => x.name == a.shopName).firstOrNull;
-    if (s != null) return _openShop(s);
-    _go(secMessages, 3);
-  }
+  String _devicesAr(int n) => switch (n) {
+    1 => 'من جهاز واحد',
+    2 => 'من جهازين',
+    _ => 'من $n أجهزة',
+  };
 
-  Widget _li(List<Widget> children, {bool first = false}) => Container(
-    padding: EdgeInsets.symmetric(vertical: 12),
-    decoration: BoxDecoration(
-      border: first ? null : Border(top: BorderSide(color: HubColors.edge)),
-    ),
-    child: Row(children: children),
-  );
-
-  Widget _attention(List<HubShop> shops) {
-    final o = _overview;
-    final list = o?.alerts ?? const <HubAlert>[];
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _h2('بدها انتباهك', count: o == null ? null : '${list.length}'),
-          if (o == null)
-            Text('عم نقرا المحلات…', style: _muted)
-          else if (list.isEmpty)
-            Text('كلشي تمام، ما في شي بدو انتباهك', style: _muted)
-          else ...[
-            for (var i = 0; i < list.length && i < 6; i++)
-              _li(first: i == 0, [
-                PillTag('', color: _alertColor(list[i].level), dot: true),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${list[i].shopName}: ${list[i].title}',
-                        style: TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      Text(list[i].detail, style: _muted),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 10),
-                OutlinePill(
-                  'افتح',
-                  small: true,
-                  onPressed: () => _openAlert(list[i], shops),
-                ),
-              ]),
-            if (list.length > 6)
-              Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinePill(
-                    'كل التنبيهات (${list.length})',
-                    small: true,
-                    onPressed: () => _go(secMessages, 3),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _recent(List<HubShop> shops) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _h2(
-          'آخر العمليات',
-          trailing: OutlinePill(
-            'السجل كامل',
-            small: true,
-            onPressed: () => _go(secLog, 0),
-          ),
-        ),
-        if (_audit.isEmpty)
-          Text('لسا ما في عمليات', style: _muted)
-        else
-          for (var i = 0; i < _audit.length; i++)
-            _li(first: i == 0, [
-              Icon(Icons.circle, size: 8, color: HubColors.sage),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  [
-                    _actionAr(_audit[i]['action']),
-                    ?shops
-                        .where((s) => s.id == _audit[i]['shop_id'])
-                        .map((s) => s.name)
-                        .firstOrNull,
-                  ].join(' · '),
-                ),
-              ),
-              Text(
-                fmtDate(_audit[i]['at']),
-                style: TextStyle(color: HubColors.label, fontSize: 12.5),
-              ),
-            ]),
-      ],
-    ),
-  );
-
-  String _seen(ShopSnapshot? s, DateTime now) =>
-      onlineCount(s) > 0 ? 'هلق' : agoAr(lastSeen(s), now);
-
-  /// Shops as a table (the preview's home table).
-  Widget _shopsTable(List<HubShop> shops, double width) {
+  /// «اليوم 15:40»، «مبارح 19:40»، «13-12-2026».
+  String _when(Object? v) {
+    final d = DateTime.tryParse('${v ?? ''}')?.toLocal();
+    if (d == null) return '—';
     final now = DateTime.now();
-    final full = width >= 640;
-    final th = TextStyle(color: HubColors.label, fontSize: 13);
-    final flex = full ? [3, 2, 1, 1, 2] : [3, 2, 2];
-    Widget row(List<Widget> cells, {VoidCallback? onTap, bool head = false}) =>
-        InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: head ? 8 : 12,
-            ),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: HubColors.edge)),
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < cells.length; i++)
-                  Expanded(
-                    flex: flex[i],
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: cells[i],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(d.year, d.month, d.day)).inDays;
+    if (days == 0) return 'اليوم ${hm(d)}';
+    if (days == 1) return 'مبارح ${hm(d)}';
+    return dmy(d.toIso8601String());
+  }
 
-    Widget shopRow(HubShop s) {
-      final snap = _overview?.snap(s);
-      final on = snap?.connected == true;
-      final b = newestBuild(snap);
-      return row(onTap: () => _openShop(s), [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(s.name, style: TextStyle(fontWeight: FontWeight.w700)),
-            Text(_place(s), style: _muted),
-          ],
-        ),
-        _stateTag(s, now),
-        if (full) Text(on ? '${onlineCount(snap)}' : '—'),
-        if (full) Text(b > 0 ? '$b' : '—'),
-        Text(
-          on ? _seen(snap, now) : '—',
-          style: TextStyle(color: HubColors.label),
-        ),
-      ]);
-    }
+  /// Days left on a dated license, as the table shows it.
+  (String, Color?) _ends(ShopSnapshot? snap, DateTime now) {
+    final lic = snap?.license;
+    if (snap == null || !snap.connected || lic == null) return ('—', null);
+    final d = licenseDaysLeft(lic, now);
+    if (d == null) return ('دائم', null);
+    if (d < 0) return ('خلص', HubColors.danger);
+    return ('$d يوم', d <= 30 ? HubColors.warn : null);
+  }
 
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _h2(
-            'المحلات',
-            trailing: OutlinePill(
-              'كلهن',
-              small: true,
-              onPressed: () => _go(secShops),
-            ),
+  String _plan(HubShop s) =>
+      ShopToolsTab.planName(_overview?.plans[s.id]) ?? '—';
+
+  String _online(ShopSnapshot? snap) => snap == null || !snap.connected
+      ? '—'
+      : '${onlineCount(snap)}/${snap.presence.length}';
+
+  Widget _nameCell(HubShop s, DateTime now) {
+    final st = _overview == null
+        ? ShopState.loading
+        : shopState(_overview!.snap(s), now);
+    return Row(
+      children: [
+        Dot(_stateColor(st)),
+        SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            s.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5),
           ),
-          if (shops.isEmpty)
-            Text('لسا ما في محلات', style: _muted)
-          else ...[
-            row(head: true, [
-              Text('المحل', style: th),
-              Text('الحالة', style: th),
-              if (full) Text('متصلين', style: th),
-              if (full) Text('النسخة', style: th),
-              Text('آخر ظهور', style: th),
-            ]),
-            for (final s in shops) shopRow(s),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _results(List<HubShop> shops) {
-    final q = _search.text.trim();
-    final tools = searchTools(q);
-    final found = [
-      for (final s in shops)
-        if (s.name.contains(q) || s.city.contains(q) || s.id.contains(q)) s,
-    ];
-    if (tools.isEmpty && found.isEmpty) {
-      return Panel(
-        child: Text(
-          'ما لقيت شي باسم «$q»',
-          textAlign: TextAlign.center,
-          style: _muted,
-        ),
+  /// The shops table (المحل، الخطة، ينتهي، متصل); [compact] drops «ينتهي».
+  Widget _shopTable(
+    List<HubShop> shops, {
+    bool compact = false,
+    HubShop? selected,
+  }) {
+    final now = DateTime.now();
+    if (shops.isEmpty) {
+      return DRow(
+        title: 'لسا ما في محلات',
+        titleStyle: mutedStyle.copyWith(fontSize: 13),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (found.isNotEmpty) ...[
-          _h2('المحلات'),
-          _shopGrid(found, 1),
-          SizedBox(height: 18),
-        ],
-        if (tools.isNotEmpty) ...[
-          _h2('الأدوات'),
-          ToolList(tools, onOpen: (t) => _openTool(t, shops)),
-        ],
+    return HubTable(
+      head: compact
+          ? ['المحل', 'الخطة', 'متصل']
+          : ['المحل', 'الخطة', 'ينتهي', 'متصل'],
+      flex: compact ? [5, 3, 2] : [4, 2, 2, 2],
+      selected: selected == null ? null : shops.indexOf(selected),
+      rows: [
+        for (final s in shops)
+          () {
+            final snap = _overview?.snap(s);
+            final (ends, endsColor) = _ends(snap, now);
+            return (
+              ValueKey('shop_${s.id}') as Key,
+              <Widget>[
+                _nameCell(s, now),
+                Text(_plan(s)),
+                if (!compact)
+                  Text(
+                    ends,
+                    style: TextStyle(color: endsColor ?? HubColors.text),
+                  ),
+                Text(_online(snap)),
+              ],
+              () => _openShop(s),
+            );
+          }(),
       ],
     );
   }
 
-  Widget _home(List<HubShop> shops, double width, bool wide) {
-    final searching = _search.text.trim().isNotEmpty;
-    final now = DateTime.now();
-    final search = _pillSearch(
-      _search,
-      'دوّر على محل أو أداة',
-      key: ValueKey('homeSearch'),
-      width: width >= 700 ? 320 : null,
-    );
-    return ListView(
-      padding: _pagePad(wide),
+  EdgeInsets _pad(bool wide) => wide
+      ? EdgeInsets.fromLTRB(24, 22, 24, 40)
+      : EdgeInsets.fromLTRB(16, 18, 16, 104);
+
+  /// A page body: scrolls, centred, never wider than [max].
+  Widget _pageList(
+    bool wide,
+    List<Widget> children, {
+    double max = 760,
+    Key? key,
+    Future<void> Function()? onRefresh,
+  }) {
+    final list = ListView(
+      key: key,
+      padding: _pad(wide),
       children: [
-        UpdateBanner(),
-        _top(
-          _greeting,
-          sub: '${dayAr(now)} · ${shopsCountAr(shops.length)}',
-          end: [if (width >= 700) search],
-          wide: wide,
+        Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: max),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
         ),
-        if (width < 700) ...[search, SizedBox(height: 18)],
-        if (searching)
-          _results(shops)
+      ],
+    );
+    return onRefresh == null
+        ? list
+        : RefreshIndicator(onRefresh: onRefresh, child: list);
+  }
+
+  // ------------------------------------------------------------ home
+
+  List<(String, String, String, Color?)> _kpis(List<HubShop> shops) {
+    final o = _overview;
+    final now = DateTime.now();
+    if (o == null) {
+      return [
+        ('محلات شغّالة', '…', '', null),
+        ('متصلين هلق', '…', '', null),
+        ('مستحق هالشهر', '…', '', null),
+        ('رسائل دعم ناطرة', '…', '', null),
+      ];
+    }
+    final any = o.connected.isNotEmpty;
+    final working = shops.where((s) {
+      final st = shopState(o.snap(s), now);
+      return st == ShopState.active || st == ShopState.ending;
+    }).length;
+    final online = o.connected.fold<int>(0, (a, s) => a + onlineCount(s));
+    final devices = o.connected.fold<int>(0, (a, s) => a + s.presence.length);
+    final (due, late) = o.dueThisMonth(now);
+    final unread = o.supportUnread;
+    final since = o.oldestUnread;
+    return [
+      ('محلات شغّالة', any ? '$working' : '—', 'من ${shops.length}', null),
+      (
+        'متصلين هلق',
+        any ? '$online' : '—',
+        any ? _devicesAr(devices) : 'ما في محل متصل',
+        null,
+      ),
+      (
+        'مستحق هالشهر',
+        '$due',
+        late > 0 ? '$late متأخر' : 'ما في متأخر',
+        late > 0 ? HubColors.danger : null,
+      ),
+      (
+        'رسائل دعم ناطرة',
+        unread == null ? '—' : '$unread',
+        unread != null && unread > 0 && since != null
+            ? agoAr(since, now).replaceFirst('قبل', 'من')
+            : '',
+        null,
+      ),
+    ];
+  }
+
+  /// One «بدها إجراء» line: (level, title, sub, action, onAction).
+  List<(AlertLevel, String, String, String, VoidCallback)> _actions(
+    List<HubShop> shops,
+  ) {
+    final o = _overview;
+    if (o == null) return const [];
+    final now = DateTime.now();
+    HubShop? byName(String n) => shops.where((s) => s.name == n).firstOrNull;
+    String clean(String t) =>
+        t.endsWith('.') ? t.substring(0, t.length - 1) : t;
+    final out = <(AlertLevel, String, String, String, VoidCallback)>[];
+    for (final a in o.alerts) {
+      final s = byName(a.shopName);
+      final (label, VoidCallback act) = switch (a.title) {
+        final t when t.startsWith('دفعة') => ('سجّل دفعة', () => _payFor(s)),
+        final t when t.startsWith('العقد') => (
+          'افتح',
+          () => _openTool('عقود المحلات', shops),
+        ),
+        final t when t.startsWith('الترخيص') => (
+          'تمديد',
+          () => s == null ? null : _openShop(s),
+        ),
+        'تسجيلات جديدة' => ('راجع', () => s == null ? null : _openShop(s, 2)),
+        'نسخة قديمة' => ('افتح', () => s == null ? null : _openShop(s, 5)),
+        final t when t.startsWith('مو متصل') => (
+          'وصّل',
+          () => s == null ? null : _openShop(s),
+        ),
+        _ => ('افتح', () => s == null ? null : _openShop(s)),
+      };
+      out.add((
+        a.level,
+        '${a.title} · ${a.shopName}',
+        clean(a.detail),
+        label,
+        act,
+      ));
+    }
+    for (final srv in o.support) {
+      final byShop = <String, List<Map<String, dynamic>>>{};
+      for (final m in srv.rows) {
+        byShop.putIfAbsent('${m['shop_id']}', () => []).add(m);
+      }
+      for (final msgs in byShop.values) {
+        final unread = [
+          for (final m in msgs)
+            if (m['from_developer'] != true && m['read_at'] == null) m,
+        ];
+        if (unread.isEmpty) continue;
+        final last = unread.last;
+        out.add((
+          AlertLevel.warning,
+          'رسالة دعم · ${msgs.first['shop_name'] ?? srv.shop.name}',
+          '«${last['body']}» · ${agoAr(DateTime.tryParse('${last['created_at']}'), now)}',
+          'ردّ',
+          () => _go(pageMessages),
+        ));
+      }
+    }
+    // Most serious first, keeping the order within a level.
+    final idx = {for (var i = 0; i < out.length; i++) out[i]: i};
+    out.sort((x, y) {
+      final c = x.$1.index.compareTo(y.$1.index);
+      return c != 0 ? c : idx[x]!.compareTo(idx[y]!);
+    });
+    return out;
+  }
+
+  Future<void> _payFor(HubShop? s) async {
+    if (s == null) return;
+    if (widget.hub == null) return _toast('هي معاينة، ما في سيرفر');
+    if (await recordPayment(context, widget.hub, s, _overview?.bill(s)) &&
+        mounted) {
+      _toast('انسجلت الدفعة');
+    }
+  }
+
+  Widget _attention(List<HubShop> shops) {
+    final list = _actions(shops);
+    final shown = list.take(6).toList();
+    return Sec(
+      key: ValueKey('attention'),
+      title: 'بدها إجراء',
+      note: _overview == null ? null : '${list.length}',
+      end: Padding(
+        padding: EdgeInsetsDirectional.only(start: 10),
+        child: ActText('الكل', onTap: () => _openTool('التنبيهات', shops)),
+      ),
+      children: [
+        if (_overview == null)
+          DRow(title: 'عم نقرا المحلات…', titleStyle: mutedStyle)
+        else if (list.isEmpty)
+          DRow(
+            title: 'كلشي تمام، ما في شي بدو إجراء',
+            titleStyle: mutedStyle.copyWith(fontSize: 13),
+          ),
+        for (final a in shown)
+          DRow(
+            dot: _alertColor(a.$1),
+            title: a.$2,
+            sub: a.$3,
+            end: [ActText(a.$4, onTap: a.$5)],
+          ),
+      ],
+    );
+  }
+
+  Widget _shopsSec(List<HubShop> shops) => Sec(
+    key: ValueKey('homeShops'),
+    title: 'المحلات',
+    end: ActText('الكل', onTap: () => _go(pageShops)),
+    children: [_shopTable(shops)],
+  );
+
+  Widget _recent(List<HubShop> shops) => Sec(
+    title: 'آخر الحركات',
+    children: [
+      if (_audit.isEmpty)
+        DRow(
+          title: 'لسا ما في حركات',
+          titleStyle: mutedStyle.copyWith(fontSize: 13),
+        ),
+      for (final a in _audit.take(6))
+        DRow(
+          title: [
+            _actionAr(a['action']),
+            ?shops
+                .where((s) => s.id == a['shop_id'])
+                .map((s) => s.name)
+                .firstOrNull,
+          ].join(' · '),
+          end: [EndNote(_when(a['at']))],
+        ),
+    ],
+  );
+
+  Widget _home(List<HubShop> shops, bool wide) {
+    final now = DateTime.now();
+    final at = _overview?.loadedAt;
+    final head = PageHead(
+      'نظرة عامة',
+      meta: [
+        dayAr(now),
+        at == null ? 'عم نقرا المحلات…' : 'آخر تحديث ${hm(at)}',
+      ].join(' · '),
+    );
+    final kpis = KpiGrid(_kpis(shops));
+    return _pageList(
+      wide,
+      key: ValueKey('page_home'),
+      max: wide ? 1180 : 760,
+      onRefresh: _refresh,
+      [
+        UpdateBanner(),
+        head,
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [kpis, _attention(shops)],
+                ),
+              ),
+              SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_shopsSec(shops), _recent(shops)],
+                ),
+              ),
+            ],
+          )
         else ...[
-          _grid(_kpis(shops), width >= 900 ? 4 : 2),
-          SizedBox(height: 22),
-          if (width >= 760)
-            _grid([_attention(shops), _recent(shops)], 2)
-          else ...[
-            _attention(shops),
-            SizedBox(height: 14),
-            _recent(shops),
-          ],
-          SizedBox(height: 22),
-          _shopsTable(shops, width),
+          kpis,
+          _attention(shops),
+          _shopsSec(shops),
+          _recent(shops),
         ],
       ],
     );
@@ -867,626 +687,393 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ------------------------------------------------------------ shops
 
-  static const _filters = ['الكل', 'فعّال', 'قرّب يخلص', 'موقوف'];
-
-  bool _passes(HubShop s, DateTime now) {
-    final st = _overview == null
-        ? ShopState.loading
-        : shopState(_overview!.snap(s), now);
-    final ok = switch (_filter) {
-      'فعّال' => st == ShopState.active,
-      'قرّب يخلص' => st == ShopState.ending,
-      'موقوف' => st == ShopState.stopped,
-      'مو متصل' => st == ShopState.offline,
-      'محلات التجربة' => s.pilot,
-      _ => true,
-    };
-    final q = _shopSearch.text.trim();
-    return ok &&
-        (q.isEmpty ||
-            s.name.contains(q) ||
-            s.city.contains(q) ||
-            s.id.contains(q) ||
-            _country(s).contains(q));
-  }
-
-  Widget _shopCard(HubShop s, DateTime now) {
-    final snap = _overview?.snap(s);
-    final on = snap?.connected == true;
-    final b = newestBuild(snap);
-    final n = onlineCount(snap);
-    final until = snap?.license?['type'] == 'until'
-        ? '${snap!.license!['until']}'.split('T').first
-        : null;
-    return Material(
-      color: HubColors.card,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        key: ValueKey('shop_${s.id}'),
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _openShop(s),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.name,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  _stateTag(s, now),
-                ],
-              ),
-              SizedBox(height: 2),
-              Text(
-                [
-                  _place(s),
-                  if (s.pilot) 'محل تجربة',
-                  if (s.maintenance) 'صيانة',
-                ].join(' · '),
-                style: _muted,
-              ),
-              SizedBox(height: 12),
-              Row(
-                children: [
-                  if (n > 0) ...[
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: HubColors.sage,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    SizedBox(width: 6),
-                  ],
-                  Expanded(
-                    child: Text(
-                      !on
-                          ? 'مو متصل بسيرفر المحل'
-                          : n > 0
-                          ? '$n متصلين'
-                          : 'ما حدا متصل',
-                      style: _muted.copyWith(
-                        color: n > 0 ? HubColors.sage : HubColors.label,
-                      ),
-                    ),
-                  ),
-                  if (b > 0) Text('نسخة $b', style: _muted),
-                ],
-              ),
-              if (on) ...[
-                SizedBox(height: 6),
-                Text(
-                  [
-                    'آخر ظهور ${_seen(snap, now)}',
-                    if (until != null) 'الترخيص لحد $until',
-                  ].join(' · '),
-                  style: _muted,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _shopGrid(List<HubShop> list, int cols) {
-    final now = DateTime.now();
-    return _grid([for (final s in list) _shopCard(s, now)], cols);
-  }
-
-  Widget _shopsPage(List<HubShop> shops, double width, bool wide) {
-    final now = DateTime.now();
+  String _shopsMeta(List<HubShop> shops) {
     final o = _overview;
-    final filters = [
-      ..._filters,
-      if (o != null &&
-          shops.any((s) => shopState(o.snap(s), now) == ShopState.offline))
-        'مو متصل',
-      if (shops.any((s) => s.pilot)) 'محلات التجربة',
-    ];
-    if (!filters.contains(_filter)) _filter = 'الكل';
-    final list = [
-      for (final s in shops)
-        if (_passes(s, now)) s,
-    ];
-    final cols = width >= 820
-        ? 3
-        : width >= 540
-        ? 2
-        : 1;
-    return ListView(
-      padding: _pagePad(wide),
-      children: [
-        _top(
-          'المحلات',
-          sub: shopsCountAr(shops.length),
-          wide: wide,
-          end: [
-            _pillSearch(
-              _shopSearch,
-              'اسم، مدينة، أو رمز المحل',
-              width: width >= 700 ? 300 : width,
-            ),
-            FillPill(
-              '+ محل جديد',
-              onPressed: () =>
-                  _open(NewShopScreen(hub: widget.hub, onDone: _reload)),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final f in filters)
-              _chip(f, _filter == f, () => setState(() => _filter = f)),
-          ],
-        ),
-        SizedBox(height: 22),
-        if (list.isEmpty)
-          Panel(child: Text('ما في محلات بهالفلتر', style: _muted))
-        else
-          _shopGrid(list, cols),
-      ],
-    );
+    if (o == null) return shopsCountAr(shops.length);
+    final now = DateTime.now();
+    final working = shops.where((s) {
+      final st = shopState(o.snap(s), now);
+      return st == ShopState.active || st == ShopState.ending;
+    }).length;
+    return [
+      shopsCountAr(shops.length),
+      if (shops.isNotEmpty)
+        working == shops.length ? 'كلهن شغّالين' : '$working شغّالين',
+    ].join(' · ');
   }
 
-  // ------------------------------------------------------------ sections
+  Widget _newShopButton() => FillPill(
+    'محل جديد',
+    key: ValueKey('newShop'),
+    small: true,
+    onPressed: () => _open(NewShopScreen(hub: widget.hub, onDone: _reload)),
+  );
 
-  /// «الحدود والأدوات»: there is no hub-wide plans screen; limits and
-  /// tools are set per shop from its page.
-  Widget _plansInfo(List<HubShop> shops) => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      Panel(
-        child: Column(
+  ShopScreen _shopPage(HubShop s, {required bool wide}) => ShopScreen(
+    key: ValueKey('shop_${s.id}_$_shopTab'),
+    shop: s,
+    hub: widget.hub,
+    initialTab: _shopTab,
+    showBack: !wide,
+    onBack: () => setState(() => _shop = null),
+    bottomPadding: wide ? 40 : 104,
+    onDeleted: () => setState(() {
+      _shop = null;
+      _shops = _load();
+    }),
+  );
+
+  Widget _shopsPage(List<HubShop> shops, bool wide) {
+    if (!wide) {
+      final s = _shop;
+      if (s != null) return _shopPage(s, wide: false);
+      return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
+        PageHead('المحلات', meta: _shopsMeta(shops), end: _newShopButton()),
+        Sec(children: [_shopTable(shops)]),
+      ]);
+    }
+    // Wide: the list beside the selected shop's page.
+    final sel = shops.contains(_shop) ? _shop : shops.firstOrNull;
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 1240),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _h2('خطتين الاشتراك'),
-            _li(first: true, [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('عادية', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text(
-                      'أندرويد وويب. الأدوات الجديدة (الكسر، الورشة، التفصيل، التصليح…) '
-                      'مقفولة لحد ما تفتحها إنت لهالمحل.',
-                      style: _muted.copyWith(height: 1.5),
-                    ),
-                  ],
-                ),
-              ),
-            ]),
-            _li([
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('كاملة', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text(
-                      'كل الأدوات بتنفتح لحالها، مع نسخة ويندوز ودعم أسرع.',
-                      style: _muted.copyWith(height: 1.5),
-                    ),
-                  ],
-                ),
-              ),
-            ]),
-            SizedBox(height: 10),
-            Text(
-              'الآيفون ويب للخطتين. خطة كل محل بتنختار من صفحتو، تبويب «الأدوات»، '
-              'وفيك تجرّب أي ميزة على محل واحد قبل الكل.',
-              style: _muted.copyWith(height: 1.6),
-            ),
-            SizedBox(height: 14),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FillPill(
-                'تجربة ميزة على محل',
-                small: true,
-                onPressed: () => _go(secPlans, 1),
+            SizedBox(
+              width: 340,
+              child: ListView(
+                key: ValueKey('page_shops'),
+                padding: EdgeInsetsDirectional.fromSTEB(20, 22, 4, 40),
+                children: [
+                  PageHead(
+                    'المحلات',
+                    meta: _shopsMeta(shops),
+                    end: _newShopButton(),
+                  ),
+                  Sec(
+                    children: [_shopTable(shops, compact: true, selected: sel)],
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-      SizedBox(height: 14),
-      Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _h2('صفحات المحلات'),
-            if (shops.isEmpty) Text('لسا ما في محلات', style: _muted),
-            for (var i = 0; i < shops.length; i++)
-              _li(first: i == 0, [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        shops[i].name,
-                        style: TextStyle(fontWeight: FontWeight.w700),
+            Expanded(
+              child: sel == null
+                  ? Center(
+                      child: Text(
+                        'ضيف أول محل',
+                        style: mutedStyle.copyWith(fontSize: 13),
                       ),
-                      Text(_place(shops[i]), style: _muted),
-                    ],
-                  ),
-                ),
-                OutlinePill(
-                  'افتح صفحة المحل',
-                  small: true,
-                  onPressed: () => _openShop(shops[i]),
-                ),
-              ]),
+                    )
+                  : _shopPage(sel, wide: true),
+            ),
           ],
         ),
       ),
-    ],
-  );
-
-  Widget _sectionPage(List<HubShop> shops, bool wide) {
-    final sec = hubSections[_section];
-    final tabs = sec.tabs;
-    final t = (_lastTabs[_section] ?? 0).clamp(0, tabs.length - 1);
-    final tool = tabs[t].tool;
-    final body = tool == null
-        ? _plansInfo(shops)
-        : _toolScreen(tool, shops, inPlace: true) ?? SizedBox.shrink();
-    final hp = wide ? 32.0 : 16.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(hp, 22, hp, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _top(sec.title, sub: sec.sub, wide: wide),
-              if (tabs.length > 1)
-                PillTabs(
-                  labels: [for (final x in tabs) x.label],
-                  index: t,
-                  onTap: (i) => _go(_section, i),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(start: wide ? hp - 20 : 0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 900),
-                child: EmbeddedTool(
-                  child: KeyedSubtree(
-                    key: ValueKey('tab_${_section}_$t'),
-                    child: body,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
-  EdgeInsets _pagePad(bool wide) => wide
-      ? EdgeInsets.fromLTRB(32, 22, 32, 60)
-      : EdgeInsets.fromLTRB(16, 18, 16, 48);
+  // ------------------------------------------------------------ messages
 
-  // ------------------------------------------------------------ navigation
-
-  int? _badge(int section, List<HubShop> shops) {
+  Widget _messagesPage(List<HubShop> shops, bool wide) {
     final o = _overview;
-    if (o == null) return null;
-    final n = switch (section) {
-      secShops => o.shopsNeedingAttention(shops, DateTime.now()),
-      secReleases => o.crashes24h,
-      secPayments => o.billingDue,
-      secSupport => o.supportUnread,
-      _ => null,
-    };
-    return (n ?? 0) > 0 ? n : null;
-  }
-
-  /// Red count badge (inverted on the selected item).
-  Widget _count(int n, bool on) => Container(
-    height: 20,
-    constraints: BoxConstraints(minWidth: 22),
-    padding: EdgeInsets.symmetric(horizontal: 7),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: on ? HubColors.bg : HubColors.danger,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      '$n',
-      style: TextStyle(
-        fontSize: 12,
-        height: 1.1,
-        fontWeight: FontWeight.w700,
-        color: on ? HubColors.sand : HubColors.bg,
-      ),
-    ),
-  );
-
-  Widget _navItem(int i, List<HubShop> shops) {
-    final on = _section == i;
-    final n = _badge(i, shops);
-    final fg = on ? HubColors.onSand : HubColors.label;
-    return Padding(
-      padding: EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: on ? HubColors.sand : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          key: ValueKey('side_$i'),
-          borderRadius: BorderRadius.circular(999),
-          hoverColor: HubColors.card2,
-          onTap: () => _go(i),
-          child: Container(
-            height: 44,
-            padding: EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Icon(hubSections[i].icon, size: 20, color: fg),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    hubSections[i].title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: fg,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
+    final unread = o?.supportUnread;
+    final rows = <Widget>[];
+    if (o != null) {
+      for (final srv in o.support) {
+        final byShop = <String, List<Map<String, dynamic>>>{};
+        for (final m in srv.rows) {
+          byShop.putIfAbsent('${m['shop_id']}', () => []).add(m);
+        }
+        for (final msgs in byShop.values) {
+          final n = supportUnread(msgs);
+          final last = msgs.last;
+          rows.add(
+            DRow(
+              dot: n > 0 ? HubColors.warn : HubColors.outline,
+              title: '${msgs.first['shop_name'] ?? srv.shop.name}',
+              sub:
+                  '${last['from_developer'] == true ? 'أنا: ' : ''}${last['body']}',
+              onTap: () => _openTool('رسائل الدعم', shops),
+              end: [EndNote(_when(last['created_at']))],
+            ),
+          );
+        }
+      }
+      if (widget.hub == null) {
+        // Preview: servers that cannot be read show why.
+        for (final srv in previewSupport()) {
+          if (srv.note != null) {
+            rows.add(
+              DRow(title: srv.shop.name, sub: srv.note, end: [EndNote('—')]),
+            );
+          }
+        }
+      }
+    }
+    return _pageList(
+      wide,
+      key: ValueKey('page_messages'),
+      onRefresh: _refresh,
+      [
+        PageHead(
+          'الرسائل',
+          meta: unread == null
+              ? (o == null ? 'عم نقرا الرسائل…' : '')
+              : unread > 0
+              ? '$unread ناطرة رد'
+              : 'ما في شي ناطر رد',
+          end: FillPill(
+            'رسالة للمحلات',
+            key: ValueKey('broadcast'),
+            small: true,
+            onPressed: () => _openTool('رسائل وثيمات وإقفال', shops),
+          ),
+        ),
+        Sec(
+          key: ValueKey('conversations'),
+          children: [
+            if (o == null)
+              DRow(title: 'عم نقرا الرسائل…', titleStyle: mutedStyle),
+            if (o != null && rows.isEmpty)
+              DRow(
+                title: 'ما في رسائل',
+                titleStyle: mutedStyle.copyWith(fontSize: 13),
+              ),
+            ...rows,
+          ],
+        ),
+        Sec(
+          children: [
+            DRow(
+              title: 'إشعارات الموبايل',
+              sub: 'إشعار لموبايلات أصحاب المحلات',
+              onTap: () => _openTool('إشعارات الموبايل', shops),
+              end: [
+                ActText(
+                  'افتح',
+                  onTap: () => _openTool('إشعارات الموبايل', shops),
                 ),
-                if (n != null) _count(n, on),
               ],
             ),
-          ),
+            DRow(
+              title: 'التنبيهات',
+              sub: 'كل تنبيهات المحلات بمكان واحد',
+              onTap: () => _openTool('التنبيهات', shops),
+              end: [
+                ActText('افتح', onTap: () => _openTool('التنبيهات', shops)),
+              ],
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 
-  /// «ليلي / فاتح» segmented switch (the preview's `.seg`).
-  Widget _themeSeg() => Container(
-    padding: EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: HubColors.card,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Row(
-      children: [
-        for (final (label, dark) in [('ليلي', true), ('فاتح', false)])
-          Expanded(
-            child: Material(
-              color: HubPrefs.dark == dark
-                  ? HubColors.sand
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-              child: InkWell(
-                key: ValueKey('theme_${dark ? 'dark' : 'light'}'),
-                borderRadius: BorderRadius.circular(999),
-                onTap: () => _setDark(dark),
-                child: Container(
-                  height: 38,
-                  alignment: Alignment.center,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: HubPrefs.dark == dark
-                          ? HubColors.onSand
-                          : HubColors.label,
-                      fontWeight: HubPrefs.dark == dark
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
+  // ------------------------------------------------------------ settings
 
   String get _roleLine => [
-    HubPrefs.admin ? 'كل الصلاحيات' : 'دعم، قراءة بس',
+    HubPrefs.admin ? 'مطوّر · كل الصلاحيات' : 'دعم · قراءة بس',
     if (HubPrefs.admin && HubPrefs.readOnly) 'وضع قراءة بس شغّال',
-    if (HubPrefs.autoLock) 'قفل تلقائي بعد ${HubPrefs.lockMinutes} دقايق',
   ].join(' · ');
 
-  void _settings() => _go(secSecurity, 4);
-
-  Widget _sidebar(List<HubShop> shops) => Container(
-    width: 250,
-    decoration: BoxDecoration(
-      color: HubColors.card,
-      border: BorderDirectional(end: BorderSide(color: HubColors.edge)),
-    ),
-    child: ListView(
-      padding: EdgeInsets.fromLTRB(14, 20, 14, 20),
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(10, 4, 10, 18),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: HubColors.sand,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'ق',
-                  style: TextStyle(
-                    color: HubColors.bg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 17,
-                  ),
-                ),
-              ),
-              SizedBox(width: 10),
-              Text(
-                'قاعدة البيانات',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-        ),
-        for (var i = 0; i < hubSections.length; i++) _navItem(i, shops),
-        SizedBox(height: 22),
-        Container(
-          padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: HubColors.bg,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                HubPrefs.admin ? 'المطوّر' : 'الدعم',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Text(_roleLine, style: _muted),
-              SizedBox(height: 14),
-              _themeSeg(),
-              SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinePill(
-                      'الإعدادات',
-                      small: true,
-                      onPressed: _settings,
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinePill(
-                      'خروج',
-                      small: true,
-                      onPressed: widget.onSignOut,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _mChip(
-    String label,
-    bool on,
-    VoidCallback onTap, {
-    int? n,
-    Key? key,
-  }) => Padding(
-    padding: EdgeInsetsDirectional.only(end: 6),
-    child: Material(
-      color: on ? HubColors.sand : HubColors.card,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: on ? HubColors.onSand : HubColors.label,
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-              if (n != null) ...[SizedBox(width: 8), _count(n, on)],
-            ],
-          ),
-        ),
+  Widget _settingsPage(List<HubShop> shops, bool wide) {
+    final o = _overview;
+    var latest = 0;
+    for (final s in o?.snaps.values ?? const <ShopSnapshot>[]) {
+      if (s.latestBuild > latest) latest = s.latestBuild;
+    }
+    final crashes = o?.crashes24h;
+    String crashLine() => crashes == null
+        ? 'جدول الأعطال لسا مو جاهز'
+        : crashes == 0
+        ? 'ما في أعطال آخر 24 ساعة'
+        : crashes == 1
+        ? 'عطل واحد آخر 24 ساعة'
+        : '$crashes أعطال آخر 24 ساعة';
+    void settings() => _open(
+      HubSettingsScreen(
+        hub: widget.hub,
+        onTheme: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          widget.onTheme?.call();
+        },
       ),
-    ),
-  );
-
-  /// Phone: the sections as a scrolling row of chips (the preview's mnav).
-  Widget _chipsBar(List<HubShop> shops) => Container(
-    decoration: BoxDecoration(
-      color: HubColors.bg,
-      border: Border(bottom: BorderSide(color: HubColors.edge)),
-    ),
-    padding: EdgeInsets.symmetric(vertical: 10),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+    );
+    return _pageList(wide, key: ValueKey('page_settings'), [
+      PageHead('الإعدادات', meta: _roleLine),
+      Sec(
         children: [
-          for (var i = 0; i < hubSections.length; i++)
-            _mChip(
-              hubSections[i].title,
-              _section == i,
-              () => _go(i),
-              n: _badge(i, shops),
-              key: ValueKey('side_$i'),
-            ),
-          _mChip(
-            HubPrefs.dark ? 'فاتح' : 'ليلي',
-            false,
-            () => _setDark(!HubPrefs.dark),
+          DRow(
+            title: 'القفل بالبصمة أو PIN',
+            sub: [
+              HubSecurity.hasPin ? 'PIN مفعّل' : 'ما في PIN',
+              if (HubSecurity.bioOn) 'البصمة شغّالة',
+              if (HubSecurity.secureConfirm) 'تأكيد الأشياء الخطيرة',
+            ].join(' · '),
+            onTap: settings,
+            end: [ActText('افتح', onTap: settings)],
           ),
-          _mChip('الإعدادات', false, _settings),
-          _mChip('خروج', false, widget.onSignOut),
+          DRow(
+            title: 'قفل تلقائي',
+            sub: 'بعد ${HubPrefs.lockMinutes} دقايق بلا استعمال',
+            end: [
+              MiniSwitch(
+                key: ValueKey('autoLock'),
+                label: 'قفل تلقائي',
+                value: HubPrefs.autoLock,
+                onChanged: (v) async {
+                  await HubPrefs.setAutoLock(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+          ),
+          DRow(
+            title: 'الشكل',
+            end: [
+              SizedBox(
+                width: 140,
+                child: SegBar(
+                  keyPrefix: 'theme',
+                  height: 26,
+                  options: const [('dark', 'ليلي'), ('light', 'فاتح')],
+                  selected: HubPrefs.dark ? 'dark' : 'light',
+                  onTap: (v) => _setDark(v == 'dark'),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
-    ),
-  );
+      Sec(
+        title: 'الإصدارات',
+        children: [
+          DRow(
+            title: 'تطبيق المحلات',
+            sub: [
+              latest > 0 ? 'آخر نسخة $latest' : 'آخر نسخة ما انقرت',
+              crashLine(),
+            ].join(' · '),
+            end: [
+              ActText('التفاصيل', onTap: () => _openTool('نسخ التطبيق', shops)),
+            ],
+          ),
+          DRow(
+            title: 'الأعطال',
+            sub: 'أخطاء تطبيقات المحلات وأسبابها',
+            end: [
+              ActText('افتح', onTap: () => _openTool('تقارير الأعطال', shops)),
+            ],
+          ),
+        ],
+      ),
+      Sec(
+        children: [
+          Fold(
+            key: ValueKey('advanced'),
+            title: 'أدوات متقدمة',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < advancedTools.length; i++)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : Border(top: BorderSide(color: HubColors.edge)),
+                    ),
+                    child: DRow(
+                      key: ValueKey('adv_$i'),
+                      title: advancedTools[i].$1,
+                      onTap: () => _openTool(advancedTools[i].$2, shops),
+                      end: [
+                        ActText(
+                          'افتح',
+                          onTap: () => _openTool(advancedTools[i].$2, shops),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Sec(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ActText(
+                'خروج',
+                key: ValueKey('signOut'),
+                color: HubColors.danger,
+                onTap: widget.onSignOut,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ]);
+  }
 
-  Widget _content(List<HubShop> shops, bool wide) => LayoutBuilder(
+  // ------------------------------------------------------------ frame
+
+  Map<int, int> get _badges {
+    final n = _overview?.supportUnread ?? 0;
+    return n > 0 ? {pageMessages: n} : const {};
+  }
+
+  Widget _pageFor(List<HubShop> shops, bool wide) => switch (_page) {
+    pageShops => _shopsPage(shops, wide),
+    pageMessages => _messagesPage(shops, wide),
+    pageSettings => _settingsPage(shops, wide),
+    _ => _home(shops, wide),
+  };
+
+  Widget _loaded(List<HubShop> shops) => LayoutBuilder(
     builder: (context, c) {
-      final w = c.maxWidth.clamp(0.0, 1240.0);
-      final inner = w - (wide ? 64 : 32);
-      final page = switch (_section) {
-        secHome => _home(shops, inner, wide),
-        secShops => _shopsPage(shops, inner, wide),
-        _ => _sectionPage(shops, wide),
-      };
-      return Align(
-        alignment: AlignmentDirectional.topStart,
-        child: SizedBox(width: w, child: page),
+      final wide = hubWide(context, c.maxWidth);
+      if (wide) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SideRail(index: _page, onTap: _go, badges: _badges),
+            Expanded(child: SafeArea(child: _pageFor(shops, true))),
+          ],
+        );
+      }
+      final bottom = MediaQuery.paddingOf(context).bottom;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: SafeArea(bottom: false, child: _pageFor(shops, false)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 19 + bottom,
+            child: Center(
+              child: FloatingNav(index: _page, onTap: _go, badges: _badges),
+            ),
+          ),
+        ],
       );
     },
   );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: FutureBuilder<List<HubShop>>(
+    return PopScope(
+      canPop: _shop == null || _page != pageShops,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _shop = null);
+      },
+      child: Scaffold(
+        body: FutureBuilder<List<HubShop>>(
           future: _shops,
           builder: (context, snap) {
             if (snap.hasError) {
@@ -1511,24 +1098,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!snap.hasData) {
               return Center(child: CircularProgressIndicator());
             }
-            final shops = snap.data!;
-            return LayoutBuilder(
-              builder: (context, c) => c.maxWidth >= 860
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _sidebar(shops),
-                        Expanded(child: _content(shops, true)),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _chipsBar(shops),
-                        Expanded(child: _content(shops, false)),
-                      ],
-                    ),
-            );
+            return _loaded(snap.data!);
           },
         ),
       ),

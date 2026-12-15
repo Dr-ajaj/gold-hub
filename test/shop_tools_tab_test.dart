@@ -9,17 +9,21 @@ import 'package:gold_hub/src/shop_tools_tab.dart';
 import 'package:gold_hub/src/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «الأدوات» of one shop (decision 2026-12-14).
+/// The plan, tools and update panels of one shop (decision 2026-12-14).
 void main() {
   Widget app(Widget child) => MaterialApp(
     theme: hubTheme(),
     home: Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(body: RepaintBoundary(key: const ValueKey('shot'), child: child)),
+      child: Scaffold(
+        body: RepaintBoundary(key: const ValueKey('shot'), child: child),
+      ),
     ),
   );
 
-  testWidgets('every tool with its state, the plan and the update type', (t) async {
+  testWidgets('every tool with its state, the plan and the update type', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(430, 1500);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -40,22 +44,45 @@ void main() {
         ),
       ),
     );
-    for (final n in ['الكسر', 'الورشة', 'طلبات التفصيل', 'التصليح', 'تنبيه حركة السعر']) {
+    for (final n in [
+      'الكسر',
+      'الورشة',
+      'طلبات التفصيل',
+      'التصليح',
+      'تنبيه حركة السعر',
+    ]) {
       expect(find.text(n), findsOneWidget);
     }
-    expect(find.text('لسا عم تنبنى'), findsNWidgets(5));
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('tool_scrap')), matching: find.text('افتحها')));
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('planPanel')), matching: find.text('كاملة')));
+    expect(find.textContaining('لسا عم تنبنى'), findsNWidgets(5));
+    await t.tap(find.byKey(const ValueKey('switch_scrap')));
+    await t.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('planPanel')),
+        matching: find.text('كاملة'),
+      ),
+    );
     await t.ensureVisible(find.byKey(const ValueKey('updatePanel')));
     await t.pump();
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('updatePanel')), matching: find.text('كبير')));
+    await t.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('updatePanel')),
+        matching: find.text('كبير'),
+      ),
+    );
     // Tapping the selected option does nothing.
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('updatePanel')), matching: find.text('صغير')));
+    await t.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('updatePanel')),
+        matching: find.text('صغير'),
+      ),
+    );
     expect(calls, ['scrap=on', 'plan=full', 'big=true']);
 
     if (out != null) {
       await t.pumpAndSettle();
-      final b = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('shot')));
+      final b = t.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('shot')),
+      );
       await t.runAsync(() async {
         final ui.Image im = await b.toImage();
         final png = await im.toByteData(format: ui.ImageByteFormat.png);
@@ -79,14 +106,21 @@ void main() {
         ),
       ),
     );
-    expect(find.text('مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.'), findsOneWidget);
+    expect(
+      find.text('مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.'),
+      findsOneWidget,
+    );
     expect(find.text('ما قدرت إقرا إعداد التحديث من السيرفر.'), findsOneWidget);
   });
 }
 
 Future<void> _fonts() async {
   final fonts = Directory('assets/fonts').existsSync()
-      ? Directory('assets/fonts').listSync().whereType<File>().where((f) => f.path.endsWith('.ttf')).toList()
+      ? Directory('assets/fonts')
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.ttf'))
+            .toList()
       : <File>[];
   for (final family in ['Roboto', 'FlutterTest', 'IBM Plex Sans Arabic']) {
     final l = FontLoader(family);

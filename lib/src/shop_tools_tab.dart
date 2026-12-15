@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'shell/ui.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
-/// «الأدوات» of one shop (decision 2026-12-14): every extra tool with its
-/// state for this shop, the shop's plan, and the update type of its app.
+/// Plan, tools and update type of one shop (decision 2026-12-14, dense look
+/// 2026-12-15): the plan as three segments, every extra tool as a row with
+/// a small switch, and the update type of its app.
 ///
-/// A closed tool still shows in the shop app with a small lock; «افتحها» /
-/// «اقفلها» override the plan, «حسب الخطة» goes back to the plan.
+/// A closed tool still shows in the shop app with a small lock. The switch
+/// overrides the plan for this shop (on / off); «رجّعها للخطة» goes back
+/// to the plan (auto).
 class ShopToolsTab extends StatelessWidget {
   const ShopToolsTab({
     super.key,
@@ -19,6 +21,12 @@ class ShopToolsTab extends StatelessWidget {
     required this.onSetFeature,
     required this.onSetPlan,
     required this.onSetUpdate,
+    this.parts = const {
+      ShopToolsPart.plan,
+      ShopToolsPart.tools,
+      ShopToolsPart.update,
+    },
+    this.embedded = false,
   });
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
@@ -55,99 +63,128 @@ class ShopToolsTab extends StatelessWidget {
     return plans.where((e) => e.$1 == p).map((e) => e.$2).firstOrNull;
   }
 
+  /// Which parts to show (the shop page puts the plan and the tools in
+  /// «الاشتراك» and the update type in «أكتر»).
+  final Set<ShopToolsPart> parts;
+
+  /// True: a plain column for a page that already scrolls.
+  final bool embedded;
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.all(20),
-      children: [
-        _toolsPanel(),
-        SizedBox(height: 16),
-        _planPanel(),
-        SizedBox(height: 16),
-        _updatePanel(),
-      ],
-    );
+    final children = [
+      if (parts.contains(ShopToolsPart.plan)) _planPanel(),
+      if (parts.contains(ShopToolsPart.tools)) _toolsPanel(),
+      if (parts.contains(ShopToolsPart.update)) _updatePanel(),
+    ];
+    return embedded
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          )
+        : ListView(padding: EdgeInsets.all(16), children: children);
   }
 
-  Widget _title(String t, {Widget? trailing}) => Row(
-    children: [
-      Expanded(child: Text(t, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-      if (trailing != null) ...[SizedBox(width: 8), trailing],
-    ],
-  );
-
-  Widget _muted(String t) => Padding(
-    padding: EdgeInsets.only(top: 6),
-    child: Text(t, style: TextStyle(color: HubColors.label, fontSize: 13, height: 1.6)),
-  );
+  /// Tool open for this shop by its plan alone (server's `full` flag).
+  bool _byPlan(Map<String, dynamic> f) =>
+      features?['full'] == true && f['full_plan'] != false;
 
   Widget _toolsPanel() {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
         (f as Map).cast<String, dynamic>(),
     ];
-    return Panel(
+    final open = list.where(_effective).length;
+    return Sec(
       key: ValueKey('toolsPanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('الأدوات'),
-          _muted('المقفولة بتبيّن بالتطبيق بقفل صغير. «حسب الخطة» بيمشي على خطة المحل.'),
-          if (featuresError != null) ...[
-            SizedBox(height: 12),
-            Text(featuresError!, style: TextStyle(color: HubColors.danger)),
-          ] else if (features == null) ...[
-            SizedBox(height: 12),
-            Center(child: CircularProgressIndicator()),
-          ] else
-            for (final f in list) _toolRow(f),
-        ],
-      ),
+      title: 'الأدوات',
+      note: features == null ? null : '$open من ${list.length} مفتوحة',
+      children: [
+        if (featuresError != null)
+          DRow(
+            title: featuresError!,
+            titleStyle: TextStyle(color: HubColors.danger, fontSize: 13),
+          )
+        else if (features == null)
+          Padding(
+            padding: EdgeInsets.all(14),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else
+          for (final f in list) _toolRow(f),
+      ],
     );
   }
+
+  /// What the switch shows: the override, else the plan.
+  bool _effective(Map<String, dynamic> f) =>
+      switch ((f['state'] as String?) ?? 'auto') {
+        'on' => true,
+        'off' => false,
+        _ => _byPlan(f),
+      };
 
   Widget _toolRow(Map<String, dynamic> f) {
     final key = f['key'] as String;
     final state = (f['state'] as String?) ?? 'auto';
-    final open = f['open'] == true;
     final released = f['released'] != false;
-    final byPlan = features?['full'] == true && f['full_plan'] != false;
+    final on = _effective(f);
+    final title = (f['title_ar'] as String?) ?? key;
     return Padding(
       key: ValueKey('tool_$key'),
-      padding: EdgeInsets.only(top: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  (f['title_ar'] as String?) ?? key,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 13.5)),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      state == 'auto'
+                          ? 'حسب الخطة'
+                          : state == 'on'
+                          ? 'مفتوحة يدوياً · '
+                          : 'مقفولة يدوياً · ',
+                      style: mutedStyle,
+                    ),
+                    if (state != 'auto')
+                      InkWell(
+                        key: ValueKey('reset_$key'),
+                        onTap: busy ? null : () => onSetFeature(key, 'auto'),
+                        child: Text(
+                          'رجّعها للخطة',
+                          style: mutedStyle.copyWith(
+                            color: HubColors.sand,
+                            decoration: TextDecoration.underline,
+                            decorationColor: HubColors.sand,
+                          ),
+                        ),
+                      ),
+                    if (!released) Text(' · لسا عم تنبنى', style: mutedStyle),
+                  ],
                 ),
-              ),
-              if (!released)
-                PillTag('لسا عم تنبنى')
-              else
-                PillTag(
-                  open ? 'مفتوحة' : 'مقفولة',
-                  filled: true,
-                  color: open ? HubColors.sage : HubColors.outline,
-                ),
-            ],
+              ],
+            ),
           ),
-          SizedBox(height: 8),
-          _Seg(
-            options: [
-              ('auto', 'حسب الخطة · ${byPlan ? 'مفتوحة' : 'مقفولة'}'),
-              ('on', 'افتحها'),
-              ('off', 'اقفلها'),
-            ],
-            selected: state,
-            enabled: !busy,
-            onTap: (s) => onSetFeature(key, s),
+          SizedBox(width: 10),
+          MiniSwitch(
+            key: ValueKey('switch_$key'),
+            label: title,
+            value: on,
+            onChanged: busy || features == null
+                ? null
+                : (v) => onSetFeature(key, v ? 'on' : 'off'),
           ),
-          if (!released) _muted('بتشتغل عالمحل أول ما تنزل بتحديث.'),
         ],
       ),
     );
@@ -156,95 +193,69 @@ class ShopToolsTab extends StatelessWidget {
   Widget _planPanel() {
     final saved = features?['plan'] as String?;
     final plan = legacyPlans[saved] ?? saved;
-    return Panel(
+    return Sec(
       key: ValueKey('planPanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('الخطة'),
-          _muted('الكاملة: كل الأدوات بتنفتح لحالها، مع ويندوز ودعم أسرع. '
-              'العادية والتجربة: الأدوات مقفولة لحد ما تفتحها إنت لهالمحل.'),
-          SizedBox(height: 12),
-          _Seg(
+      title: 'الخطة',
+      note: features == null
+          ? null
+          : plan == 'full'
+          ? 'كل الأدوات مفتوحة'
+          : 'الأدوات مقفولة إلا يلي بتفتحها',
+      children: [
+        Padding(
+          padding: EdgeInsets.all(12),
+          child: SegBar(
+            keyPrefix: 'plan',
             options: plans,
             selected: plan ?? '',
             enabled: !busy && features != null,
             onTap: (p) => onSetPlan(p),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _updatePanel() {
     final big = minBuild != null && latestBuild > 0 && minBuild! >= latestBuild;
-    return Panel(
+    return Sec(
       key: ValueKey('updatePanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title(
-            'نوع التحديث لهالتطبيق',
-            trailing: latestBuild > 0 ? PillTag('آخر نسخة: $latestBuild') : null,
+      title: 'نوع التحديث',
+      note: latestBuild > 0 ? 'آخر نسخة $latestBuild' : null,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(13, 10, 13, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'صغير: بيطلعلهم تنبيه وبيكمّلوا شغلهم. '
+                'كبير: النسخ الأقدم بتتسكّر لحد ما تحدّث.',
+                style: mutedStyle.copyWith(height: 1.5),
+              ),
+              SizedBox(height: 10),
+              if (minBuild == null || latestBuild == 0)
+                Text(
+                  minBuild == null
+                      ? 'ما قدرت إقرا إعداد التحديث من السيرفر.'
+                      : 'ما قدرت إقرا آخر نسخة منشورة.',
+                  style: TextStyle(color: HubColors.label, fontSize: 13),
+                )
+              else
+                SegBar(
+                  keyPrefix: 'update',
+                  options: const [('small', 'صغير'), ('big', 'كبير')],
+                  selected: big ? 'big' : 'small',
+                  enabled: !busy,
+                  onTap: (s) => onSetUpdate(s == 'big'),
+                ),
+            ],
           ),
-          _muted(
-            'كبير: النسخ الأقدم بتتسكّر لحد ما تحدّث. '
-            'صغير: بيطلعلهم تنبيه وبيكمّلوا شغلهم.',
-          ),
-          SizedBox(height: 12),
-          if (minBuild == null || latestBuild == 0)
-            Text(
-              minBuild == null ? 'ما قدرت إقرا إعداد التحديث من السيرفر.' : 'ما قدرت إقرا آخر نسخة منشورة.',
-              style: TextStyle(color: HubColors.label),
-            )
-          else
-            _Seg(
-              options: const [('big', 'كبير'), ('small', 'صغير')],
-              selected: big ? 'big' : 'small',
-              enabled: !busy,
-              onTap: (s) => onSetUpdate(s == 'big'),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Compact oval segmented row (wraps on narrow screens).
-class _Seg extends StatelessWidget {
-  const _Seg({required this.options, required this.selected, required this.onTap, this.enabled = true});
-  final List<(String, String)> options;
-  final String selected;
-  final ValueChanged<String> onTap;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final (v, label) in options)
-        InkWell(
-          key: ValueKey('seg_$v'),
-          borderRadius: BorderRadius.circular(999),
-          onTap: enabled && v != selected ? () => onTap(v) : null,
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(
-              color: v == selected ? HubColors.line : null,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: v == selected ? HubColors.line : HubColors.outline, width: 1.4),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: v == selected ? HubColors.onSand : HubColors.text,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
-}
+/// Parts of [ShopToolsTab].
+enum ShopToolsPart { plan, tools, update }

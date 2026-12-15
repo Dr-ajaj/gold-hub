@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/shop_screen.dart';
 import 'package:gold_hub/src/theme.dart';
-import 'package:gold_hub/src/widgets.dart';
+import 'package:gold_hub/src/shell/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// «الأعضاء» of one shop in preview mode (approved panel 2026-12-15).
@@ -21,20 +21,27 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('header, the 8 tabs and the members cards', (t) async {
+  testWidgets('header, the 3 tabs and the members cards', (t) async {
     await open(t, const Size(1200, 1600));
     for (final l in shopTabLabels) {
       expect(
-        find.descendant(of: find.byType(PillTabs), matching: find.text(l)),
+        find.descendant(of: find.byType(LineTabs), matching: find.text(l)),
         findsOneWidget,
       );
     }
-    expect(find.text('رجوع للمحلات'), findsOneWidget);
-    expect(find.text('ناطرين موافقتك'), findsOneWidget);
+    expect(find.text('دار دهب'), findsWidgets);
+    expect(find.text('طلبات دخول'), findsOneWidget);
     expect(find.text('ما أكدوا إيميلهن'), findsOneWidget);
-    expect(find.text('ضيف عضو'), findsOneWidget);
+    expect(find.text('+ إضافة موظف'), findsOneWidget);
     expect(find.text('new.staff@example.com'), findsOneWidget);
     expect(find.byKey(const ValueKey('member_2')), findsOneWidget);
+  });
+
+  test('old tab numbers land on the new tabs', () {
+    expect(shopTabFor(0), (0, null));
+    expect(shopTabFor(1), (0, null));
+    expect(shopTabFor(2), (1, null));
+    expect(shopTabFor(5), (2, 2));
   });
 
   testWidgets('the member sheet has the role control and the password field', (
@@ -83,11 +90,13 @@ void main() {
   });
 
   for (final size in const [Size(600, 1400), Size(1200, 1600)]) {
-    testWidgets('every tab renders in preview at ${size.width}', (t) async {
+    testWidgets('every old tab number renders in preview at ${size.width}', (
+      t,
+    ) async {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      for (var i = 0; i < shopTabLabels.length; i++) {
+      for (var i = 0; i < 8; i++) {
         await t.pumpWidget(
           app(
             ShopScreen(key: ValueKey(i), shop: shop, hub: null, initialTab: i),

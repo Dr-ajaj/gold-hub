@@ -3,45 +3,76 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart' show latestShopBuild;
 import 'preview_data.dart';
+import 'shell/ui.dart';
 import 'shop/extra_tabs.dart';
 import 'shop/members_tab.dart';
-import 'shop/shop_ui.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
-import 'tool_screens_2.dart' show askForm;
+import 'tool_screens_2.dart' show askForm, editPaymentDue, recordPayment;
 import 'widgets.dart';
 
-/// One shop: connect to its server as the developer, then the tabs of the
-/// approved panel (2026-12-15): الترخيص، الأدوات، الأعضاء، التواجد،
-/// الأحداث، الصيانة والنسخة، النسخ الاحتياطي، ملاحظات الدعم.
-/// Keep indexes 0 = الترخيص and 1 = الأدوات (`initialTab`).
-/// Tab labels of the shop page, in order (0 = الترخيص, 1 = الأدوات).
-const shopTabLabels = [
-  'الترخيص',
-  'الأدوات',
-  'الأعضاء',
-  'التواجد',
-  'الأحداث',
+/// Tabs of the shop page (approved dense preview, 2026-12-15).
+const shopTabLabels = ['الاشتراك', 'الموظفين', 'أكتر'];
+
+/// Folding sections of «أكتر», in order.
+const shopMoreSections = [
+  'النشاط',
+  'سجل الدخول',
   'الصيانة والنسخة',
   'النسخ الاحتياطي',
+  'رسالة لصاحب المحل',
   'ملاحظات الدعم',
+  'ملاحظة داخلية',
+  'الثيم',
 ];
 
+/// The tab (and the open «أكتر» section) for an index of the older 8-tab
+/// page: 0 الترخيص and 1 الأدوات → الاشتراك, 2 الأعضاء → الموظفين,
+/// 3 التواجد, 4 الأحداث, 5 الصيانة والنسخة, 6 النسخ الاحتياطي and
+/// 7 ملاحظات الدعم → أكتر with that section open.
+(int, int?) shopTabFor(int legacy) => switch (legacy) {
+  0 || 1 => (0, null),
+  2 => (1, null),
+  3 => (2, 0),
+  4 => (2, 1),
+  5 => (2, 2),
+  6 => (2, 3),
+  7 => (2, 5),
+  _ => (0, null),
+};
+
+/// One shop: connect to its server as the developer, then three tabs:
+/// الاشتراك (plan, license and payment, tools), الموظفين, أكتر (activity,
+/// sign-ins, maintenance, backups, messages, notes, theme, sensitive steps).
 class ShopScreen extends StatefulWidget {
-  ShopScreen({
+  const ShopScreen({
     super.key,
     required this.shop,
     required this.hub,
     this.initialTab = 0,
     this.onDeleted,
+    this.onBack,
+    this.showBack = true,
+    this.bottomPadding = 28,
   });
   final HubShop shop;
 
   /// Called after «احذف المحل» removed this shop from the hub.
   final VoidCallback? onDeleted;
   final SupabaseClient? hub;
+
+  /// Index of the older 8-tab page (see [shopTabFor]): kept for links.
   final int initialTab;
+
+  /// Back arrow; null = pop this page.
+  final VoidCallback? onBack;
+
+  /// False beside the shops list (wide screens).
+  final bool showBack;
+
+  /// Room under the page (the floating bar on phones).
+  final double bottomPadding;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -50,7 +81,8 @@ class ShopScreen extends StatefulWidget {
 class _ShopScreenState extends State<ShopScreen> {
   ShopLink? _link;
   bool _ready = false, _connected = false, _busy = false;
-  late int _tab = widget.initialTab;
+  late int _tab = shopTabFor(widget.initialTab).$1;
+  late final int? _openMore = shopTabFor(widget.initialTab).$2;
   final _pass = TextEditingController();
   String? _error;
 
@@ -59,8 +91,10 @@ class _ShopScreenState extends State<ShopScreen> {
   List<Map<String, dynamic>> _members = const [],
       _presence = const [],
       _events = const [];
+  Map<String, dynamic>? _bill;
+  int? _pushCount;
 
-  // «الأدوات»: tool switches (v145), plan and update type.
+  // Plan, tool switches (v145) and update type.
   Map<String, dynamic>? _features;
   String? _featuresError;
   int? _minBuild;
@@ -75,6 +109,12 @@ class _ShopScreenState extends State<ShopScreen> {
     _init();
   }
 
+  @override
+  void dispose() {
+    _pass.dispose();
+    super.dispose();
+  }
+
   Future<void> _init() async {
     if (_preview) {
       _lic = previewLicense;
@@ -84,13 +124,30 @@ class _ShopScreenState extends State<ShopScreen> {
       _features = previewFeatures;
       _minBuild = 30;
       _latestBuild = 31;
+      _pushCount = 0;
+      _bill = previewBilling.$1
+          .where((b) => b['shop_id'] == widget.shop.id)
+          .firstOrNull;
       setState(() => _ready = _connected = true);
       return;
     }
     _link = ShopLink(widget.shop, widget.hub!);
+    _loadBill();
     final ok = await _link!.restore();
     if (ok) await _reload();
     if (mounted) setState(() => _ready = true);
+  }
+
+  /// Next payment row (hub `billing`); amounts are never shown here.
+  Future<void> _loadBill() async {
+    try {
+      final r = await widget.hub!
+          .from('billing')
+          .select()
+          .eq('shop_id', widget.shop.id)
+          .maybeSingle();
+      if (mounted) setState(() => _bill = r);
+    } catch (_) {}
   }
 
   Future<void> _reload() async {
@@ -107,7 +164,10 @@ class _ShopScreenState extends State<ShopScreen> {
     } catch (e) {
       _error = shopError(e);
     }
-    if (_connected) await _reloadTools(l);
+    if (_connected) {
+      await _reloadTools(l);
+      _pushCount = (await l.pushTokens(_shopId)).length;
+    }
     if (mounted) setState(() => _busy = false);
   }
 
@@ -150,7 +210,9 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   /// Runs a write, then reloads. Shows the server's answer on failure.
+  /// Preview: says so and writes nothing.
   Future<void> _write(Future<void> Function(ShopLink l) f, String done) async {
+    if (_preview) return _previewToast();
     final l = _link;
     if (l == null) return;
     setState(() => _busy = true);
@@ -166,25 +228,38 @@ class _ShopScreenState extends State<ShopScreen> {
 
   void _toast(String m) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(m), backgroundColor: HubColors.line));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  void _previewToast() => _toast('هي معاينة، ما في سيرفر');
+
+  void _back() {
+    if (widget.onBack != null) return widget.onBack!();
+    Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: HubColors.bg,
       body: SafeArea(
         child: !_ready
             ? Center(child: CircularProgressIndicator())
-            : Center(
+            : Align(
+                alignment: AlignmentDirectional.topStart,
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 1040),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  constraints: BoxConstraints(maxWidth: 820),
+                  child: ListView(
+                    key: ValueKey('shopPage'),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      18,
+                      16,
+                      widget.bottomPadding,
+                    ),
                     children: [
                       _header(),
-                      Expanded(child: _connected ? _body() : _connectPanel()),
+                      if (_connected) ..._body() else _connectPanel(),
                     ],
                   ),
                 ),
@@ -204,7 +279,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (l['type'] == 'until' && until != null) {
       final days = until.difference(DateTime.now()).inDays;
       if (days < 0) return ('خلص', HubColors.danger, true);
-      if (days <= 14) return ('قرّب يخلص', HubColors.danger, false);
+      if (days <= 14) return ('قرّب يخلص', HubColors.warn, false);
     }
     return ('فعّال', HubColors.sage, true);
   }
@@ -216,130 +291,99 @@ class _ShopScreenState extends State<ShopScreen> {
     final until = l['until'] as String?;
     return [
       if (s.city.isNotEmpty) s.city,
-      if (s.country.isNotEmpty) s.country,
       if (planAr != null) 'خطة $planAr',
       if (_connected)
-        l['type'] == 'until' && until != null ? 'لحد $until' : 'دائم',
+        l['type'] == 'until' && until != null ? 'لحد ${dmy(until)}' : 'دائم',
       if (s.pilot) 'محل تجربة',
+      if (s.maintenance) 'صيانة',
     ].join(' · ');
   }
 
   Widget _header() {
     final (label, color, filled) = _status();
-    final sub = _subLine();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return PageHead(
+      widget.shop.name,
+      meta: _subLine(),
+      leading: widget.showBack ? BackCircle(onTap: _back) : null,
+      end: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              OutlinePill(
-                'رجوع للمحلات',
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-              Spacer(),
-              if (_connected && !_preview) ...[
-                IconButton(
-                  tooltip: 'تحديث',
-                  icon: Icon(Icons.refresh),
-                  onPressed: _busy ? null : _reload,
-                ),
-                IconButton(
-                  tooltip: 'قطع الاتصال',
-                  icon: Icon(Icons.link_off),
-                  onPressed: () async {
-                    await _link?.disconnect();
-                    setState(() => _connected = false);
-                  },
-                ),
-              ],
-            ],
-          ),
-          SizedBox(height: 14),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                widget.shop.name,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-              ),
-              PillTag(label, color: color, filled: filled),
-            ],
-          ),
-          if (sub.isNotEmpty) ...[
-            SizedBox(height: 4),
-            Text(sub, style: TextStyle(color: HubColors.label, fontSize: 14)),
-          ],
+          if (_connected && !_preview)
+            IconButton(
+              tooltip: 'تحديث',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.refresh, size: 18, color: HubColors.label),
+              onPressed: _busy ? null : _reload,
+            ),
+          PillTag(label, color: color, filled: filled),
         ],
       ),
     );
   }
 
-  Widget _connectPanel() => ListView(
-    padding: EdgeInsets.all(20),
+  Widget _connectPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Panel(
-        padding: EdgeInsets.all(26),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'الاتصال بسيرفر المحل',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 8),
-            Text(
-              'بإيميل المطوّر نفسه. اكتب كلمة سرك بهالمحل.',
-              style: TextStyle(color: HubColors.label),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 20),
-            TextField(
-              controller: _pass,
-              obscureText: true,
-              textDirection: TextDirection.ltr,
-              onSubmitted: (_) => _connect(),
-              decoration: InputDecoration(
-                hintText: 'كلمة السر',
-                hintTextDirection: TextDirection.rtl,
-                prefixIcon: Icon(Icons.lock_outline),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
+      Sec(
+        title: 'الاتصال بسيرفر المحل',
+        children: [
+          Padding(
+            padding: EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'بإيميل المطوّر نفسه. اكتب كلمة سرك بهالمحل.',
+                  style: mutedStyle,
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
+                SizedBox(height: 10),
+                TextField(
+                  controller: _pass,
+                  obscureText: true,
+                  textDirection: TextDirection.ltr,
+                  onSubmitted: (_) => _connect(),
+                  decoration: InputDecoration(
+                    hintText: 'كلمة السر',
+                    hintTextDirection: TextDirection.rtl,
+                  ),
                 ),
-              ),
+                if (_error != null) ...[
+                  SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: HubColors.danger, fontSize: 12.5),
+                  ),
+                ],
+                SizedBox(height: 10),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FillPill(
+                    'اتصال',
+                    small: true,
+                    onPressed: _busy ? null : _connect,
+                  ),
+                ),
+              ],
             ),
-            if (_error != null) ...[
-              SizedBox(height: 10),
-              Text(
-                _error!,
-                style: TextStyle(color: HubColors.danger),
-                textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      Sec(
+        title: 'إجراءات حساسة',
+        children: [
+          DRow(
+            title: 'احذف المحل من القاعدة',
+            sub: 'سيرفر المحل وبياناته ما بيتأثروا',
+            end: [
+              OutlinePill(
+                'حذف',
+                small: true,
+                danger: true,
+                onPressed: _busy ? null : _deleteShop,
               ),
             ],
-            SizedBox(height: 18),
-            FilledButton(
-              onPressed: _busy ? null : _connect,
-              child: Text('اتصال'),
-            ),
-          ],
-        ),
-      ),
-      SizedBox(height: 24),
-      Center(
-        child: OutlinePill(
-          'احذف المحل من القاعدة',
-          danger: true,
-          onPressed: _busy ? null : _deleteShop,
-        ),
+          ),
+        ],
       ),
     ],
   );
@@ -367,7 +411,7 @@ class _ShopScreenState extends State<ShopScreen> {
     try {
       await widget.hub!.from('shops').delete().eq('id', s.id);
       widget.onDeleted?.call();
-      if (mounted) Navigator.of(context).pop();
+      if (mounted && widget.onBack == null) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -375,64 +419,38 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
-  Widget _body() => Column(
-    children: [
+  List<Widget> _body() => [
+    LineTabs(
+      labels: shopTabLabels,
+      index: _tab,
+      onTap: (i) => setState(() => _tab = i),
+    ),
+    if (_busy) ...[LinearProgressIndicator(minHeight: 2), SizedBox(height: 10)],
+    if (_error != null)
       Padding(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
-        child: PillTabs(
-          labels: shopTabLabels,
-          index: _tab,
-          onTap: (i) => setState(() => _tab = i),
+        padding: EdgeInsets.only(bottom: 10),
+        child: Text(
+          _error!,
+          style: TextStyle(color: HubColors.danger, fontSize: 12.5),
         ),
       ),
-      if (_busy) LinearProgressIndicator(minHeight: 2),
-      if (_error != null)
-        Padding(
-          padding: EdgeInsets.all(8),
-          child: Text(_error!, style: TextStyle(color: HubColors.danger)),
-        ),
-      Expanded(
-        child: [
-          _licenseTab,
-          _toolsTab,
-          _membersTab,
-          _presenceTab,
-          _eventsTab,
-          _devTab,
-          _backupsTab,
-          _notesTab,
-        ][_tab.clamp(0, shopTabLabels.length - 1)](),
-      ),
-    ],
-  );
+    ...switch (_tab) {
+      0 => _subscriptionTab(),
+      1 => [_membersTab()],
+      _ => _moreTab(),
+    },
+  ];
 
-  // ---------- maintenance, backups, notes ----------
-  Widget _devTab() => ShopDevTab(
-    shop: widget.shop,
-    hub: widget.hub,
-    link: _link,
-    shopId: _shopId,
-    minBuild: _minBuild,
-    latestBuild: _latestBuild,
-    presence: _presence,
-    ownerMessage: (_lic?['owner_message'] as String?) ?? '',
-    onChanged: _reload,
-  );
-
-  Widget _backupsTab() =>
-      ShopBackupsTab(shop: widget.shop, hub: widget.hub, link: _link);
-
-  Widget _notesTab() => ShopNotesTab(shop: widget.shop, hub: widget.hub);
-
-  // ---------- tools ----------
-  Widget _toolsTab() => ShopToolsTab(
+  // ---------- الاشتراك ----------
+  ShopToolsTab _tools(Set<ShopToolsPart> parts) => ShopToolsTab(
+    parts: parts,
+    embedded: true,
     features: _features,
     featuresError: _featuresError,
     minBuild: _minBuild,
     latestBuild: _latestBuild,
     busy: _busy,
     onSetFeature: (key, state) {
-      if (_preview) return _previewToast();
       _write((k) => k.setFeature(_shopId, key, state), switch (state) {
         'on' => 'انفتحت لهالمحل',
         'off' => 'انقفلت لهالمحل',
@@ -440,7 +458,6 @@ class _ShopScreenState extends State<ShopScreen> {
       });
     },
     onSetPlan: (plan) {
-      if (_preview) return _previewToast();
       _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
     },
     onSetUpdate: (big) async {
@@ -460,210 +477,148 @@ class _ShopScreenState extends State<ShopScreen> {
     },
   );
 
-  void _previewToast() => _toast('هي معاينة، ما في سيرفر');
-
-  // ---------- license ----------
-  Widget _licenseTab() {
+  List<Widget> _subscriptionTab() {
     final l = _lic ?? const {};
     final type = (l['type'] as String?) ?? 'permanent';
     final until = l['until'] as String?;
-    final active = (l['active'] as bool?) ?? true;
-    final paused = (l['paused'] as bool?) ?? false;
-    final note = (l['note'] as String?) ?? '';
-    final msg = (l['owner_message'] as String?) ?? '';
     final grace = l['lock_grace_until'];
-    final theme = l['active_theme'];
-    String state() {
-      if (!active) return 'ملغى';
-      if (paused) return 'موقوف';
-      if (type == 'until' && until != null) return 'لتاريخ $until';
-      return 'دائم';
+    final today = DateTime.now();
+    int? daysTo(Object? v) {
+      final d = DateTime.tryParse('${v ?? ''}');
+      if (d == null) return null;
+      return d.difference(DateTime(today.year, today.month, today.day)).inDays;
     }
 
-    Widget row(String k, String v) => Padding(
-      padding: EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+    final left = type == 'until' ? daysTo(until) : null;
+    final due = daysTo(_bill?['next_due']);
+    final push = _pushCount;
+    return [
+      _tools({ShopToolsPart.plan}),
+      Sec(
+        key: ValueKey('licenseCard'),
+        title: 'الترخيص والدفع',
         children: [
-          SizedBox(
-            width: 130,
-            child: Text(k, style: TextStyle(color: HubColors.label)),
+          DRow(
+            title: type == 'until' && until != null
+                ? 'ينتهي ${dmy(until)}'
+                : 'ترخيص دائم',
+            sub: left == null
+                ? 'بلا نهاية'
+                : left < 0
+                ? 'خلص من ${-left} يوم'
+                : 'باقي $left يوم',
+            subColor: left != null && left < 0 ? HubColors.danger : null,
+            end: [
+              OutlinePill(
+                'تمديد',
+                key: ValueKey('extend'),
+                small: true,
+                onPressed: _busy ? null : () => _extendSheet(until),
+              ),
+            ],
           ),
-          Expanded(
-            child: Text(v, style: TextStyle(fontWeight: FontWeight.w500)),
+          DRow(
+            key: ValueKey('paymentRow'),
+            title: 'الدفعة الجاية',
+            sub: _bill == null || due == null
+                ? 'ما في موعد محدد · اكبس لتحدده'
+                : due < 0
+                ? '${dmy(_bill!['next_due'])} · متأخرة ${-due} يوم'
+                : '${dmy(_bill!['next_due'])} · باقي $due يوم',
+            subColor: due != null && due < 0 ? HubColors.danger : null,
+            onTap: _editDue,
+            end: [ActText('سجّل دفعة', onTap: _recordPayment)],
+          ),
+          DRow(
+            key: ValueKey('pushRow'),
+            title: 'أجهزة الإشعارات',
+            sub: push == null
+                ? 'ما انقرت'
+                : push == 0
+                ? '0 مفعّلة · ما رح يوصلهن إشعار'
+                : '$push مفعّلة',
+            subColor: push == 0 ? HubColors.warn : null,
+            end: [if (push == 0) EndNote('تنبيه', color: HubColors.warn)],
+          ),
+          DRow(
+            title: 'مهلة قبل القفل',
+            sub: grace == null ? 'ما في مهلة' : 'لحد ${fmtDate(grace)}',
+            end: [
+              ActText(
+                grace == null ? 'مهلة ٣ أيام' : 'شيلها',
+                onTap: _busy
+                    ? null
+                    : () => _write(
+                        (k) => k.setLockGrace(
+                          _shopId,
+                          grace == null
+                              ? DateTime.now().add(Duration(days: 3))
+                              : null,
+                        ),
+                        grace == null ? 'انعطت مهلة ٣ أيام' : 'انشالت المهلة',
+                      ),
+              ),
+            ],
           ),
         ],
       ),
-    );
+      _tools({ShopToolsPart.tools}),
+    ];
+  }
 
-    return ListView(
-      padding: EdgeInsets.all(20),
-      children: [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'الترخيص',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  Spacer(),
-                  PillTag(
-                    state(),
-                    filled: true,
-                    color: active && !paused
-                        ? HubColors.sage
-                        : HubColors.danger,
-                  ),
-                ],
-              ),
-              SizedBox(height: 10),
-              row('النوع', type == 'until' ? 'لتاريخ' : 'دائم'),
-              row('ينتهي', until ?? '—'),
-              row('الموظفين', '${l['members_used'] ?? '—'}'),
-              row('المهلة لحد', grace == null ? '—' : fmtDate(grace)),
-              row('الثيم', theme == null ? 'مطفي' : '$theme'),
-              row('ملاحظة', note.isEmpty ? '—' : note),
-              row('رسالة للمالك', msg.isEmpty ? '—' : msg),
-            ],
-          ),
-        ),
-        SizedBox(height: 16),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            OutlinePill(
-              'تمديد شهر',
-              onPressed: _busy ? null : () => _extend(until, 30),
-            ),
-            OutlinePill(
-              'تمديد سنة',
-              onPressed: _busy ? null : () => _extend(until, 365),
-            ),
-            OutlinePill(
-              'لتاريخ…',
-              onPressed: _busy ? null : () => _pickUntil(until),
-            ),
-            OutlinePill(
-              'دائم',
-              onPressed: _busy
-                  ? null
-                  : () => _write(
-                      (k) => k.setLicense(
-                        _shopId,
-                        type: 'permanent',
-                        active: true,
-                        note: note,
-                      ),
-                      'صار الترخيص دائم',
-                    ),
-            ),
-            OutlinePill(
-              paused ? 'إلغاء الإيقاف' : 'إيقاف مؤقت',
-              danger: !paused,
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (!paused &&
-                          !await confirmDialog(
-                            context,
-                            'إيقاف المحل',
-                            'رح يوقف التطبيق عند كل موظفي المحل.',
-                          ))
-                        return;
-                      await _write(
-                        (k) => k.setPaused(_shopId, !paused),
-                        paused ? 'رجع المحل يشتغل' : 'انوقف المحل',
-                      );
-                    },
-            ),
-            OutlinePill(
-              active ? 'إلغاء الترخيص' : 'تفعيل الترخيص',
-              danger: active,
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (active &&
-                          !await confirmDialog(
-                            context,
-                            'إلغاء الترخيص',
-                            'المحل رح ينقفل لحتى ترجع تفعّله.',
-                          ))
-                        return;
-                      await _write(
-                        (k) => k.setLicense(
-                          _shopId,
-                          type: type,
-                          until: until,
-                          active: !active,
-                          note: note,
-                        ),
-                        active ? 'انلغى الترخيص' : 'انفعّل الترخيص',
-                      );
-                    },
-            ),
-            OutlinePill(
-              grace == null ? 'مهلة ٣ أيام' : 'شيل المهلة',
-              onPressed: _busy
-                  ? null
-                  : () => _write(
-                      (k) => k.setLockGrace(
-                        _shopId,
-                        grace == null
-                            ? DateTime.now().add(Duration(days: 3))
-                            : null,
-                      ),
-                      grace == null ? 'انعطت مهلة ٣ أيام' : 'انشالت المهلة',
-                    ),
-            ),
-            OutlinePill(
-              theme == null ? 'شغّل ثيم الشتوي' : 'طفّي الثيم',
-              onPressed: _busy
-                  ? null
-                  : () => _write(
-                      (k) =>
-                          k.setTheme(_shopId, theme == null ? 'winter' : null),
-                      theme == null ? 'اشتغل الثيم' : 'انطفى الثيم',
-                    ),
-            ),
-            OutlinePill(
-              'رسالة للمالك',
-              onPressed: _busy
-                  ? null
-                  : () => _editText(
-                      'رسالة للمالك',
-                      msg,
-                      (t) => _write(
-                        (k) => k.setOwnerMessage(_shopId, t),
-                        'انحفظت الرسالة',
-                      ),
-                    ),
-            ),
-            OutlinePill(
-              'ملاحظة',
-              onPressed: _busy
-                  ? null
-                  : () => _editText(
-                      'ملاحظة الترخيص',
-                      note,
-                      (t) => _write(
-                        (k) => k.setLicense(
-                          _shopId,
-                          type: type,
-                          until: until,
-                          active: active,
-                          note: t,
-                        ),
-                        'انحفظت الملاحظة',
-                      ),
-                    ),
-            ),
-          ],
-        ),
+  Future<void> _recordPayment() async {
+    if (_preview) return _previewToast();
+    if (await recordPayment(context, widget.hub, widget.shop, _bill)) {
+      _toast('انسجلت الدفعة');
+    }
+  }
+
+  Future<void> _editDue() async {
+    if (_preview) return _previewToast();
+    if (await editPaymentDue(context, widget.hub, widget.shop, _bill)) {
+      await _loadBill();
+      _toast('انحفظ موعد الدفعة');
+    }
+  }
+
+  /// One sheet for every extension: شهر، سنة، لتاريخ…، دائم.
+  Future<void> _extendSheet(String? until) async {
+    String plus(int days) {
+      final base = DateTime.tryParse(until ?? '') ?? DateTime.now();
+      final from = base.isBefore(DateTime.now()) ? DateTime.now() : base;
+      return dmy(from.add(Duration(days: days)).toIso8601String());
+    }
+
+    final pick = await pickSheet(
+      context,
+      title: 'تمديد الترخيص',
+      sub: until == null ? 'الترخيص هلق دائم' : 'ينتهي هلق ${dmy(until)}',
+      options: [
+        ('month', 'شهر', 'لحد ${plus(30)}'),
+        ('year', 'سنة', 'لحد ${plus(365)}'),
+        ('date', 'لتاريخ…', 'بتختارو'),
+        ('permanent', 'دائم', 'بلا نهاية'),
       ],
     );
+    if (pick == null || !mounted) return;
+    switch (pick) {
+      case 'month':
+        await _extend(until, 30);
+      case 'year':
+        await _extend(until, 365);
+      case 'date':
+        await _pickUntil(until);
+      case 'permanent':
+        await _write(
+          (k) => k.setLicense(
+            _shopId,
+            type: 'permanent',
+            active: true,
+            note: (_lic?['note'] as String?) ?? '',
+          ),
+          'صار الترخيص دائم',
+        );
+    }
   }
 
   Future<void> _extend(String? until, int days) async {
@@ -716,23 +671,25 @@ class _ShopScreenState extends State<ShopScreen> {
     final t = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: HubColors.bg,
-        title: Text(title),
+        title: Text(title, style: TextStyle(fontSize: 16)),
         content: TextField(controller: c, maxLines: 3),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text('إلغاء')),
-          FilledButton(
+          FillPill(
+            'حفظ',
+            small: true,
             onPressed: () => Navigator.pop(ctx, c.text),
-            child: Text('حفظ'),
           ),
         ],
       ),
     );
+    c.dispose();
     if (t != null) await save(t);
   }
 
-  // ---------- members ----------
+  // ---------- الموظفين ----------
   Widget _membersTab() => ShopMembersTab(
+    embedded: true,
     link: _preview ? null : _link,
     shopId: _shopId,
     members: _members,
@@ -740,29 +697,237 @@ class _ShopScreenState extends State<ShopScreen> {
     onChanged: _reload,
   );
 
-  // ---------- presence ----------
-  Widget _kpi(String label, int n, {Color? color}) => Expanded(
-    child: Panel(
-      padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  // ---------- أكتر ----------
+  List<Widget> _moreTab() {
+    final l = _lic ?? const {};
+    final type = (l['type'] as String?) ?? 'permanent';
+    final until = l['until'] as String?;
+    final active = (l['active'] as bool?) ?? true;
+    final paused = (l['paused'] as bool?) ?? false;
+    final note = (l['note'] as String?) ?? '';
+    final msg = (l['owner_message'] as String?) ?? '';
+    final theme = l['active_theme'];
+    final online = _presence.where((p) => p['online'] == true).length;
+
+    Widget fold(int i, Widget child, {String? note}) => Fold(
+      key: ValueKey('more_$i'),
+      title: shopMoreSections[i],
+      note: note,
+      initiallyOpen: _openMore == i,
+      child: child,
+    );
+
+    return [
+      Sec(
+        key: ValueKey('moreCard'),
         children: [
-          Text(label, style: TextStyle(color: HubColors.label, fontSize: 13)),
-          SizedBox(height: 4),
-          Text(
-            '$n',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: color,
+          fold(0, _activity(), note: '$online متصلين'),
+          fold(1, _signIns(), note: '${_events.length}'),
+          fold(
+            2,
+            FlatPanels(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ShopDevTab(
+                    embedded: true,
+                    shop: widget.shop,
+                    hub: widget.hub,
+                    link: _link,
+                    shopId: _shopId,
+                    minBuild: _minBuild,
+                    latestBuild: _latestBuild,
+                    presence: _presence,
+                    ownerMessage: msg,
+                    onChanged: _reload,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(13, 0, 13, 0),
+                    child: _tools({ShopToolsPart.update}),
+                  ),
+                ],
+              ),
             ),
+          ),
+          fold(
+            3,
+            FlatPanels(
+              child: ShopBackupsTab(
+                embedded: true,
+                shop: widget.shop,
+                hub: widget.hub,
+                link: _link,
+              ),
+            ),
+          ),
+          fold(
+            4,
+            DRow(
+              title: msg.isEmpty ? 'ما في رسالة' : msg,
+              sub: msg.isEmpty ? 'بتطلع لصاحب المحل بالتطبيق' : 'ظاهرة هلق',
+              end: [
+                ActText(
+                  'عدّل',
+                  onTap: _busy
+                      ? null
+                      : () => _editText(
+                          'رسالة لصاحب المحل',
+                          msg,
+                          (t) => _write(
+                            (k) => k.setOwnerMessage(_shopId, t),
+                            'انحفظت الرسالة',
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          fold(
+            5,
+            FlatPanels(
+              child: ShopNotesTab(
+                embedded: true,
+                shop: widget.shop,
+                hub: widget.hub,
+              ),
+            ),
+          ),
+          fold(
+            6,
+            DRow(
+              title: note.isEmpty ? 'ما في ملاحظة' : note,
+              sub: 'بتشوفها إنت بس',
+              end: [
+                ActText(
+                  'عدّل',
+                  onTap: _busy
+                      ? null
+                      : () => _editText(
+                          'ملاحظة داخلية',
+                          note,
+                          (t) => _write(
+                            (k) => k.setLicense(
+                              _shopId,
+                              type: type,
+                              until: until,
+                              active: active,
+                              note: t,
+                            ),
+                            'انحفظت الملاحظة',
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          fold(
+            7,
+            DRow(
+              title: theme == null ? 'ثيم الشتوي' : 'ثيم $theme',
+              sub: theme == null ? 'مطفي' : 'شغّال',
+              end: [
+                MiniSwitch(
+                  label: 'الثيم',
+                  value: theme != null,
+                  onChanged: _busy
+                      ? null
+                      : (v) => _write(
+                          (k) => k.setTheme(_shopId, v ? 'winter' : null),
+                          v ? 'اشتغل الثيم' : 'انطفى الثيم',
+                        ),
+                ),
+              ],
+            ),
+            note: theme == null ? 'مطفي' : 'شغّال',
           ),
         ],
       ),
-    ),
-  );
+      Sec(
+        key: ValueKey('sensitiveCard'),
+        title: 'إجراءات حساسة',
+        children: [
+          DRow(
+            title: paused ? 'المحل موقوف مؤقتاً' : 'إيقاف مؤقت',
+            sub: paused ? 'رجّعو يشتغل بكبسة' : 'بيرجع بكبسة',
+            end: [
+              OutlinePill(
+                paused ? 'شغّل' : 'إيقاف',
+                small: true,
+                danger: !paused,
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (!paused &&
+                            !await confirmDialog(
+                              context,
+                              'إيقاف المحل',
+                              'رح يوقف التطبيق عند كل موظفي المحل.',
+                            )) {
+                          return;
+                        }
+                        await _write(
+                          (k) => k.setPaused(_shopId, !paused),
+                          paused ? 'رجع المحل يشتغل' : 'انوقف المحل',
+                        );
+                      },
+              ),
+            ],
+          ),
+          DRow(
+            title: active ? 'إلغاء الترخيص' : 'الترخيص ملغى',
+            sub: active ? 'بيسكّر التطبيق عندن' : 'فعّلو ليرجع يشتغل',
+            end: [
+              OutlinePill(
+                active ? 'إلغاء' : 'تفعيل',
+                small: true,
+                danger: active,
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (active &&
+                            !await confirmDialog(
+                              context,
+                              'إلغاء الترخيص',
+                              'المحل رح ينقفل لحتى ترجع تفعّله.',
+                            )) {
+                          return;
+                        }
+                        await _write(
+                          (k) => k.setLicense(
+                            _shopId,
+                            type: type,
+                            until: until,
+                            active: !active,
+                            note: note,
+                          ),
+                          active ? 'انلغى الترخيص' : 'انفعّل الترخيص',
+                        );
+                      },
+              ),
+            ],
+          ),
+          if (!_preview)
+            DRow(
+              title: 'قطع الاتصال بسيرفر المحل',
+              sub: 'بترجع توصل بكلمة سرك',
+              end: [
+                OutlinePill(
+                  'قطع',
+                  small: true,
+                  onPressed: () async {
+                    await _link?.disconnect();
+                    setState(() => _connected = false);
+                  },
+                ),
+              ],
+            ),
+        ],
+      ),
+    ];
+  }
 
-  Widget _presenceTab() {
+  // ---------- activity ----------
+  Widget _activity() {
     final now = DateTime.now();
     bool isToday(Object? at) {
       final d = DateTime.tryParse('${at ?? ''}')?.toLocal();
@@ -776,145 +941,75 @@ class _ShopScreenState extends State<ShopScreen> {
       for (final e in _events)
         if (e['outcome'] == 'success' && isToday(e['at'])) '${e['email']}',
     };
-    return ListView(
-      padding: EdgeInsets.all(20),
+    final online = _presence.where((p) => p['online'] == true).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            _kpi(
-              'متصلين هلق',
-              _presence.where((p) => p['online'] == true).length,
-              color: HubColors.sage,
-            ),
-            SizedBox(width: 10),
-            _kpi('دخلوا اليوم', today.length),
-            SizedBox(width: 10),
-            _kpi('أجهزة مسجّلة', _presence.length),
-          ],
+        DRow(
+          title:
+              '$online متصلين هلق · ${today.length} دخلوا اليوم · ${_presence.length} أجهزة',
+          titleStyle: mutedStyle.copyWith(fontSize: 12.5),
         ),
-        SizedBox(height: 14),
-        if (_presence.isEmpty)
-          Panel(
-            child: Text(
-              'ما في أجهزة',
-              style: TextStyle(color: HubColors.label),
-            ),
-          ),
+        if (_presence.isEmpty) _divided(DRow(title: 'ما في أجهزة')),
         for (final p in _presence)
-          Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Panel(
-              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: p['online'] == true
-                          ? HubColors.sage
-                          : HubColors.outline,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${p['email']}',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
-                          style: TextStyle(
-                            color: HubColors.label,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PillTag(p['online'] == true ? 'متصل' : 'مو متصل'),
-                ],
-              ),
+          _divided(
+            DRow(
+              dot: p['online'] == true ? HubColors.sage : HubColors.outline,
+              title: '${p['email']}',
+              ltrTitle: true,
+              sub:
+                  '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
+              end: [EndNote(p['online'] == true ? 'متصل' : 'مو متصل')],
             ),
           ),
       ],
     );
   }
 
+  Widget _divided(Widget w) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: HubColors.edge)),
+    ),
+    child: w,
+  );
+
   // ---------- sign-in log ----------
   String _evf = 'all';
 
-  Widget _eventsTab() {
+  Widget _signIns() {
     final shown = [
       for (final e in _events)
         if (_evf == 'all' || (_evf == 'ok') == (e['outcome'] == 'success')) e,
     ];
     final ok = _events.where((e) => e['outcome'] == 'success').length;
-    return ListView(
-      padding: EdgeInsets.all(20),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HubSeg(
-          keyPrefix: 'evf',
-          options: [
-            ('all', 'الكل ${_events.length}'),
-            ('ok', 'دخول ناجح $ok'),
-            ('bad', 'مرفوض ${_events.length - ok}'),
-          ],
-          selected: _evf,
-          onTap: (v) => setState(() => _evf = v),
-        ),
-        SizedBox(height: 14),
-        if (shown.isEmpty)
-          Panel(
-            child: Text('السجل فاضي', style: TextStyle(color: HubColors.label)),
+        Padding(
+          padding: EdgeInsets.all(10),
+          child: SegBar(
+            keyPrefix: 'evf',
+            options: [
+              ('all', 'الكل ${_events.length}'),
+              ('ok', 'ناجح $ok'),
+              ('bad', 'مرفوض ${_events.length - ok}'),
+            ],
+            selected: _evf,
+            onTap: (v) => setState(() => _evf = v),
           ),
+        ),
+        if (shown.isEmpty) _divided(DRow(title: 'السجل فاضي')),
         for (final e in shown)
-          Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Panel(
-              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    e['outcome'] == 'success'
-                        ? Icons.check_circle_outline
-                        : Icons.block,
-                    color: e['outcome'] == 'success'
-                        ? HubColors.sage
-                        : HubColors.danger,
-                    size: 20,
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${e['email'] ?? ''}',
-                          textDirection: TextDirection.ltr,
-                        ),
-                        Text(
-                          '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
-                          style: TextStyle(
-                            color: HubColors.label,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    fmtDate(e['at']),
-                    style: TextStyle(color: HubColors.label, fontSize: 12),
-                  ),
-                ],
-              ),
+          _divided(
+            DRow(
+              dot: e['outcome'] == 'success'
+                  ? HubColors.sage
+                  : HubColors.danger,
+              title: '${e['email'] ?? ''}',
+              ltrTitle: true,
+              sub:
+                  '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
+              end: [EndNote(fmtDate(e['at']))],
             ),
           ),
       ],

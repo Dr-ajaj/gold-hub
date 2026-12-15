@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/alerts.dart';
 import 'package:gold_hub/src/shell/overview.dart';
 import 'package:gold_hub/src/shell/sections.dart';
+import 'package:gold_hub/src/tools_section.dart';
 
 void main() {
   final now = DateTime(2026, 12, 15, 10);
@@ -41,12 +42,22 @@ void main() {
     );
   });
 
-  test('every section tab names a tool, and tools find their tab', () {
-    expect(hubSections.length, 10);
-    expect(toolLocation('تقارير الأعطال'), (secReleases, 2));
-    expect(toolLocation('قفل تلقائي'), (secSecurity, 4));
-    expect(toolLocation('نسخ احتياطي'), (secBackup, 0));
-  });
+  test(
+    'four pages, and every hub tool has a place or is hidden on purpose',
+    () {
+      expect(hubPages.length, 4);
+      for (final (_, tools) in hubToolGroups) {
+        for (final t in tools) {
+          expect(toolPlaces[t.label], isNotNull, reason: t.label);
+        }
+      }
+      expect(toolPlaces['خريطة المحلات'], ToolPlace.hidden);
+      expect(toolPlaces['قفل تلقائي'], ToolPlace.settings);
+      for (final (_, tool) in advancedTools) {
+        expect(toolPlaces[tool], ToolPlace.advanced, reason: tool);
+      }
+    },
+  );
 
   test('Syrian counts and dates', () {
     expect(shopsCountAr(1), 'محل واحد');

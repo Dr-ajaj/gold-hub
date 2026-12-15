@@ -133,6 +133,10 @@ class HubOverview {
     this.crashes24h,
     this.supportUnread,
     this.billingDue,
+    this.bills = const [],
+    this.plans = const {},
+    this.support = const [],
+    this.loadedAt,
     this.loaded = false,
   });
 
@@ -151,7 +155,50 @@ class HubOverview {
 
   /// Payments due within 7 days or late.
   final int? billingDue;
+
+  /// Hub `billing` rows (next payment per shop); amounts are never shown.
+  final List<Map<String, dynamic>> bills;
+
+  /// Saved plan value per shop id (trial / basic / full, old values too).
+  final Map<String, String?> plans;
+
+  /// Support conversations per shop server (same rows as «رسائل الدعم»).
+  final List<ServerRows> support;
+
+  /// When this was read.
+  final DateTime? loadedAt;
   final bool loaded;
+
+  /// Next payment row of a shop.
+  Map<String, dynamic>? bill(HubShop s) =>
+      bills.where((b) => b['shop_id'] == s.id).firstOrNull;
+
+  /// Payments due this month (late ones included) and how many are late.
+  (int, int) dueThisMonth(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final end = DateTime(now.year, now.month + 1);
+    var due = 0, late = 0;
+    for (final b in bills) {
+      final d = DateTime.tryParse('${b['next_due'] ?? ''}');
+      if (d == null || !d.isBefore(end)) continue;
+      due++;
+      if (d.isBefore(today)) late++;
+    }
+    return (due, late);
+  }
+
+  /// Oldest unread support message (when the waiting started).
+  DateTime? get oldestUnread {
+    DateTime? t;
+    for (final srv in support) {
+      for (final m in srv.rows) {
+        if (m['from_developer'] == true || m['read_at'] != null) continue;
+        final d = DateTime.tryParse('${m['created_at'] ?? ''}');
+        if (d != null && (t == null || d.isBefore(t))) t = d;
+      }
+    }
+    return t;
+  }
 
   ShopSnapshot? snap(HubShop s) => snaps[s.id];
 
@@ -193,12 +240,23 @@ Future<HubOverview> loadOverview(
       supportUnread: [for (final r in previewSupport()) supportUnread(r.rows)]
           .fold<int>(0, (a, b) => a + b),
       billingDue: billingAlerts(previewBilling.$1, names, now).length,
+      bills: previewBilling.$1,
+      plans: {
+        for (final s in shops)
+          s.id: s.id == 'dar_dahab'
+              ? previewFeatures['plan'] as String
+              : 'trial',
+      },
+      support: previewSupport(),
+      loadedAt: now,
       loaded: true,
     );
   }
 
   var unread = 0;
   var unreadKnown = false;
+  final plans = <String, String?>{};
+  final support = <ServerRows>[];
   final snaps = await Future.wait([
     for (final s in shops)
       () async {
@@ -206,10 +264,23 @@ Future<HubOverview> loadOverview(
           final l = ShopLink(s, hub);
           final snap = await snapshotOf(l);
           if (snap.connected) {
-            try {
-              unread += supportUnread(await l.supportInbox());
-              unreadKnown = true;
-            } catch (_) {}
+            final uuid = snap.license?['shop_id'];
+            await Future.wait([
+              () async {
+                try {
+                  final rows = await l.supportInbox();
+                  support.add(ServerRows(s, rows));
+                  unread += supportUnread(rows);
+                  unreadKnown = true;
+                } catch (_) {}
+              }(),
+              () async {
+                if (uuid == null) return;
+                try {
+                  plans[s.id] = (await l.features('$uuid'))?['plan'] as String?;
+                } catch (_) {}
+              }(),
+            ]);
           }
           return MapEntry(s.id, snap);
         } catch (_) {
@@ -256,6 +327,10 @@ Future<HubOverview> loadOverview(
     crashes24h: crashes,
     supportUnread: unreadKnown ? unread : null,
     billingDue: billingDue,
+    bills: bills,
+    plans: plans,
+    support: support,
+    loadedAt: now,
     loaded: true,
   );
 }

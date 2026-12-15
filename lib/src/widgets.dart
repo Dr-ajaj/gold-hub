@@ -4,28 +4,45 @@ import 'hub_prefs.dart';
 import 'security.dart';
 import 'theme.dart';
 
-/// Flat rounded card of the new panel (radius 20, no border, no shadow).
+/// Flat panel of the dense admin look: panel colour, thin edge, radius 14.
+/// Inside a [FlatPanels] scope (an old tab shown inside a section of the
+/// new shop page) it draws no box, only its padding.
 class Panel extends StatelessWidget {
-  Panel({
+  const Panel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
   });
   final Widget child;
   final EdgeInsets padding;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: HubColors.card,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) => FlatPanels.of(context)
+      ? Padding(padding: padding, child: child)
+      : Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: HubColors.card,
+            border: Border.all(color: HubColors.edge),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: child,
+        );
 }
 
-/// Soft tinted tag (the preview's `.tag`): the colour picks the tint.
-/// danger = red tag, sage = green, warn = amber, sand/line = sand,
+/// Makes every [Panel] under it draw flat (no box): used where an existing
+/// tab is shown inside a section that already has its own box.
+class FlatPanels extends InheritedWidget {
+  const FlatPanels({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FlatPanels>() != null;
+
+  @override
+  bool updateShouldNotify(FlatPanels oldWidget) => false;
+}
+
+/// Small outlined status pill (the preview's `.st`): the colour picks the
+/// tint. danger = red, sage = green, warn = amber, sand/line = sand,
 /// anything else = plain. [filled] is kept for old callers: same look.
 class PillTag extends StatelessWidget {
   PillTag(
@@ -49,17 +66,24 @@ class PillTag extends StatelessWidget {
     if (color == HubColors.sand || color == HubColors.line) {
       return (HubColors.tagS, HubColors.sand);
     }
-    return (HubColors.card2, HubColors.label);
+    return (HubColors.edge, HubColors.label);
   }
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = _tint;
+    final (edge, fg) = _tint;
+    if (text.isEmpty && dot) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+      );
+    }
     return Container(
-      height: 26,
-      padding: EdgeInsets.symmetric(horizontal: 12),
+      height: 22,
+      padding: EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
-        color: bg,
+        border: Border.all(color: edge),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -67,23 +91,30 @@ class PillTag extends StatelessWidget {
         children: [
           if (dot) ...[
             Container(
-              width: 8,
-              height: 8,
+              width: 6,
+              height: 6,
               decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
             ),
-            if (text.isNotEmpty) SizedBox(width: 6),
+            SizedBox(width: 5),
           ],
-          if (text.isNotEmpty)
-            Text(text, style: TextStyle(fontSize: 13, color: fg, height: 1.2)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: fg,
+              height: 1.2,
+              fontFeatures: tabular,
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Outlined oval button (the preview's `.pill`, height 44).
+/// Outlined oval button (the preview's `.btn`, height 38; small 34).
 class OutlinePill extends StatelessWidget {
-  OutlinePill(
+  const OutlinePill(
     this.text, {
     super.key,
     required this.onPressed,
@@ -94,29 +125,35 @@ class OutlinePill extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool danger;
 
-  /// The preview's `.pill.sm` (height 36).
+  /// The preview's compact `.btn` (height 34).
   final bool small;
   @override
   Widget build(BuildContext context) => OutlinedButton(
     onPressed: onPressed,
     style: OutlinedButton.styleFrom(
       foregroundColor: danger ? HubColors.danger : HubColors.text,
-      side: BorderSide(color: danger ? HubColors.danger : HubColors.outline),
+      side: BorderSide(color: danger ? HubColors.tagB : HubColors.edge),
       shape: StadiumBorder(),
-      minimumSize: Size(0, small ? 36 : 44),
-      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 22),
+      minimumSize: Size(0, small ? 34 : 38),
+      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 16),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       textStyle: TextStyle(
         fontFamily: 'IBM Plex Sans Arabic',
-        fontSize: small ? 14 : 15,
+        fontSize: small ? 12.5 : 13.5,
       ),
     ),
     child: Text(text, style: TextStyle(fontWeight: FontWeight.w500)),
   );
 }
 
-/// Filled oval button sized to its text (the preview's `.pill.fill`).
+/// Filled oval button sized to its text (the preview's `.btn.f`).
 class FillPill extends StatelessWidget {
-  FillPill(this.text, {super.key, required this.onPressed, this.small = false});
+  const FillPill(
+    this.text, {
+    super.key,
+    required this.onPressed,
+    this.small = false,
+  });
   final String text;
   final VoidCallback? onPressed;
   final bool small;
@@ -124,21 +161,23 @@ class FillPill extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton(
     onPressed: onPressed,
     style: FilledButton.styleFrom(
-      minimumSize: Size(0, small ? 36 : 44),
-      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 22),
+      minimumSize: Size(0, small ? 34 : 38),
+      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 16),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       textStyle: TextStyle(
         fontFamily: 'IBM Plex Sans Arabic',
-        fontSize: small ? 14 : 15,
-        fontWeight: FontWeight.w700,
+        fontSize: small ? 12.5 : 13.5,
+        fontWeight: FontWeight.w600,
       ),
     ),
     child: Text(text),
   );
 }
 
-/// Row of pill tabs (the preview's `.tabs`: selected one is sand).
+/// Row of compact tabs used by some tool screens: the selected one is a
+/// raised segment with an accent edge (same look as the plan control).
 class PillTabs extends StatelessWidget {
-  PillTabs({
+  const PillTabs({
     super.key,
     required this.labels,
     required this.index,
@@ -156,23 +195,25 @@ class PillTabs extends StatelessWidget {
           Padding(
             padding: EdgeInsetsDirectional.only(end: 6),
             child: Material(
-              color: i == index ? HubColors.sand : HubColors.card,
-              borderRadius: BorderRadius.circular(999),
+              color: i == index ? HubColors.card2 : Colors.transparent,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: i == index ? HubColors.sand : HubColors.edge,
+                ),
+              ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(999),
+                customBorder: StadiumBorder(),
                 onTap: () => onTap(i),
                 child: Container(
-                  height: 42,
+                  height: 34,
                   alignment: Alignment.center,
-                  padding: EdgeInsets.symmetric(horizontal: 18),
+                  padding: EdgeInsets.symmetric(horizontal: 14),
                   child: Text(
                     labels[i],
                     style: TextStyle(
-                      fontSize: 15,
-                      color: i == index ? HubColors.onSand : HubColors.label,
-                      fontWeight: i == index
-                          ? FontWeight.w700
-                          : FontWeight.w400,
+                      fontSize: 12.5,
+                      color: i == index ? HubColors.text : HubColors.label,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),

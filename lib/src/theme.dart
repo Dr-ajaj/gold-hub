@@ -1,75 +1,111 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Hub colours (approved 2026-12-06): flat, no gradients or glow.
-/// «اللوحة الجديدة» (2026-12-15): palette of the approved preview of the new
-/// panel. Dark is the default; light is the same palette's cream side.
-/// [apply] switches; the app rebuilds.
+/// Hub colours: flat, no gradients or glow.
+/// «لوحة التحكم» (2026-12-15): dark graphite palette of the approved dense
+/// admin preview (hub-simple). Dark is the default; light keeps the cream
+/// side of the earlier palette. [apply] switches; the app rebuilds.
 class HubColors {
   static bool dark = true;
-  static Color bg = Color(0xFF0D1B2A);
-  static Color card = Color(0xFF1B263B);
 
-  /// Raised surface inside a card (hover, plain tags).
-  static Color card2 = Color(0xFF213049);
+  /// Page background.
+  static Color bg = Color(0xFF121417);
 
-  /// Thin separators and card edges.
-  static Color edge = Color(0xFF2B3B57);
+  /// Panel (sections, tables, cards).
+  static Color card = Color(0xFF191C20);
+
+  /// Raised surface (floating bar, selected segment, hover).
+  static Color card2 = Color(0xFF1F2328);
+
+  /// Thin separators and panel edges.
+  static Color edge = Color(0xFF2A2F36);
 
   /// Accent (selected / highlighted). Same as [sand].
   static Color line = Color(0xFFD4C4A8);
-  static Color outline = Color(0xFF415A77);
-  static Color sage = Color(0xFF8FA592);
+
+  /// Borders of outlined controls and off switch tracks.
+  static Color outline = Color(0xFF3A4048);
+  static Color sage = Color(0xFF7FB38A);
   static Color sand = Color(0xFFD4C4A8); // filled button
-  static Color text = Color(0xFFF4F1DE);
-  static Color label = Color(0xFFA9B4C2);
+  static Color text = Color(0xFFE9ECEF);
+  static Color label = Color(0xFF8C939C);
   static Color onSand = Color(0xFF0D1B2A);
   static Color danger = Color(0xFFE07A5F);
   static Color warn = Color(0xFFD6AE6B);
 
-  /// Tag backgrounds (and the ok tag's text).
-  static Color tagOk = Color(0xFF22382F);
-  static Color tagOkText = Color(0xFFA9C9AE);
-  static Color tagW = Color(0xFF3A3222);
-  static Color tagB = Color(0xFF3D2622);
-  static Color tagS = Color(0xFF33302A);
+  /// Tag edges (and the ok tag's text).
+  static Color tagOk = Color(0xFF2F4A36);
+  static Color tagOkText = Color(0xFF7FB38A);
+  static Color tagW = Color(0xFF4D3F24);
+  static Color tagB = Color(0xFF5A3328);
+  static Color tagS = Color(0xFF4A4436);
 
   static void apply(bool isDark) {
     dark = isDark;
     Color c(int d, int l) => Color(isDark ? d : l);
-    bg = c(0xFF0D1B2A, 0xFFF4F1DE);
-    card = c(0xFF1B263B, 0xFFE6DDCB);
-    card2 = c(0xFF213049, 0xFFDCD2BD);
-    edge = c(0xFF2B3B57, 0xFFD2C6AE);
+    bg = c(0xFF121417, 0xFFF4F1DE);
+    card = c(0xFF191C20, 0xFFEDE6D3);
+    card2 = c(0xFF1F2328, 0xFFE3DAC4);
+    edge = c(0xFF2A2F36, 0xFFD6CBB3);
     line = c(0xFFD4C4A8, 0xFF415A77);
-    outline = c(0xFF415A77, 0xFF8C9AAB);
-    sage = c(0xFF8FA592, 0xFF778D7A);
+    outline = c(0xFF3A4048, 0xFFB9AE96);
+    sage = c(0xFF7FB38A, 0xFF4F7556);
     sand = c(0xFFD4C4A8, 0xFF415A77);
-    text = c(0xFFF4F1DE, 0xFF0D1B2A);
-    label = c(0xFFA9B4C2, 0xFF5B6B80);
+    text = c(0xFFE9ECEF, 0xFF0D1B2A);
+    label = c(0xFF8C939C, 0xFF5B6B80);
     onSand = c(0xFF0D1B2A, 0xFFF4F1DE);
     danger = c(0xFFE07A5F, 0xFFA23B2A);
     warn = c(0xFFD6AE6B, 0xFF8A6418);
-    tagOk = c(0xFF22382F, 0xFFD3DCCD);
-    tagOkText = c(0xFFA9C9AE, 0xFF3E5A41);
-    tagW = c(0xFF3A3222, 0xFFEEDDB8);
-    tagB = c(0xFF3D2622, 0xFFEFD3C9);
-    tagS = c(0xFF33302A, 0xFFD6D9DE);
+    tagOk = c(0xFF2F4A36, 0xFFA9BFA6);
+    tagOkText = c(0xFF7FB38A, 0xFF3E5A41);
+    tagW = c(0xFF4D3F24, 0xFFD9C08A);
+    tagB = c(0xFF5A3328, 0xFFD9A99A);
+    tagS = c(0xFF4A4436, 0xFFB7AE98);
   }
 }
+
+/// Numbers line up in columns (tables, KPIs).
+const tabular = [FontFeature.tabularFigures()];
 
 ThemeData hubTheme() {
   const font = 'IBM Plex Sans Arabic';
   final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(999));
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(22),
+    borderRadius: BorderRadius.circular(12),
     borderSide: BorderSide(color: c, width: w),
   );
+  final base = ThemeData(
+    brightness: HubColors.dark ? Brightness.dark : Brightness.light,
+    fontFamily: font,
+  );
+  // Every text style: IBM Plex + numbers that line up.
+  final text = base.textTheme
+      .apply(
+        fontFamily: font,
+        bodyColor: HubColors.text,
+        displayColor: HubColors.text,
+      )
+      .copyWith(
+        bodyMedium: base.textTheme.bodyMedium?.copyWith(
+          fontFamily: font,
+          fontSize: 14,
+          color: HubColors.text,
+          fontFeatures: tabular,
+        ),
+        bodyLarge: base.textTheme.bodyLarge?.copyWith(
+          fontFamily: font,
+          fontSize: 14.5,
+          color: HubColors.text,
+          fontFeatures: tabular,
+        ),
+      );
   return ThemeData(
     brightness: HubColors.dark ? Brightness.dark : Brightness.light,
     fontFamily: font,
+    textTheme: text,
     scaffoldBackgroundColor: HubColors.bg,
     canvasColor: HubColors.bg,
     dividerColor: HubColors.edge,
+    visualDensity: VisualDensity.compact,
     colorScheme: (HubColors.dark ? ColorScheme.dark : ColorScheme.light)(
       surface: HubColors.bg,
       primary: HubColors.sand,
@@ -84,65 +120,92 @@ ThemeData hubTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        color: HubColors.text,
+      ),
     ),
     cardTheme: CardThemeData(
       color: HubColors.card,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: HubColors.edge),
+      ),
     ),
     dividerTheme: DividerThemeData(color: HubColors.edge, thickness: 1),
     dialogTheme: DialogThemeData(
       backgroundColor: HubColors.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: HubColors.edge),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: HubColors.card,
+      modalBackgroundColor: HubColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: HubColors.sand,
+      linearTrackColor: HubColors.edge,
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: HubColors.text,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       contentTextStyle: TextStyle(
         fontFamily: font,
         color: HubColors.onSand,
-        fontSize: 15,
+        fontSize: 13.5,
         fontWeight: FontWeight.w500,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: HubColors.bg,
-      hintStyle: TextStyle(color: HubColors.label),
-      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      border: border(HubColors.outline),
-      enabledBorder: border(HubColors.outline),
-      focusedBorder: border(HubColors.sand, 1.6),
+      isDense: true,
+      hintStyle: TextStyle(color: HubColors.label, fontSize: 13.5),
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: border(HubColors.edge),
+      enabledBorder: border(HubColors.edge),
+      focusedBorder: border(HubColors.sand, 1.4),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStatePropertyAll(
-        HubColors.dark ? HubColors.text : HubColors.bg,
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? HubColors.onSand
+            : HubColors.label,
       ),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? HubColors.sage
-            : HubColors.outline,
+        (s) =>
+            s.contains(WidgetState.selected) ? HubColors.sand : HubColors.edge,
       ),
       trackOutlineColor: WidgetStatePropertyAll(Colors.transparent),
     ),
     checkboxTheme: CheckboxThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      side: BorderSide(color: HubColors.line, width: 1.6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      side: BorderSide(color: HubColors.outline, width: 1.4),
       fillColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? HubColors.sage : null,
+        (s) => s.contains(WidgetState.selected) ? HubColors.sand : null,
       ),
-      checkColor: WidgetStatePropertyAll(HubColors.bg),
+      checkColor: WidgetStatePropertyAll(HubColors.onSand),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: HubColors.sand,
         foregroundColor: HubColors.onSand,
-        minimumSize: Size.fromHeight(46),
+        minimumSize: Size.fromHeight(40),
         shape: pill,
         textStyle: TextStyle(
           fontFamily: font,
-          fontSize: 15.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
         ),
         elevation: 0,
       ),
@@ -150,10 +213,11 @@ ThemeData hubTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: HubColors.text,
-        side: BorderSide(color: HubColors.outline),
+        side: BorderSide(color: HubColors.edge),
         shape: pill,
-        minimumSize: Size(0, 44),
-        padding: EdgeInsets.symmetric(horizontal: 22),
+        minimumSize: Size(0, 38),
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        textStyle: TextStyle(fontFamily: font, fontSize: 13.5),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -161,7 +225,7 @@ ThemeData hubTheme() {
         foregroundColor: HubColors.sand,
         textStyle: TextStyle(
           fontFamily: font,
-          fontSize: 14,
+          fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
       ),

@@ -1,146 +1,99 @@
 import 'package:material_ui/material_ui.dart';
 
-/// One pill sub-tab of a section: [tool] is the hub tool (its name in
-/// `hubToolGroups`) shown in place; null = a page of the shell itself.
-class SectionTab {
-  const SectionTab(this.label, this.tool);
-  final String label;
-  final String? tool;
-}
-
-/// One entry of the side bar (the approved preview of the new panel).
-class HubSection {
-  const HubSection(
-    this.title,
-    this.icon, {
-    this.sub = '',
-    this.tabs = const [],
-  });
+/// One of the 4 pages of the hub (approved dense preview, 2026-12-15).
+class HubPage {
+  const HubPage(this.title, this.icon);
   final String title;
   final IconData icon;
-  final String sub;
-  final List<SectionTab> tabs;
 }
 
-const secHome = 0;
-const secShops = 1;
-const secPlans = 2;
-const secMessages = 3;
-const secReleases = 4;
-const secPayments = 5;
-const secSupport = 6;
-const secLog = 7;
-const secBackup = 8;
-const secSecurity = 9;
+const pageHome = 0;
+const pageShops = 1;
+const pageMessages = 2;
+const pageSettings = 3;
 
-/// The 10 sections, in the preview's order. Every hub tool lives in one tab.
-const hubSections = <HubSection>[
-  HubSection('الرئيسية', Icons.home_outlined),
-  HubSection('المحلات', Icons.storefront_outlined),
-  HubSection(
-    'الخطط والحدود',
-    Icons.tune,
-    sub: 'حدود كل محل وأدواتو، وتجربة الميزات على محل قبل الكل',
-    tabs: [
-      SectionTab('الحدود والأدوات', null),
-      SectionTab('تجربة ميزة على محل', 'تجربة ميزة على محل'),
-    ],
-  ),
-  HubSection(
-    'الرسائل والإشعارات',
-    Icons.chat_bubble_outline,
-    sub: 'رسائل للمحلات، إشعارات الموبايل، والتنبيهات',
-    tabs: [
-      SectionTab('رسائل للمحلات', 'رسائل وثيمات وإقفال'),
-      SectionTab('إشعارات الموبايل', 'إشعارات الموبايل'),
-      SectionTab('قوالب الرسائل', 'قوالب الرسائل'),
-      SectionTab('التنبيهات', 'التنبيهات'),
-    ],
-  ),
-  HubSection(
-    'الإصدارات',
-    Icons.system_update_alt,
-    sub: 'النسخ عند المحلات، شو تغيّر، والأعطال',
-    tabs: [
-      SectionTab('نسخ التطبيق', 'نسخ التطبيق'),
-      SectionTab('سجل التغييرات', 'سجل تغييرات النسخ'),
-      SectionTab('الأعطال', 'تقارير الأعطال'),
-      SectionTab('تجربة على محل', 'تجربة ميزة على محل'),
-      SectionTab('دقايق البناء', 'دقايق البناء'),
-    ],
-  ),
-  HubSection(
-    'المدفوعات',
-    Icons.credit_card,
-    sub: 'الدفعات والتذكير، العقود، والعملات',
-    tabs: [
-      SectionTab('الدفعات', 'الدفعات والتذكير'),
-      SectionTab('العقود', 'عقود المحلات'),
-      SectionTab('العملات', 'تعدد العملات'),
-    ],
-  ),
-  HubSection(
-    'رسائل الدعم',
-    Icons.support_agent_outlined,
-    sub: 'رسائل أصحاب المحلات، وملاحظاتك عن كل محل',
-    tabs: [
-      SectionTab('المحادثات', 'رسائل الدعم'),
-      SectionTab('ملاحظات وتواصل', 'ملاحظات وتواصل'),
-    ],
-  ),
-  HubSection(
-    'السجل والتقارير',
-    Icons.receipt_long_outlined,
-    sub: 'كل حركة باللوحة، والتقارير والإحصائيات',
-    tabs: [
-      SectionTab('السجل', 'السجل والتصدير'),
-      SectionTab('تقرير أسبوعي', 'تقرير أسبوعي'),
-      SectionTab('الاستعمال', 'إحصائيات الاستعمال'),
-      SectionTab('المقارنة', 'مقارنة المحلات'),
-      SectionTab('صحة المحلات', 'تقييم صحة المحل'),
-      SectionTab('الخريطة', 'خريطة المحلات'),
-      SectionTab('أسعار الدهب', 'أسعار الدهب'),
-      SectionTab('تصدير القاعدة', 'تصدير القاعدة'),
-      SectionTab('بحث عام', 'بحث عام'),
-    ],
-  ),
-  HubSection(
-    'النسخ الاحتياطي',
-    Icons.settings_backup_restore,
-    sub: 'نسخ إعدادات المحلات، بترجع أي وحدة بكبسة',
-    tabs: [SectionTab('النسخ', 'نسخ احتياطي')],
-  ),
-  HubSection(
-    'الأمان',
-    Icons.shield_outlined,
-    sub: 'الأجهزة والفريق والصيانة وإعدادات اللوحة',
-    tabs: [
-      SectionTab('حظر الأجهزة', 'حظر الأجهزة'),
-      SectionTab('موظفي الدعم', 'موظفي الدعم'),
-      SectionTab('وضع الصيانة', 'وضع الصيانة'),
-      SectionTab('صحة السيرفرات', 'صحة السيرفرات'),
-      SectionTab('إعدادات اللوحة', 'وضع ليلي'),
-    ],
-  ),
+/// The 4 pages, in the bar's order.
+const hubPages = <HubPage>[
+  HubPage('الرئيسية', Icons.home_outlined),
+  HubPage('المحلات', Icons.storefront_outlined),
+  HubPage('الرسائل', Icons.chat_bubble_outline),
+  HubPage('الإعدادات', Icons.settings_outlined),
 ];
 
-/// Tools that open the same screen as another tool's tab.
-const _sameScreen = {
-  'قفل تلقائي': 'وضع ليلي',
-  'وضع قراءة بس': 'وضع ليلي',
-  'تأكيد بالبصمة': 'وضع ليلي',
-  'بصمة و PIN': 'وضع ليلي',
-  'شاشة الدخول': 'وضع ليلي',
+/// Where a hub tool can be reached now.
+enum ToolPlace {
+  /// «بدها إجراء» on the home page.
+  home,
+
+  /// The shops page (list, «محل جديد»).
+  shops,
+
+  /// Inside one shop's page.
+  shopPage,
+
+  /// The messages page.
+  messages,
+
+  /// The settings page.
+  settings,
+
+  /// «أدوات متقدمة» in the settings page.
+  advanced,
+
+  /// Kept in the code, no entry point (owner's decision 2026-12-15).
+  hidden,
+}
+
+/// Every hub tool (names of `hubToolGroups`) and where it lives now.
+const toolPlaces = <String, ToolPlace>{
+  'التنبيهات': ToolPlace.home,
+  'صحة السيرفرات': ToolPlace.advanced,
+  'نسخ التطبيق': ToolPlace.settings,
+  'تقرير أسبوعي': ToolPlace.hidden,
+  'أسعار الدهب': ToolPlace.advanced,
+  'تقييم صحة المحل': ToolPlace.hidden,
+  'إشعارات الموبايل': ToolPlace.messages,
+  'دقايق البناء': ToolPlace.hidden,
+  'تقارير الأعطال': ToolPlace.settings,
+  'رسائل وثيمات وإقفال': ToolPlace.messages,
+  'تجربة ميزة على محل': ToolPlace.hidden,
+  'وضع قراءة بس': ToolPlace.settings,
+  'تأكيد بالبصمة': ToolPlace.settings,
+  'وضع الصيانة': ToolPlace.advanced,
+  'قوالب الرسائل': ToolPlace.hidden,
+  'لوحة مطوّر المحل': ToolPlace.shopPage,
+  'محل جديد بكبسة': ToolPlace.shops,
+  'ملاحظات وتواصل': ToolPlace.shopPage,
+  'نسخ احتياطي': ToolPlace.advanced,
+  'سجل تغييرات النسخ': ToolPlace.hidden,
+  'عقود المحلات': ToolPlace.advanced,
+  'رسائل الدعم': ToolPlace.messages,
+  'خريطة المحلات': ToolPlace.hidden,
+  'مقارنة المحلات': ToolPlace.hidden,
+  'الدفعات والتذكير': ToolPlace.advanced,
+  'السجل والتصدير': ToolPlace.advanced,
+  'تعدد العملات': ToolPlace.hidden,
+  'إحصائيات الاستعمال': ToolPlace.hidden,
+  'بحث عام': ToolPlace.hidden,
+  'موظفي الدعم': ToolPlace.advanced,
+  'شاشة الدخول': ToolPlace.settings,
+  'بصمة و PIN': ToolPlace.settings,
+  'قفل تلقائي': ToolPlace.settings,
+  'حظر الأجهزة': ToolPlace.advanced,
+  'تصدير القاعدة': ToolPlace.advanced,
+  'وضع ليلي': ToolPlace.settings,
 };
 
-/// Where a hub tool lives: (section, tab), or null (opened another way).
-(int, int)? toolLocation(String tool) {
-  final key = _sameScreen[tool] ?? tool;
-  for (var s = 0; s < hubSections.length; s++) {
-    final tabs = hubSections[s].tabs;
-    for (var t = 0; t < tabs.length; t++) {
-      if (tabs[t].tool == key) return (s, t);
-    }
-  }
-  return null;
-}
+/// «أدوات متقدمة» rows, in order: (row title, tool name).
+const advancedTools = <(String, String)>[
+  ('السجل الكامل والتصدير', 'السجل والتصدير'),
+  ('صحة السيرفرات', 'صحة السيرفرات'),
+  ('أسعار الدهب', 'أسعار الدهب'),
+  ('حظر الأجهزة', 'حظر الأجهزة'),
+  ('صيانة لكل المحلات', 'وضع الصيانة'),
+  ('تصدير القاعدة', 'تصدير القاعدة'),
+  ('الدفعات ومواعيدها', 'الدفعات والتذكير'),
+  ('عقود المحلات', 'عقود المحلات'),
+  ('النسخ الاحتياطي لكل المحلات', 'نسخ احتياطي'),
+  ('موظفي الدعم', 'موظفي الدعم'),
+];

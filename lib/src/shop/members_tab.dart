@@ -4,6 +4,7 @@ import '../preview_data.dart';
 import '../shop_link.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../shell/ui.dart';
 import 'shop_ui.dart';
 
 /// «الأعضاء» of one shop: sign-ups waiting for approval, unconfirmed
@@ -19,7 +20,11 @@ class ShopMembersTab extends StatefulWidget {
     required this.members,
     required this.onChanged,
     this.busy = false,
+    this.embedded = false,
   });
+
+  /// Inside a page that already scrolls: a plain column.
+  final bool embedded;
   final ShopLink? link;
   final String shopId;
   final List<Map<String, dynamic>> members;
@@ -266,184 +271,158 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
   }
 
   // ---------- build ----------
+  bool _adding = false;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final wide = c.maxWidth >= 760;
-      final requests = _requestsCard(), add = _addCard();
-      return ListView(
-        padding: EdgeInsets.all(20),
-        children: [
-          if (_working) ...[
-            LinearProgressIndicator(minHeight: 2),
-            SizedBox(height: 10),
-          ],
-          if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: requests),
-                SizedBox(width: 14),
-                Expanded(child: add),
-              ],
-            )
-          else ...[
-            requests,
-            SizedBox(height: 14),
-            add,
-          ],
-          SizedBox(height: 14),
-          _membersCard(),
-        ],
-      );
-    },
+  Widget build(BuildContext context) => scrollOrColumn(widget.embedded, [
+    if (_working) ...[
+      LinearProgressIndicator(minHeight: 2),
+      SizedBox(height: 10),
+    ],
+    _membersCard(),
+    _requestsCard(),
+    if (_unconfirmed.isNotEmpty) _unconfirmedCard(),
+  ]);
+
+  Color? _memberDot(Map<String, dynamic> m) => m['blocked_by_developer'] == true
+      ? HubColors.danger
+      : m['active'] == false
+      ? HubColors.outline
+      : HubColors.sage;
+
+  Widget _membersCard() => Sec(
+    key: ValueKey('membersCard'),
+    title: 'الموظفين',
+    note: '${widget.members.length}',
+    children: [
+      if (widget.members.isEmpty) DRow(title: 'ما في موظفين'),
+      for (final m in widget.members)
+        DRow(
+          key: ValueKey('member_${m['id']}'),
+          dot: _memberDot(m),
+          title: '${m['email']}',
+          ltrTitle: true,
+          sub: [
+            roleLabel(m['role']),
+            if (m['active'] == false) 'معطّل',
+            if (m['blocked_by_developer'] == true) 'محظور',
+            m['last_login_at'] == null
+                ? 'ما دخل لسا'
+                : 'آخر دخول ${fmtDate(m['last_login_at'])}',
+          ].join(' · '),
+          onTap: () => _openMember(m),
+          end: [ActText('إدارة', onTap: () => _openMember(m))],
+        ),
+      if (_adding)
+        _addCard()
+      else
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ActText(
+              '+ إضافة موظف',
+              onTap: () => setState(() => _adding = true),
+            ),
+          ),
+        ),
+    ],
   );
 
-  Widget _requestsCard() => Panel(
+  Widget _requestsCard() => Sec(
     key: ValueKey('pendingCard'),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        cardTitle('ناطرين موافقتك', trailing: PillTag('${_pending.length}')),
-        if (_listsError != null) mutedText(_listsError!),
-        if (_pending.isEmpty && _listsError == null)
-          mutedText('ما في حدا ناطر'),
-        for (final p in _pending)
-          _line(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${p['email']}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                mutedText(fmtDate(p['created_at'])),
-              ],
+    title: 'طلبات دخول',
+    note: '${_pending.length}',
+    children: [
+      if (_listsError != null) DRow(title: _listsError!),
+      if (_pending.isEmpty && _listsError == null)
+        DRow(
+          title: 'ما في حدا ناطر',
+          titleStyle: mutedStyle.copyWith(fontSize: 13),
+        ),
+      for (final p in _pending)
+        DRow(
+          key: ValueKey('pending_${p['id']}'),
+          title: '${p['email']}',
+          ltrTitle: true,
+          sub: fmtDate(p['created_at']),
+          end: [
+            ActText(
+              'رفض',
+              color: HubColors.danger,
+              onTap: _locked ? null : () => _reject(p),
             ),
-            [
-              ShopFillPill('قبول', onPressed: _locked ? null : () => _approve(p)),
-              OutlinePill(
-                'رفض',
-                danger: true,
-                onPressed: _locked ? null : () => _reject(p),
-              ),
-            ],
-          ),
-        SizedBox(height: 16),
-        cardTitle('ما أكدوا إيميلهن'),
-        if (_unconfirmed.isEmpty) mutedText('كلهن مأكدين'),
-        for (final u in _unconfirmed)
-          _line(Text('${u['email']}', textDirection: TextDirection.ltr), [
-            OutlinePill(
+            FillPill(
+              'قبول',
+              small: true,
+              onPressed: _locked ? null : () => _approve(p),
+            ),
+          ],
+        ),
+    ],
+  );
+
+  Widget _unconfirmedCard() => Sec(
+    key: ValueKey('unconfirmedCard'),
+    title: 'ما أكدوا إيميلهن',
+    note: '${_unconfirmed.length}',
+    children: [
+      for (final u in _unconfirmed)
+        DRow(
+          title: '${u['email']}',
+          ltrTitle: true,
+          end: [
+            ActText(
               'أكّد',
-              onPressed: _locked
+              onTap: _locked
                   ? null
                   : () => _run(
                       (l) => l.confirmEmail('${u['email']}'),
                       'تأكد إيميل ${u['email']}',
                     ),
             ),
-          ]),
-      ],
-    ),
+          ],
+        ),
+    ],
   );
 
-  Widget _addCard() => Panel(
+  Widget _addCard() => Padding(
     key: ValueKey('addCard'),
+    padding: EdgeInsets.fromLTRB(13, 10, 13, 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        cardTitle('ضيف عضو'),
-        mutedText('الإيميل'),
-        SizedBox(height: 6),
+        Text(
+          'موظف جديد',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        SizedBox(height: 8),
         TextField(
           key: ValueKey('addEmail'),
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textDirection: TextDirection.ltr,
-          decoration: ovalInput('name@example.com'),
+          decoration: InputDecoration(hintText: 'name@example.com'),
         ),
-        SizedBox(height: 12),
-        mutedText('الدور'),
-        SizedBox(height: 6),
-        HubSeg(
+        SizedBox(height: 10),
+        SegBar(
           keyPrefix: 'addRole',
           options: shopRoles,
           selected: _addRole,
           onTap: (v) => setState(() => _addRole = v),
         ),
-        SizedBox(height: 14),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ShopFillPill('ضيف', onPressed: _locked ? null : _add),
-        ),
-      ],
-    ),
-  );
-
-  Widget _membersCard() => Panel(
-    key: ValueKey('membersCard'),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        cardTitle(
-          'الأعضاء',
-          trailing: mutedText('${widget.members.length} عضو'),
-        ),
-        if (widget.members.isEmpty) mutedText('ما في أعضاء'),
-        for (final m in widget.members)
-          InkWell(
-            key: ValueKey('member_${m['id']}'),
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => _openMember(m),
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              child: Row(
-                children: [
-                  _avatar('${m['email']}'),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${m['email']}',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        mutedText(
-                          m['last_login_at'] == null
-                              ? 'ما دخل لسا'
-                              : 'آخر دخول ${fmtDate(m['last_login_at'])}',
-                        ),
-                      ],
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      PillTag(roleLabel(m['role'])),
-                      if (m['active'] == false) PillTag('معطّل'),
-                      if (m['blocked_by_developer'] == true)
-                        PillTag('محظور', filled: true, color: HubColors.danger),
-                    ],
-                  ),
-                ],
-              ),
+        SizedBox(height: 10),
+        Row(
+          children: [
+            FillPill('ضيف', small: true, onPressed: _locked ? null : _add),
+            SizedBox(width: 8),
+            OutlinePill(
+              'إلغاء',
+              small: true,
+              onPressed: () => setState(() => _adding = false),
             ),
-          ),
-      ],
-    ),
-  );
-
-  Widget _line(Widget main, List<Widget> actions) => Padding(
-    padding: EdgeInsets.symmetric(vertical: 8),
-    child: Row(
-      children: [
-        Expanded(child: main),
-        for (final a in actions) ...[SizedBox(width: 8), a],
+          ],
+        ),
       ],
     ),
   );

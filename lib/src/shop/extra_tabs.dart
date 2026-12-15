@@ -50,7 +50,11 @@ class ShopDevTab extends StatefulWidget {
     required this.presence,
     required this.ownerMessage,
     required this.onChanged,
+    this.embedded = false,
   });
+
+  /// Inside a page that already scrolls: a plain column.
+  final bool embedded;
   final HubShop shop;
   final SupabaseClient? hub;
   final ShopLink? link;
@@ -321,29 +325,26 @@ class _ShopDevTabState extends State<ShopDevTab> {
     );
 
     return LayoutBuilder(
-      builder: (context, c) => ListView(
-        padding: EdgeInsets.all(20),
-        children: [
-          if (_working) ...[
-            LinearProgressIndicator(minHeight: 2),
-            SizedBox(height: 10),
-          ],
-          if (c.maxWidth >= 760)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: maint),
-                SizedBox(width: 14),
-                Expanded(child: version),
-              ],
-            )
-          else ...[
-            maint,
-            SizedBox(height: 14),
-            version,
-          ],
+      builder: (context, c) => scrollOrColumn(widget.embedded, [
+        if (_working) ...[
+          LinearProgressIndicator(minHeight: 2),
+          SizedBox(height: 10),
         ],
-      ),
+        if (c.maxWidth >= 760)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: maint),
+              SizedBox(width: 14),
+              Expanded(child: version),
+            ],
+          )
+        else ...[
+          maint,
+          SizedBox(height: 14),
+          version,
+        ],
+      ]),
     );
   }
 }
@@ -374,10 +375,14 @@ class ShopBackupsTab extends StatefulWidget {
     required this.shop,
     required this.hub,
     required this.link,
+    this.embedded = false,
   });
   final HubShop shop;
   final SupabaseClient? hub;
   final ShopLink? link;
+
+  /// Inside a page that already scrolls: a plain column.
+  final bool embedded;
   @override
   State<ShopBackupsTab> createState() => _ShopBackupsTabState();
 }
@@ -454,61 +459,58 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            cardTitle(
-              'نسخ إعدادات ${widget.shop.name}',
-              trailing: ShopFillPill(
-                _taking ? 'عم ياخد…' : 'خدلي نسخة هلق',
-                onPressed: _taking ? null : _take,
-              ),
+  Widget build(BuildContext context) => scrollOrColumn(widget.embedded, [
+    Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          cardTitle(
+            'نسخ إعدادات ${widget.shop.name}',
+            trailing: ShopFillPill(
+              _taking ? 'عم ياخد…' : 'خدلي نسخة هلق',
+              onPressed: _taking ? null : _take,
             ),
-            mutedText(
-              'الترخيص والأعضاء وحد النسخة. بتنعمل لحالها مرة باليوم لما تفتح القاعدة. '
-              'الترجيع لسا ما إلو زر: انسخ النسخة (JSON) ورجّع منها يدوي.',
-            ),
-            SizedBox(height: 12),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _f,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return mutedText('ما قدرت جيب النسخ من القاعدة');
-                }
-                if (!snap.hasData) {
-                  return Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (snap.data!.isEmpty) return mutedText('لسا ما في نسخ');
-                return Column(
-                  children: [
-                    for (final b in snap.data!)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Icon(Icons.backup_outlined, color: HubColors.line),
-                            SizedBox(width: 10),
-                            Expanded(child: Text(fmtDate(b['taken_at']))),
-                            OutlinePill('انسخ', onPressed: () => _copy(b)),
-                          ],
-                        ),
-                      ),
-                  ],
+          ),
+          mutedText(
+            'الترخيص والأعضاء وحد النسخة. بتنعمل لحالها مرة باليوم لما تفتح القاعدة. '
+            'الترجيع لسا ما إلو زر: انسخ النسخة (JSON) ورجّع منها يدوي.',
+          ),
+          SizedBox(height: 12),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _f,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return mutedText('ما قدرت جيب النسخ من القاعدة');
+              }
+              if (!snap.hasData) {
+                return Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
                 );
-              },
-            ),
-          ],
-        ),
+              }
+              if (snap.data!.isEmpty) return mutedText('لسا ما في نسخ');
+              return Column(
+                children: [
+                  for (final b in snap.data!)
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.backup_outlined, color: HubColors.line),
+                          SizedBox(width: 10),
+                          Expanded(child: Text(fmtDate(b['taken_at']))),
+                          OutlinePill('انسخ', onPressed: () => _copy(b)),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
-    ],
-  );
+    ),
+  ]);
 }
 
 // ================================================================ notes
@@ -516,9 +518,17 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
 /// «ملاحظات الدعم»: the hub's `shop_notes` for this shop (same table as the
 /// «ملاحظات وتواصل» tool), newest first, and a new note.
 class ShopNotesTab extends StatefulWidget {
-  const ShopNotesTab({super.key, required this.shop, required this.hub});
+  const ShopNotesTab({
+    super.key,
+    required this.shop,
+    required this.hub,
+    this.embedded = false,
+  });
   final HubShop shop;
   final SupabaseClient? hub;
+
+  /// Inside a page that already scrolls: a plain column.
+  final bool embedded;
   @override
   State<ShopNotesTab> createState() => _ShopNotesTabState();
 }
@@ -563,74 +573,71 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            cardTitle('ملاحظات الدعم'),
-            mutedText('بتشوفها إنت بس، ما بتوصل للمحل'),
-            SizedBox(height: 8),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _f,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return mutedText('ما قدرت جيب الملاحظات من القاعدة');
-                }
-                if (!snap.hasData) {
-                  return Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (snap.data!.isEmpty) return mutedText('لسا ما في ملاحظات');
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final n in snap.data!)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${n['body']}',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            mutedText(fmtDate(n['created_at'])),
-                          ],
-                        ),
-                      ),
-                  ],
+  Widget build(BuildContext context) => scrollOrColumn(widget.embedded, [
+    Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          cardTitle('ملاحظات الدعم'),
+          mutedText('بتشوفها إنت بس، ما بتوصل للمحل'),
+          SizedBox(height: 8),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _f,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return mutedText('ما قدرت جيب الملاحظات من القاعدة');
+              }
+              if (!snap.hasData) {
+                return Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
                 );
-              },
-            ),
-            SizedBox(height: 12),
-            TextField(
-              controller: _c,
-              minLines: 2,
-              maxLines: 4,
-              decoration: ovalInput('ضيف ملاحظة').copyWith(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  borderSide: BorderSide(color: HubColors.outline, width: 1.4),
-                ),
+              }
+              if (snap.data!.isEmpty) return mutedText('لسا ما في ملاحظات');
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final n in snap.data!)
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${n['body']}',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          mutedText(fmtDate(n['created_at'])),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            minLines: 2,
+            maxLines: 4,
+            decoration: ovalInput('ضيف ملاحظة').copyWith(
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: BorderSide(color: HubColors.outline, width: 1.4),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(22),
+                borderSide: BorderSide(color: HubColors.outline, width: 1.4),
               ),
             ),
-            SizedBox(height: 10),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ShopFillPill('ضيف', onPressed: _add),
-            ),
-          ],
-        ),
+          ),
+          SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ShopFillPill('ضيف', onPressed: _add),
+          ),
+        ],
       ),
-    ],
-  );
+    ),
+  ]);
 }
