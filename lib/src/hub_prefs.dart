@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// «موظفي الدعم»). Device settings live in SharedPreferences; read-only mode
 /// and the role come from the hub server (hub_whoami, migration v004).
 class HubPrefs {
-  static bool dark = false;
+  static bool dark = true;
   static bool autoLock = true;
   static int lockMinutes = 5;
 
@@ -15,7 +15,7 @@ class HubPrefs {
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    dark = p.getBool('dark') ?? false;
+    dark = p.getBool('dark') ?? true;
     autoLock = p.getBool('auto_lock') ?? true;
   }
 

@@ -1,0 +1,273 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../alerts.dart';
+import '../insights.dart';
+import '../preview_data.dart';
+import '../shop_link.dart';
+import '../tool_screens_4.dart';
+
+/// State of one shop as the new panel shows it (tag + filter chips).
+enum ShopState { loading, offline, active, ending, stopped }
+
+/// Days until a dated license ends (negative = ended), null otherwise.
+int? licenseDaysLeft(Map<String, dynamic>? lic, DateTime now) {
+  if (lic == null || lic['type'] != 'until') return null;
+  final until = DateTime.tryParse('${lic['until'] ?? ''}');
+  if (until == null) return null;
+  return until.difference(DateTime(now.year, now.month, now.day)).inDays;
+}
+
+/// Pure: the state of a shop from its live snapshot (null = not read yet).
+ShopState shopState(ShopSnapshot? s, DateTime now) {
+  if (s == null) return ShopState.loading;
+  if (!s.connected) return ShopState.offline;
+  final lic = s.license;
+  if (lic == null) return ShopState.offline;
+  if (lic['active'] == false || lic['paused'] == true) return ShopState.stopped;
+  final d = licenseDaysLeft(lic, now);
+  if (d != null && d < 0) return ShopState.stopped;
+  if (d != null && d <= 30) return ShopState.ending;
+  return ShopState.active;
+}
+
+/// Tag text of a shop (more precise than the filter word).
+String shopStateLabel(ShopSnapshot? s, DateTime now) {
+  final st = shopState(s, now);
+  return switch (st) {
+    ShopState.loading => 'عم يتحمّل',
+    ShopState.offline => 'مو متصل',
+    ShopState.active => 'فعّال',
+    ShopState.ending => 'قرّب يخلص',
+    ShopState.stopped =>
+      s!.license?['active'] == false
+          ? 'موقوف'
+          : s.license?['paused'] == true
+          ? 'موقّف مؤقتاً'
+          : 'خلص الترخيص',
+  };
+}
+
+/// Newest app build reported by the shop's devices (0 = unknown).
+int newestBuild(ShopSnapshot? s) {
+  var b = 0;
+  for (final p in s?.presence ?? const <Map<String, dynamic>>[]) {
+    final v = p['build'];
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+    if (n > b) b = n;
+  }
+  return b;
+}
+
+/// Devices online now.
+int onlineCount(ShopSnapshot? s) =>
+    s?.presence.where((p) => p['online'] == true).length ?? 0;
+
+/// Last time any device of the shop was seen.
+DateTime? lastSeen(ShopSnapshot? s) {
+  DateTime? last;
+  for (final p in s?.presence ?? const <Map<String, dynamic>>[]) {
+    final d = DateTime.tryParse('${p['last_seen'] ?? ''}');
+    if (d != null && (last == null || d.isAfter(last))) last = d;
+  }
+  return last;
+}
+
+/// «هلق»، «قبل 9 دقايق»، «مبارح»… (Syrian).
+String agoAr(DateTime? t, DateTime now) {
+  if (t == null) return '—';
+  final d = now.difference(t.toLocal());
+  if (d.inMinutes < 2) return 'هلق';
+  if (d.inMinutes < 60) return 'قبل ${d.inMinutes} دقيقة';
+  if (d.inHours < 24) {
+    return d.inHours == 1 ? 'قبل ساعة' : 'قبل ${d.inHours} ساعات';
+  }
+  if (d.inDays == 1) return 'مبارح';
+  return 'قبل ${d.inDays} يوم';
+}
+
+const _weekdays = [
+  'الاثنين',
+  'التلاتا',
+  'الأربعا',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+  'الأحد',
+];
+const _months = [
+  'كانون التاني',
+  'شباط',
+  'آذار',
+  'نيسان',
+  'أيار',
+  'حزيران',
+  'تموز',
+  'آب',
+  'أيلول',
+  'تشرين الأول',
+  'تشرين التاني',
+  'كانون الأول',
+];
+
+/// «الاثنين 14 كانون الأول».
+String dayAr(DateTime d) =>
+    '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+
+/// «محل واحد»، «محلين»، «6 محلات»، «12 محل».
+String shopsCountAr(int n) => n == 0
+    ? 'ما في محلات'
+    : n == 1
+    ? 'محل واحد'
+    : n == 2
+    ? 'محلين'
+    : n <= 10
+    ? '$n محلات'
+    : '$n محل';
+
+/// What the home and the side bar show, read once per load. Null numbers
+/// are unknown (shown as «—»); nothing here is ever made up.
+class HubOverview {
+  HubOverview({
+    this.snaps = const {},
+    this.alerts = const [],
+    this.crashes24h,
+    this.supportUnread,
+    this.billingDue,
+    this.loaded = false,
+  });
+
+  /// Live snapshot per shop id.
+  final Map<String, ShopSnapshot> snaps;
+
+  /// Same alerts as «التنبيهات» (license, silence, builds, sign-ins,
+  /// prices, payments, contracts), most serious first.
+  final List<HubAlert> alerts;
+
+  /// Open error kinds seen in the last 24 hours (null = table missing).
+  final int? crashes24h;
+
+  /// Support messages not read yet (null = no shop could be read).
+  final int? supportUnread;
+
+  /// Payments due within 7 days or late.
+  final int? billingDue;
+  final bool loaded;
+
+  ShopSnapshot? snap(HubShop s) => snaps[s.id];
+
+  List<ShopSnapshot> get connected => [
+    for (final s in snaps.values)
+      if (s.connected) s,
+  ];
+
+  /// Connected shops with a serious (danger/warning) alert of their own.
+  int shopsNeedingAttention(List<HubShop> shops, DateTime now) =>
+      shops.where((s) {
+        final x = snaps[s.id];
+        return x != null &&
+            x.connected &&
+            alertsFor(x, now).any((a) => a.level != AlertLevel.info);
+      }).length;
+}
+
+/// Reads the live state of every shop + hub tables for the overview.
+/// Preview (hub == null) uses the preview data.
+Future<HubOverview> loadOverview(
+  SupabaseClient? hub,
+  List<HubShop> shops,
+) async {
+  final now = DateTime.now();
+  final names = {for (final s in shops) s.id: s.name};
+  if (hub == null) {
+    final live = previewLive();
+    final snaps = {for (final l in live) l.shop.id: l.snap};
+    final crashes = previewCrashes();
+    return HubOverview(
+      snaps: snaps,
+      alerts: _sorted([
+        ...billingAlerts(previewBilling.$1, names, now),
+        ...contractAlerts(previewContracts(), names, now),
+        for (final s in snaps.values) ...alertsFor(s, now),
+      ]),
+      crashes24h: _recentCrashes(crashes, now),
+      supportUnread: [for (final r in previewSupport()) supportUnread(r.rows)]
+          .fold<int>(0, (a, b) => a + b),
+      billingDue: billingAlerts(previewBilling.$1, names, now).length,
+      loaded: true,
+    );
+  }
+
+  var unread = 0;
+  var unreadKnown = false;
+  final snaps = await Future.wait([
+    for (final s in shops)
+      () async {
+        try {
+          final l = ShopLink(s, hub);
+          final snap = await snapshotOf(l);
+          if (snap.connected) {
+            try {
+              unread += supportUnread(await l.supportInbox());
+              unreadKnown = true;
+            } catch (_) {}
+          }
+          return MapEntry(s.id, snap);
+        } catch (_) {
+          return MapEntry(
+            s.id,
+            ShopSnapshot(shopName: s.name, connected: false),
+          );
+        }
+      }(),
+  ]);
+
+  var bills = <Map<String, dynamic>>[];
+  var contracts = <Map<String, dynamic>>[];
+  int? crashes;
+  int? billingDue;
+  try {
+    bills = List<Map<String, dynamic>>.from(await hub.from('billing').select());
+    billingDue = billingAlerts(bills, names, now).length;
+  } catch (_) {}
+  try {
+    contracts = List<Map<String, dynamic>>.from(
+      await hub.from('contracts').select(),
+    );
+  } catch (_) {}
+  try {
+    final r = await hub
+        .from('crash_reports')
+        .select('last_at,resolved_at')
+        .gte(
+          'last_at',
+          now.subtract(const Duration(hours: 24)).toUtc().toIso8601String(),
+        );
+    crashes = _recentCrashes(List<Map<String, dynamic>>.from(r), now);
+  } catch (_) {}
+
+  final map = Map.fromEntries(snaps);
+  return HubOverview(
+    snaps: map,
+    alerts: _sorted([
+      ...billingAlerts(bills, names, now),
+      ...contractAlerts(contracts, names, now),
+      for (final s in map.values) ...alertsFor(s, now),
+    ]),
+    crashes24h: crashes,
+    supportUnread: unreadKnown ? unread : null,
+    billingDue: billingDue,
+    loaded: true,
+  );
+}
+
+List<HubAlert> _sorted(List<HubAlert> a) =>
+    a..sort((x, y) => x.level.index.compareTo(y.level.index));
+
+/// Open error kinds whose last occurrence is in the last 24 hours.
+int _recentCrashes(List<Map<String, dynamic>> rows, DateTime now) =>
+    rows.where((m) {
+      final t = DateTime.tryParse('${m['last_at'] ?? ''}');
+      return m['resolved_at'] == null &&
+          t != null &&
+          now.difference(t) < const Duration(hours: 24);
+    }).length;

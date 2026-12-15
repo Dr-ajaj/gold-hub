@@ -4,12 +4,12 @@ import 'hub_prefs.dart';
 import 'security.dart';
 import 'theme.dart';
 
-/// Soft rounded panel (same as the sign-in panel).
+/// Flat rounded card of the new panel (radius 20, no border, no shadow).
 class Panel extends StatelessWidget {
   Panel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
   });
   final Widget child;
   final EdgeInsets padding;
@@ -18,65 +18,125 @@ class Panel extends StatelessWidget {
     padding: padding,
     decoration: BoxDecoration(
       color: HubColors.card,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(20),
     ),
     child: child,
   );
 }
 
-/// Thin outlined pill (tags, secondary buttons).
+/// Soft tinted tag (the preview's `.tag`): the colour picks the tint.
+/// danger = red tag, sage = green, warn = amber, sand/line = sand,
+/// anything else = plain. [filled] is kept for old callers: same look.
 class PillTag extends StatelessWidget {
-  PillTag(this.text, {super.key, Color? color, this.filled = false})
-    : color = color ?? HubColors.outline;
+  PillTag(
+    this.text, {
+    super.key,
+    Color? color,
+    this.filled = false,
+    this.dot = false,
+  }) : color = color ?? HubColors.outline;
   final String text;
   final Color color;
   final bool filled;
+
+  /// Small round dot before the text (status tags).
+  final bool dot;
+
+  (Color, Color) get _tint {
+    if (color == HubColors.danger) return (HubColors.tagB, HubColors.danger);
+    if (color == HubColors.sage) return (HubColors.tagOk, HubColors.tagOkText);
+    if (color == HubColors.warn) return (HubColors.tagW, HubColors.warn);
+    if (color == HubColors.sand || color == HubColors.line) {
+      return (HubColors.tagS, HubColors.sand);
+    }
+    return (HubColors.card2, HubColors.label);
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(
-      color: filled ? color : null,
-      borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: color, width: 1.3),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        color: filled ? HubColors.onSand : HubColors.text,
+  Widget build(BuildContext context) {
+    final (bg, fg) = _tint;
+    return Container(
+      height: 26,
+      padding: EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
       ),
-    ),
-  );
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            ),
+            if (text.isNotEmpty) SizedBox(width: 6),
+          ],
+          if (text.isNotEmpty)
+            Text(text, style: TextStyle(fontSize: 13, color: fg, height: 1.2)),
+        ],
+      ),
+    );
+  }
 }
 
+/// Outlined oval button (the preview's `.pill`, height 44).
 class OutlinePill extends StatelessWidget {
   OutlinePill(
     this.text, {
     super.key,
     required this.onPressed,
     this.danger = false,
+    this.small = false,
   });
   final String text;
   final VoidCallback? onPressed;
   final bool danger;
+
+  /// The preview's `.pill.sm` (height 36).
+  final bool small;
   @override
   Widget build(BuildContext context) => OutlinedButton(
     onPressed: onPressed,
     style: OutlinedButton.styleFrom(
-      foregroundColor: danger ? HubColors.danger : HubColors.line,
-      side: BorderSide(
-        color: danger ? HubColors.danger : HubColors.outline,
-        width: 1.4,
-      ),
+      foregroundColor: danger ? HubColors.danger : HubColors.text,
+      side: BorderSide(color: danger ? HubColors.danger : HubColors.outline),
       shape: StadiumBorder(),
-      minimumSize: Size(0, 46),
-      padding: EdgeInsets.symmetric(horizontal: 20),
+      minimumSize: Size(0, small ? 36 : 44),
+      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 22),
+      textStyle: TextStyle(
+        fontFamily: 'IBM Plex Sans Arabic',
+        fontSize: small ? 14 : 15,
+      ),
     ),
     child: Text(text, style: TextStyle(fontWeight: FontWeight.w500)),
   );
 }
 
-/// Row of pill tabs (one filled = selected).
+/// Filled oval button sized to its text (the preview's `.pill.fill`).
+class FillPill extends StatelessWidget {
+  FillPill(this.text, {super.key, required this.onPressed, this.small = false});
+  final String text;
+  final VoidCallback? onPressed;
+  final bool small;
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      minimumSize: Size(0, small ? 36 : 44),
+      padding: EdgeInsets.symmetric(horizontal: small ? 14 : 22),
+      textStyle: TextStyle(
+        fontFamily: 'IBM Plex Sans Arabic',
+        fontSize: small ? 14 : 15,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    child: Text(text),
+  );
+}
+
+/// Row of pill tabs (the preview's `.tabs`: selected one is sand).
 class PillTabs extends StatelessWidget {
   PillTabs({
     super.key,
@@ -94,25 +154,26 @@ class PillTabs extends StatelessWidget {
       children: [
         for (var i = 0; i < labels.length; i++)
           Padding(
-            padding: EdgeInsetsDirectional.only(end: 8),
-            child: InkWell(
+            padding: EdgeInsetsDirectional.only(end: 6),
+            child: Material(
+              color: i == index ? HubColors.sand : HubColors.card,
               borderRadius: BorderRadius.circular(999),
-              onTap: () => onTap(i),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: i == index ? HubColors.line : null,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: i == index ? HubColors.line : HubColors.outline,
-                    width: 1.4,
-                  ),
-                ),
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    color: i == index ? HubColors.onSand : HubColors.text,
-                    fontWeight: FontWeight.w500,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => onTap(i),
+                child: Container(
+                  height: 42,
+                  alignment: Alignment.center,
+                  padding: EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    labels[i],
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: i == index ? HubColors.onSand : HubColors.label,
+                      fontWeight: i == index
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
                   ),
                 ),
               ),
@@ -121,6 +182,18 @@ class PillTabs extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Marks a tool screen shown inside a section of the panel (not pushed as
+/// its own page): the tool frames then leave out their own app bar.
+class EmbeddedTool extends InheritedWidget {
+  const EmbeddedTool({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<EmbeddedTool>() != null;
+
+  @override
+  bool updateShouldNotify(EmbeddedTool oldWidget) => false;
 }
 
 String fmtDate(Object? v) {

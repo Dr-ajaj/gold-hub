@@ -15,9 +15,11 @@ class ToolFrame2 extends StatelessWidget {
   final Widget? action;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
-    ),
+    appBar: EmbeddedTool.of(context)
+        ? null
+        : AppBar(
+            title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
     body: Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 900),

@@ -23,9 +23,11 @@ class _ToolFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = ListView(padding: EdgeInsets.all(20), children: children);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
-      ),
+      appBar: EmbeddedTool.of(context)
+          ? null
+          : AppBar(
+              title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 900),

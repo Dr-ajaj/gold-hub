@@ -29,7 +29,9 @@ Future<void> main() async {
   _pv = previewScreen == 'gallery'
       ? (Uri.base.queryParameters['p'] ?? 'home')
       : previewScreen;
+  // Dark is the default; «light…» previews show the light side.
   if (_pv.startsWith('dark')) HubPrefs.dark = true;
+  if (_pv.startsWith('light')) HubPrefs.dark = false;
   HubColors.apply(HubPrefs.dark);
   HubAuth? auth;
   if (previewScreen.isEmpty) {
@@ -62,6 +64,8 @@ class _HubAppState extends State<HubApp> {
   Widget build(BuildContext context) {
     final p = _pv.startsWith('dark')
         ? _pv.substring(4).replaceFirst('_', '')
+        : _pv.startsWith('light')
+        ? _pv.substring(5).replaceFirst('_', '')
         : _pv;
     return MaterialApp(
       key: ValueKey(_themeGen),
@@ -163,7 +167,10 @@ class _HubAppState extends State<HubApp> {
           : _signedIn
           ? HomeScreen(
               hub: widget.auth?.db,
-              preview: [_previewShop],
+              preview: [_previewShop, _previewShop2],
+              initialSection: previewScreen.isEmpty
+                  ? null
+                  : int.tryParse(Uri.base.queryParameters['s'] ?? ''),
               onTheme: _retheme,
               onSignOut: () async {
                 await widget.auth?.signOut();
@@ -178,5 +185,20 @@ class _HubAppState extends State<HubApp> {
   }
 }
 
-final _previewShop = HubShop('dar_dahab', 'دار دهب', 'SY', '', '');
-final _previewShop2 = HubShop('test_shop', 'محل تجربة', 'SA', '', '');
+final _previewShop = HubShop(
+  'dar_dahab',
+  'دار دهب',
+  'SY',
+  '',
+  '',
+  city: 'دمشق',
+);
+final _previewShop2 = HubShop(
+  'test_shop',
+  'محل تجربة',
+  'SA',
+  '',
+  '',
+  city: 'الرياض',
+  pilot: true,
+);
