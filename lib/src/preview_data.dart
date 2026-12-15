@@ -505,3 +505,15 @@ List<Map<String, dynamic>> previewCrashes() => [
     'resolved_at': _ago(Duration(days: 1)),
   },
 ];
+/// «الأدوات» of the preview shop (v145 admin_features shape).
+final previewFeatures = <String, dynamic>{
+  'plan': 'monthly',
+  'full': false,
+  'features': [
+    {'key': 'scrap', 'title_ar': 'الكسر', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
+    {'key': 'workshop', 'title_ar': 'الورشة', 'released': false, 'full_plan': true, 'state': 'on', 'open': false},
+    {'key': 'custom_orders', 'title_ar': 'طلبات التفصيل', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
+    {'key': 'repairs', 'title_ar': 'التصليح', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
+    {'key': 'price_alerts', 'title_ar': 'تنبيه حركة السعر', 'released': false, 'full_plan': true, 'state': 'off', 'open': false},
+  ],
+};

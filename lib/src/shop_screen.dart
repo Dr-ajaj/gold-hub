@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'alerts.dart' show latestShopBuild;
 import 'preview_data.dart';
 import 'shop_link.dart';
+import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show askForm;
 import 'widgets.dart';
@@ -41,6 +43,12 @@ class _ShopScreenState extends State<ShopScreen> {
       _presence = const [],
       _events = const [];
 
+  // «الأدوات»: tool switches (v145), plan and update type.
+  Map<String, dynamic>? _features;
+  String? _featuresError;
+  int? _minBuild;
+  int _latestBuild = 0;
+
   bool get _preview => widget.hub == null;
   String get _shopId => (_lic?['shop_id'] as String?) ?? widget.shop.id;
 
@@ -56,6 +64,9 @@ class _ShopScreenState extends State<ShopScreen> {
       _members = previewMembers;
       _presence = previewPresence;
       _events = previewEvents;
+      _features = previewFeatures;
+      _minBuild = 30;
+      _latestBuild = 31;
       setState(() => _ready = _connected = true);
       return;
     }
@@ -79,7 +90,28 @@ class _ShopScreenState extends State<ShopScreen> {
     } catch (e) {
       _error = shopError(e);
     }
+    if (_connected) await _reloadTools(l);
     if (mounted) setState(() => _busy = false);
+  }
+
+  /// Tools, plan and update type load on their own: an older shop server
+  /// without the tool switches still shows the other tabs.
+  Future<void> _reloadTools(ShopLink l) async {
+    final r = await Future.wait<Object?>([
+      l.features(_shopId).then<Object?>((v) => v, onError: (Object e) => e),
+      l.appConfig(),
+      latestShopBuild(widget.shop.id),
+    ]);
+    if (r[0] is Map) {
+      _features = (r[0] as Map).cast<String, dynamic>();
+      _featuresError = null;
+    } else {
+      _features = null;
+      _featuresError = 'مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.';
+    }
+    final cfg = r[1] as Map<String, dynamic>?;
+    _minBuild = cfg == null ? null : (cfg['min_build'] as num?)?.toInt() ?? 0;
+    _latestBuild = r[2] as int;
   }
 
   Future<void> _connect() async {
@@ -261,7 +293,7 @@ class _ShopScreenState extends State<ShopScreen> {
       Padding(
         padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: PillTabs(
-          labels: ['الترخيص', 'الموظفين', 'المتصلين', 'سجل الدخول'],
+          labels: ['الترخيص', 'الأدوات', 'الموظفين', 'المتصلين', 'سجل الدخول'],
           index: _tab,
           onTap: (i) => setState(() => _tab = i),
         ),
@@ -273,10 +305,48 @@ class _ShopScreenState extends State<ShopScreen> {
           child: Text(_error!, style: TextStyle(color: HubColors.danger)),
         ),
       Expanded(
-        child: [_licenseTab, _membersTab, _presenceTab, _eventsTab][_tab](),
+        child: [_licenseTab, _toolsTab, _membersTab, _presenceTab, _eventsTab][_tab](),
       ),
     ],
   );
+
+  // ---------- tools ----------
+  Widget _toolsTab() => ShopToolsTab(
+    features: _features,
+    featuresError: _featuresError,
+    minBuild: _minBuild,
+    latestBuild: _latestBuild,
+    busy: _busy,
+    onSetFeature: (key, state) {
+      if (_preview) return _previewToast();
+      _write((k) => k.setFeature(_shopId, key, state), switch (state) {
+        'on' => 'انفتحت لهالمحل',
+        'off' => 'انقفلت لهالمحل',
+        _ => 'رجعت حسب الخطة',
+      });
+    },
+    onSetPlan: (plan) {
+      if (_preview) return _previewToast();
+      _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+    },
+    onSetUpdate: (big) async {
+      if (_preview) return _previewToast();
+      if (big &&
+          !await confirmDialog(
+            context,
+            'تحديث كبير',
+            'النسخ الأقدم من $_latestBuild بهالمحل رح تتسكّر لحد ما تحدّث.',
+          )) {
+        return;
+      }
+      await _write(
+        (k) => k.setMinBuild(big ? _latestBuild : 0),
+        big ? 'صار التحديث كبير' : 'صار التحديث صغير',
+      );
+    },
+  );
+
+  void _previewToast() => _toast('هي معاينة، ما في سيرفر');
 
   // ---------- license ----------
   Widget _licenseTab() {

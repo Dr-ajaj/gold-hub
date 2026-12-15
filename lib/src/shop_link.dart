@@ -312,6 +312,66 @@ extension SupportDevices on ShopLink {
   }
 }
 
+
+extension ShopLinkFeatures on ShopLink {
+  // ---------- forced update (per shop server) ----------
+  /// The shop server's lowest allowed build ({min_build}).
+  Future<Map<String, dynamic>?> appConfig() async {
+    try {
+      return ((await db.rpc('admin_app_config')) as Map).cast();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Big update for this shop: builds below [build] lock until they update.
+  Future<void> setMinBuild(int build) async {
+    _guard();
+    await db.rpc('admin_set_min_build', params: {'p_build': build});
+    await _log('set_min_build', {'build': build});
+  }
+
+  // ---------- tool switches (v145) ----------
+  /// Every tool with its state for [shopId]:
+  /// {plan, full, features:[{key,title_ar,released,full_plan,state,open,note}]}.
+  Future<Map<String, dynamic>?> features(String shopId) async {
+    final r = await db.rpc('admin_features', params: {'p_shop': shopId});
+    return r == null ? null : (r as Map).cast();
+  }
+
+  /// [state] is 'auto' (by plan), 'on' or 'off'.
+  Future<void> setFeature(
+    String shopId,
+    String key,
+    String state, {
+    String? note,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_set_feature',
+      params: {'p_shop': shopId, 'p_key': key, 'p_state': state, 'p_note': note},
+    );
+    await _log('set_feature', {'key': key, 'state': state});
+  }
+
+  /// Releases a tool to this server (until then it stays closed for all).
+  Future<void> setFeatureReleased(String key, bool released) async {
+    _guard();
+    await db.rpc(
+      'admin_set_feature_released',
+      params: {'p_key': key, 'p_released': released},
+    );
+    await _log('set_feature_released', {'key': key, 'released': released});
+  }
+
+  /// 'trial' | 'monthly' | 'annual' | 'permanent' | null.
+  Future<void> setPlan(String shopId, String? plan) async {
+    _guard();
+    await db.rpc('admin_set_plan', params: {'p_shop': shopId, 'p_plan': plan});
+    await _log('set_plan', {'plan': plan});
+  }
+}
+
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
