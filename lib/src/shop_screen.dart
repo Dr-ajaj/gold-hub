@@ -3,14 +3,31 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart' show latestShopBuild;
 import 'preview_data.dart';
+import 'shop/extra_tabs.dart';
+import 'shop/members_tab.dart';
+import 'shop/shop_ui.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show askForm;
 import 'widgets.dart';
 
-/// One shop: connect to its server as the developer, then license,
-/// staff, online devices and the sign-in log. Reads and writes.
+/// One shop: connect to its server as the developer, then the tabs of the
+/// approved panel (2026-12-15): الترخيص، الأدوات، الأعضاء، التواجد،
+/// الأحداث، الصيانة والنسخة، النسخ الاحتياطي، ملاحظات الدعم.
+/// Keep indexes 0 = الترخيص and 1 = الأدوات (`initialTab`).
+/// Tab labels of the shop page, in order (0 = الترخيص, 1 = الأدوات).
+const shopTabLabels = [
+  'الترخيص',
+  'الأدوات',
+  'الأعضاء',
+  'التواجد',
+  'الأحداث',
+  'الصيانة والنسخة',
+  'النسخ الاحتياطي',
+  'ملاحظات الدعم',
+];
+
 class ShopScreen extends StatefulWidget {
   ShopScreen({
     super.key,
@@ -157,37 +174,110 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.shop.name,
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          if (_connected && !_preview) ...[
-            IconButton(
-              tooltip: 'تحديث',
-              icon: Icon(Icons.refresh),
-              onPressed: _busy ? null : _reload,
-            ),
-            IconButton(
-              tooltip: 'قطع الاتصال',
-              icon: Icon(Icons.link_off),
-              onPressed: () async {
-                await _link?.disconnect();
-                setState(() => _connected = false);
-              },
-            ),
+      body: SafeArea(
+        child: !_ready
+            ? Center(child: CircularProgressIndicator())
+            : Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 1040),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(),
+                      Expanded(child: _connected ? _body() : _connectPanel()),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  // ---------- header ----------
+  /// (label, color, filled) of the shop's license state.
+  (String, Color, bool) _status() {
+    if (!_connected) return ('مو متصل', HubColors.outline, false);
+    final l = _lic ?? const {};
+    if (l['active'] == false) return ('ملغى', HubColors.danger, true);
+    if (l['paused'] == true) return ('موقوف', HubColors.danger, true);
+    final until = DateTime.tryParse('${l['until'] ?? ''}');
+    if (l['type'] == 'until' && until != null) {
+      final days = until.difference(DateTime.now()).inDays;
+      if (days < 0) return ('خلص', HubColors.danger, true);
+      if (days <= 14) return ('قرّب يخلص', HubColors.danger, false);
+    }
+    return ('فعّال', HubColors.sage, true);
+  }
+
+  String _subLine() {
+    final s = widget.shop, l = _lic ?? const {};
+    final plan = _features?['plan'] as String?;
+    final planAr = ShopToolsTab.plans
+        .where((p) => p.$1 == plan)
+        .map((p) => p.$2)
+        .firstOrNull;
+    final until = l['until'] as String?;
+    return [
+      if (s.city.isNotEmpty) s.city,
+      if (s.country.isNotEmpty) s.country,
+      if (planAr != null) 'خطة $planAr',
+      if (_connected)
+        l['type'] == 'until' && until != null ? 'لحد $until' : 'دائم',
+      if (s.pilot) 'محل تجربة',
+    ].join(' · ');
+  }
+
+  Widget _header() {
+    final (label, color, filled) = _status();
+    final sub = _subLine();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              OutlinePill(
+                'رجوع للمحلات',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              Spacer(),
+              if (_connected && !_preview) ...[
+                IconButton(
+                  tooltip: 'تحديث',
+                  icon: Icon(Icons.refresh),
+                  onPressed: _busy ? null : _reload,
+                ),
+                IconButton(
+                  tooltip: 'قطع الاتصال',
+                  icon: Icon(Icons.link_off),
+                  onPressed: () async {
+                    await _link?.disconnect();
+                    setState(() => _connected = false);
+                  },
+                ),
+              ],
+            ],
+          ),
+          SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                widget.shop.name,
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+              ),
+              PillTag(label, color: color, filled: filled),
+            ],
+          ),
+          if (sub.isNotEmpty) ...[
+            SizedBox(height: 4),
+            Text(sub, style: TextStyle(color: HubColors.label, fontSize: 14)),
           ],
         ],
       ),
-      body: !_ready
-          ? Center(child: CircularProgressIndicator())
-          : Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 760),
-                child: _connected ? _body() : _connectPanel(),
-              ),
-            ),
     );
   }
 
@@ -293,7 +383,7 @@ class _ShopScreenState extends State<ShopScreen> {
       Padding(
         padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: PillTabs(
-          labels: ['الترخيص', 'الأدوات', 'الموظفين', 'المتصلين', 'سجل الدخول'],
+          labels: shopTabLabels,
           index: _tab,
           onTap: (i) => setState(() => _tab = i),
         ),
@@ -305,10 +395,37 @@ class _ShopScreenState extends State<ShopScreen> {
           child: Text(_error!, style: TextStyle(color: HubColors.danger)),
         ),
       Expanded(
-        child: [_licenseTab, _toolsTab, _membersTab, _presenceTab, _eventsTab][_tab](),
+        child: [
+          _licenseTab,
+          _toolsTab,
+          _membersTab,
+          _presenceTab,
+          _eventsTab,
+          _devTab,
+          _backupsTab,
+          _notesTab,
+        ][_tab.clamp(0, shopTabLabels.length - 1)](),
       ),
     ],
   );
+
+  // ---------- maintenance, backups, notes ----------
+  Widget _devTab() => ShopDevTab(
+    shop: widget.shop,
+    hub: widget.hub,
+    link: _link,
+    shopId: _shopId,
+    minBuild: _minBuild,
+    latestBuild: _latestBuild,
+    presence: _presence,
+    ownerMessage: (_lic?['owner_message'] as String?) ?? '',
+    onChanged: _reload,
+  );
+
+  Widget _backupsTab() =>
+      ShopBackupsTab(shop: widget.shop, hub: widget.hub, link: _link);
+
+  Widget _notesTab() => ShopNotesTab(shop: widget.shop, hub: widget.hub);
 
   // ---------- tools ----------
   Widget _toolsTab() => ShopToolsTab(
@@ -618,190 +735,194 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   // ---------- members ----------
-  Widget _membersTab() => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      if (_members.isEmpty)
-        Panel(
-          child: Text('ما في موظفين', style: TextStyle(color: HubColors.label)),
-        ),
-      for (final m in _members)
-        Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Panel(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${m['email']}',
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          PillTag(_role(m['role'])),
-                          if (m['active'] == false) PillTag('معطّل'),
-                          if (m['blocked_by_developer'] == true)
-                            PillTag(
-                              'محظور',
-                              filled: true,
-                              color: HubColors.danger,
-                            ),
-                          if (m['last_login_at'] != null)
-                            PillTag('آخر دخول ${fmtDate(m['last_login_at'])}'),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                OutlinePill(
-                  m['blocked_by_developer'] == true ? 'فك الحظر' : 'حظر',
-                  danger: m['blocked_by_developer'] != true,
-                  onPressed: _busy || _preview
-                      ? null
-                      : () async {
-                          final blocked = m['blocked_by_developer'] == true;
-                          if (!blocked &&
-                              !await confirmDialog(
-                                context,
-                                'حظر',
-                                'حظر ${m['email']}؟',
-                              ))
-                            return;
-                          await _write(
-                            (k) => k.setBlocked(
-                              '${m['id']}',
-                              '${m['email']}',
-                              !blocked,
-                              '',
-                            ),
-                            blocked ? 'انفك الحظر' : 'انحظر',
-                          );
-                        },
-                ),
-              ],
-            ),
-          ),
-        ),
-    ],
+  Widget _membersTab() => ShopMembersTab(
+    link: _preview ? null : _link,
+    shopId: _shopId,
+    members: _members,
+    busy: _busy,
+    onChanged: _reload,
   );
-
-  String _role(Object? r) => switch (r) {
-    'owner' => 'مالك',
-    'manager' => 'مدير',
-    'employee' || 'staff' => 'موظف',
-    'viewer' => 'مشاهد',
-    _ => '$r',
-  };
 
   // ---------- presence ----------
-  Widget _presenceTab() => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      if (_presence.isEmpty)
-        Panel(
-          child: Text('ما في أجهزة', style: TextStyle(color: HubColors.label)),
-        ),
-      for (final p in _presence)
-        Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Panel(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: p['online'] == true
-                        ? HubColors.sage
-                        : HubColors.outline,
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${p['email']}',
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
-                        style: TextStyle(color: HubColors.label, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                PillTag(p['online'] == true ? 'متصل' : 'مو متصل'),
-              ],
+  Widget _kpi(String label, int n, {Color? color}) => Expanded(
+    child: Panel(
+      padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: HubColors.label, fontSize: 13)),
+          SizedBox(height: 4),
+          Text(
+            '$n',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: color,
             ),
           ),
-        ),
-    ],
+        ],
+      ),
+    ),
   );
 
-  // ---------- sign-in log ----------
-  Widget _eventsTab() => ListView(
-    padding: EdgeInsets.all(20),
-    children: [
-      if (_events.isEmpty)
-        Panel(
-          child: Text('السجل فاضي', style: TextStyle(color: HubColors.label)),
-        ),
+  Widget _presenceTab() {
+    final now = DateTime.now();
+    bool isToday(Object? at) {
+      final d = DateTime.tryParse('${at ?? ''}')?.toLocal();
+      return d != null &&
+          d.year == now.year &&
+          d.month == now.month &&
+          d.day == now.day;
+    }
+
+    final today = <String>{
       for (final e in _events)
-        Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Panel(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  e['outcome'] == 'success'
-                      ? Icons.check_circle_outline
-                      : Icons.block,
-                  color: e['outcome'] == 'success'
-                      ? HubColors.sage
-                      : HubColors.danger,
-                  size: 20,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${e['email'] ?? ''}',
-                        textDirection: TextDirection.ltr,
-                      ),
-                      Text(
-                        '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
-                        style: TextStyle(color: HubColors.label, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  fmtDate(e['at']),
-                  style: TextStyle(color: HubColors.label, fontSize: 12),
-                ),
-              ],
+        if (e['outcome'] == 'success' && isToday(e['at'])) '${e['email']}',
+    };
+    return ListView(
+      padding: EdgeInsets.all(20),
+      children: [
+        Row(
+          children: [
+            _kpi(
+              'متصلين هلق',
+              _presence.where((p) => p['online'] == true).length,
+              color: HubColors.sage,
+            ),
+            SizedBox(width: 10),
+            _kpi('دخلوا اليوم', today.length),
+            SizedBox(width: 10),
+            _kpi('أجهزة مسجّلة', _presence.length),
+          ],
+        ),
+        SizedBox(height: 14),
+        if (_presence.isEmpty)
+          Panel(
+            child: Text(
+              'ما في أجهزة',
+              style: TextStyle(color: HubColors.label),
             ),
           ),
+        for (final p in _presence)
+          Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Panel(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: p['online'] == true
+                          ? HubColors.sage
+                          : HubColors.outline,
+                    ),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${p['email']}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
+                          style: TextStyle(
+                            color: HubColors.label,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PillTag(p['online'] == true ? 'متصل' : 'مو متصل'),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ---------- sign-in log ----------
+  String _evf = 'all';
+
+  Widget _eventsTab() {
+    final shown = [
+      for (final e in _events)
+        if (_evf == 'all' || (_evf == 'ok') == (e['outcome'] == 'success')) e,
+    ];
+    final ok = _events.where((e) => e['outcome'] == 'success').length;
+    return ListView(
+      padding: EdgeInsets.all(20),
+      children: [
+        HubSeg(
+          keyPrefix: 'evf',
+          options: [
+            ('all', 'الكل ${_events.length}'),
+            ('ok', 'دخول ناجح $ok'),
+            ('bad', 'مرفوض ${_events.length - ok}'),
+          ],
+          selected: _evf,
+          onTap: (v) => setState(() => _evf = v),
         ),
-    ],
-  );
+        SizedBox(height: 14),
+        if (shown.isEmpty)
+          Panel(
+            child: Text('السجل فاضي', style: TextStyle(color: HubColors.label)),
+          ),
+        for (final e in shown)
+          Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Panel(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    e['outcome'] == 'success'
+                        ? Icons.check_circle_outline
+                        : Icons.block,
+                    color: e['outcome'] == 'success'
+                        ? HubColors.sage
+                        : HubColors.danger,
+                    size: 20,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${e['email'] ?? ''}',
+                          textDirection: TextDirection.ltr,
+                        ),
+                        Text(
+                          '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
+                          style: TextStyle(
+                            color: HubColors.label,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    fmtDate(e['at']),
+                    style: TextStyle(color: HubColors.label, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   String _outcome(Object? o) => switch (o) {
     'success' => 'دخول ناجح',

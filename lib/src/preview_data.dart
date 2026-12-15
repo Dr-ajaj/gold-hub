@@ -20,6 +20,7 @@ final previewLicense = <String, dynamic>{
 final previewMembers = <Map<String, dynamic>>[
   {
     'id': '1',
+    'user_id': 'u1',
     'email': 'owner@example.com',
     'role': 'owner',
     'active': true,
@@ -28,18 +29,55 @@ final previewMembers = <Map<String, dynamic>>[
   },
   {
     'id': '2',
+    'user_id': 'u2',
     'email': 'staff1@example.com',
-    'role': 'employee',
+    'role': 'manager',
     'active': true,
     'blocked_by_developer': false,
     'last_login_at': '2026-12-08T09:10:00Z',
   },
   {
     'id': '3',
+    'user_id': 'u3',
     'email': 'staff2@example.com',
-    'role': 'employee',
+    'role': 'sales',
     'active': true,
     'blocked_by_developer': true,
+    'blocked_reason': 'ترك الشغل',
+  },
+  {
+    'id': '4',
+    'user_id': null,
+    'email': 'viewer@example.com',
+    'role': 'viewer',
+    'active': false,
+    'blocked_by_developer': false,
+  },
+];
+
+/// «ناطرين موافقتك» (admin_pending_users).
+final previewPendingUsers = <Map<String, dynamic>>[
+  {
+    'id': 'p1',
+    'email': 'new.staff@example.com',
+    'created_at': '2026-12-14T10:12:00Z',
+    'confirmed': true,
+  },
+  {
+    'id': 'p2',
+    'email': 'cashier2@example.com',
+    'created_at': '2026-12-13T18:30:00Z',
+    'confirmed': true,
+  },
+];
+
+/// «ما أكدوا إيميلهن» (admin_unconfirmed_users).
+final previewUnconfirmed = <Map<String, dynamic>>[
+  {
+    'id': 'c1',
+    'email': 'name@example.com',
+    'created_at': '2026-12-12T08:00:00Z',
+    'member_shop_id': null,
   },
 ];
 final previewPresence = <Map<String, dynamic>>[
@@ -505,15 +543,51 @@ List<Map<String, dynamic>> previewCrashes() => [
     'resolved_at': _ago(Duration(days: 1)),
   },
 ];
+
 /// «الأدوات» of the preview shop (v145 admin_features shape).
 final previewFeatures = <String, dynamic>{
   'plan': 'monthly',
   'full': false,
   'features': [
-    {'key': 'scrap', 'title_ar': 'الكسر', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'workshop', 'title_ar': 'الورشة', 'released': false, 'full_plan': true, 'state': 'on', 'open': false},
-    {'key': 'custom_orders', 'title_ar': 'طلبات التفصيل', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'repairs', 'title_ar': 'التصليح', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'price_alerts', 'title_ar': 'تنبيه حركة السعر', 'released': false, 'full_plan': true, 'state': 'off', 'open': false},
+    {
+      'key': 'scrap',
+      'title_ar': 'الكسر',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'workshop',
+      'title_ar': 'الورشة',
+      'released': false,
+      'full_plan': true,
+      'state': 'on',
+      'open': false,
+    },
+    {
+      'key': 'custom_orders',
+      'title_ar': 'طلبات التفصيل',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'repairs',
+      'title_ar': 'التصليح',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'price_alerts',
+      'title_ar': 'تنبيه حركة السعر',
+      'released': false,
+      'full_plan': true,
+      'state': 'off',
+      'open': false,
+    },
   ],
 };

@@ -312,7 +312,6 @@ extension SupportDevices on ShopLink {
   }
 }
 
-
 extension ShopLinkFeatures on ShopLink {
   // ---------- forced update (per shop server) ----------
   /// The shop server's lowest allowed build ({min_build}).
@@ -349,7 +348,12 @@ extension ShopLinkFeatures on ShopLink {
     _guard();
     await db.rpc(
       'admin_set_feature',
-      params: {'p_shop': shopId, 'p_key': key, 'p_state': state, 'p_note': note},
+      params: {
+        'p_shop': shopId,
+        'p_key': key,
+        'p_state': state,
+        'p_note': note,
+      },
     );
     await _log('set_feature', {'key': key, 'state': state});
   }
@@ -372,11 +376,110 @@ extension ShopLinkFeatures on ShopLink {
   }
 }
 
+/// Members of one shop (same RPCs and params the shop app's own
+/// developer screen uses, admin_backend.dart). Role keys are the shop app's
+/// `Role` enum: owner, manager, sales, viewer.
+extension ShopLinkMembers on ShopLink {
+  /// Sign-ups that never confirmed their e-mail:
+  /// [{id, email, created_at, member_shop_id}].
+  Future<List<Map<String, dynamic>>> unconfirmedUsers() async =>
+      _list(await db.rpc('admin_unconfirmed_users'));
+
+  /// Adds ([memberId] null) or updates a member of [shopId].
+  Future<void> saveMember({
+    required String shopId,
+    String? memberId,
+    required String email,
+    required String role,
+    bool active = true,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_save_member',
+      params: {
+        'p_shop': shopId,
+        'p_member': memberId,
+        'p_email': email.trim().toLowerCase(),
+        'p_role': role,
+        'p_active': active,
+      },
+    );
+    await _log(memberId == null ? 'add_member' : 'save_member', {
+      'email': email.trim().toLowerCase(),
+      'role': role,
+      'active': active,
+    });
+  }
+
+  Future<void> removeMember(String memberId, String email) async {
+    _guard();
+    await db.rpc('admin_remove_member', params: {'p_member': memberId});
+    await _log('remove_member', {'email': email});
+  }
+
+  /// New password for the account [userId]. The password goes straight to
+  /// the server and is never logged or kept.
+  Future<void> setPassword(
+    String userId,
+    String email,
+    String password, {
+    bool confirmEmail = false,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_set_password',
+      params: {
+        'p_user': userId,
+        'p_password': password,
+        'p_confirm': confirmEmail,
+      },
+    );
+    await _log('set_password', {'email': email, 'confirm': confirmEmail});
+  }
+
+  Future<void> approveUser(
+    String userId,
+    String email,
+    String shopId,
+    String role,
+  ) async {
+    _guard();
+    await db.rpc(
+      'admin_approve_user',
+      params: {'p_user': userId, 'p_shop': shopId, 'p_role': role},
+    );
+    await _log('approve_user', {'email': email, 'role': role});
+  }
+
+  Future<void> rejectUser(String userId, String email) async {
+    _guard();
+    await db.rpc('admin_reject_user', params: {'p_user': userId});
+    await _log('reject_user', {'email': email});
+  }
+
+  Future<void> confirmEmail(String email) async {
+    _guard();
+    await db.rpc('admin_confirm_email', params: {'p_email': email});
+    await _log('confirm_email', {'email': email});
+  }
+}
+
+/// Shortest password admin_set_password accepts (shop app contracts.dart).
+const adminMinPasswordLength = 6;
+
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
   if (e is PostgrestException) {
-    if (e.code == '42501') return 'السيرفر رفض: هالحساب مو مطوّر بهالمحل';
+    if (e.code == '42501') {
+      if (e.message.contains('reserved')) return 'هالإيميل للمطوّر';
+      return 'السيرفر رفض: هالحساب مو مطوّر بهالمحل';
+    }
+    if (e.code == '23505') return 'هالإيميل مضاف من قبل';
+    if (e.code == '22023' && e.message.contains('weak_password')) {
+      return 'كلمة السر لازم تكون $adminMinPasswordLength أحرف على الأقل';
+    }
+    if (e.code == 'P0002') return 'ما لقيتو عالسيرفر، يمكن انشال';
     return 'خطأ من السيرفر: ${e.message}';
   }
   return 'ما في اتصال بسيرفر المحل';
