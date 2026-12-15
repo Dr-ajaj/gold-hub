@@ -416,8 +416,10 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   final _msg = TextEditingController();
   bool _busy = false;
   String? _result;
+
   /// 0 = all shops, 1 = pilot shops, 2+ = one shop (widget.shops[i - 2]).
   int _scope = 0;
+
   /// «إشعار للموبايل»: off = the change shows inside the apps only.
   bool _notify = false;
   List<Map<String, dynamic>> _templates = const [];
@@ -468,6 +470,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _result = null;
     });
     var ok = 0, skipped = 0, phones = 0;
+    final noDevices = <String>[];
     for (final l in await _links(widget.hub!, _targets)) {
       try {
         if (!await l.restore()) {
@@ -483,6 +486,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         ok++;
         if (_notify && push != null) {
           final tokens = await l.pushTokens('$id');
+          if (tokens.isEmpty) noDevices.add(l.shop.name);
           if (tokens.isNotEmpty) {
             try {
               final (sent, _) = await HubPush.send(
@@ -505,7 +509,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         _busy = false;
         _result =
             'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}'
-            '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}';
+            '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}'
+            '${noDevices.isEmpty ? '' : '\n${noDevices.join('، ')}: ما في ولا جهاز مفعّل للإشعارات'}';
       });
     }
   }

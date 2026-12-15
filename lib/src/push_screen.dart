@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'push.dart';
+import 'push_setup.dart';
+import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
 import 'widgets.dart';
@@ -20,6 +22,8 @@ class _PushState extends State<PushScreen> {
   List<Map<String, dynamic>> _log = const [];
   String? _msg;
   bool _busy = false;
+  List<HubShop> _shops = const [];
+  String? _linkBusy;
 
   @override
   void initState() {
@@ -47,6 +51,29 @@ class _PushState extends State<PushScreen> {
         });
       }
     } catch (_) {}
+    try {
+      final rows = await hub.from('shops').select().order('name');
+      if (mounted) {
+        setState(() => _shops = [for (final r in rows) HubShop.fromRow(r)]);
+      }
+    } catch (_) {}
+  }
+
+  /// «ربط الإشعارات» for one shop (also fixes an existing shop).
+  Future<void> _connectShop(HubShop s) async {
+    final hub = widget.hub;
+    if (hub == null) return;
+    setState(() {
+      _linkBusy = s.id;
+      _msg = null;
+    });
+    final r = await connectShopPush(hub, ShopLink(s, hub));
+    if (mounted) {
+      setState(() {
+        _linkBusy = null;
+        _msg = r.message;
+      });
+    }
   }
 
   Future<void> _run(Future<String?> Function() f) async {
@@ -129,6 +156,39 @@ class _PushState extends State<PushScreen> {
         ],
       ),
     ),
+    if (_shops.isNotEmpty) ...[
+      SizedBox(height: 16),
+      Panel(
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: muted(
+                'إذا إشعارات محل ما عم توصل، اكبس «ربط الإشعارات» جنبو.',
+              ),
+            ),
+            for (final s in _shops)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(s.name)),
+                    OutlinePill(
+                      _linkBusy == s.id ? '…' : 'ربط الإشعارات',
+                      small: true,
+                      onPressed: _busy || _linkBusy != null
+                          ? null
+                          : () => _connectShop(s),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
     if (_log.isNotEmpty) ...[
       SizedBox(height: 16),
       Panel(

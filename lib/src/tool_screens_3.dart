@@ -11,6 +11,7 @@ import 'alerts.dart';
 import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
+import 'push_setup.dart';
 import 'security.dart';
 import 'shop_link.dart';
 import 'theme.dart';
@@ -794,8 +795,16 @@ class _NewShopState extends State<NewShopScreen> {
         'name': v('name'),
         'country': _country,
       });
+      final push = await connectNewShopPush(
+        hub,
+        id: id,
+        name: v('name'),
+        country: _country,
+        url: url,
+        key: v('key'),
+      );
       if (!mounted) return;
-      _snack(context, 'انضاف «${v('name')}» ✓');
+      _snack(context, 'انضاف «${v('name')}» ✓\n${push.message}');
       widget.onDone?.call();
       Navigator.of(context).pop();
     } catch (e) {
