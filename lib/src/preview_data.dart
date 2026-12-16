@@ -591,8 +591,27 @@ final previewFeatures = <String, dynamic>{
       'state': 'off',
       'open': false,
     },
+    {
+      'key': 'auto_prices',
+      'title_ar': 'تحديث الأسعار التلقائي',
+      'released': true,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'settings_tools',
+      'title_ar': 'أدوات الإعدادات',
+      'released': true,
+      'full_plan': true,
+      'state': 'on',
+      'open': true,
+    },
   ],
 };
+
+/// «عدد الموظفين» of the preview shop (admin_staff_limit; null = no limit).
+const previewStaffLimit = 1;
 
 /// «شو الجديد» of the preview shop (v147 admin_whats_new items).
 final previewWhatsNew = <Map<String, dynamic>>[
