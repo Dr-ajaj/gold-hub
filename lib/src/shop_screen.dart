@@ -127,9 +127,13 @@ class _ShopScreenState extends State<ShopScreen> {
       _minBuild = 30;
       _latestBuild = 31;
       _pushCount = 0;
-      _bill = previewBilling.$1
-          .where((b) => b['shop_id'] == widget.shop.id)
-          .firstOrNull;
+      _bill = {
+        'shop_id': widget.shop.id,
+        ...?previewBilling.$1
+            .where((b) => b['shop_id'] == widget.shop.id)
+            .firstOrNull,
+        'kind': 'once',
+      };
       setState(() => _ready = _connected = true);
       return;
     }
@@ -150,6 +154,39 @@ class _ShopScreenState extends State<ShopScreen> {
           .maybeSingle();
       if (mounted) setState(() => _bill = r);
     } catch (_) {}
+  }
+
+  /// Payment type of the shop (hub `billing.kind`, v009).
+  static const payKinds = [
+    ('once', 'دفعة وحدة'),
+    ('monthly', 'اشتراك شهري'),
+    ('yearly', 'اشتراك سنوي'),
+  ];
+
+  static String? payKindName(Object? k) =>
+      payKinds.where((e) => e.$1 == k).map((e) => e.$2).firstOrNull;
+
+  /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
+  /// blocks it like the other hub writes here; a preview only shows it.
+  Future<void> _setPayKind(String kind) async {
+    if (blockedByReadOnly(context)) return;
+    if (_preview) {
+      setState(() => _bill = {...?_bill, 'kind': kind});
+      return _previewToast();
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.hub!.from('billing').upsert({
+        'shop_id': widget.shop.id,
+        'kind': kind,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'shop_id');
+      await _loadBill();
+      _toast('انحفظت طريقة الدفع');
+    } catch (e) {
+      _toast('ما زبط: $e');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _reload() async {
@@ -294,6 +331,7 @@ class _ShopScreenState extends State<ShopScreen> {
     return [
       if (s.city.isNotEmpty) s.city,
       if (planAr != null) 'خطة $planAr',
+      ?payKindName(_bill?['kind']),
       if (_connected)
         l['type'] == 'until' && until != null ? 'لحد ${dmy(until)}' : 'دائم',
       if (s.pilot) 'محل تجربة',
@@ -500,6 +538,28 @@ class _ShopScreenState extends State<ShopScreen> {
         key: ValueKey('licenseCard'),
         title: 'الترخيص والدفع',
         children: [
+          Padding(
+            key: ValueKey('payKindRow'),
+            padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'طريقة الدفع',
+                  style: TextStyle(fontSize: 13.5, height: 1.35),
+                ),
+                SizedBox(height: 7),
+                SegBar(
+                  keyPrefix: 'payKind',
+                  height: 28,
+                  options: payKinds,
+                  selected: '${_bill?['kind'] ?? ''}',
+                  enabled: !_busy,
+                  onTap: _setPayKind,
+                ),
+              ],
+            ),
+          ),
           DRow(
             title: type == 'until' && until != null
                 ? 'ينتهي ${dmy(until)}'

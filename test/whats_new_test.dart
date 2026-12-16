@@ -90,9 +90,80 @@ void main() {
     await t.tap(find.text('إضافة تحديث'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('wnAddSheet')), findsOneWidget);
+    // Only published versions not added yet; no free version/build fields.
+    expect(find.byKey(const ValueKey('wnVer_1.3.20')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wnVer_1.3.19')), findsNothing);
+    expect(find.byKey(const ValueKey('wnVer_1.3.18')), findsNothing);
+    expect(find.byKey(const ValueKey('wnVersion')), findsNothing);
+    expect(find.byKey(const ValueKey('wnBuild')), findsNothing);
+    expect(find.byType(TextField), findsOneWidget); // the title only
     await t.tap(find.byKey(const ValueKey('wnAddSave')));
     await t.pump();
-    expect(find.text('الإصدار متل 1.3.19'), findsOneWidget);
+    expect(find.text('اكتب العنوان'), findsOneWidget);
+  });
+
+  test(
+    'published versions: distinct pairs, newest first, added ones left out',
+    () {
+      const json = '''{"version":"1.3.19","build":33,
+      "platforms":{"android":{"version":"1.3.19","build":33},
+        "windows":{"version":"1.3.18","build":32},
+        "web":{"version":"2000","build":"x"}}}''';
+      final p = wnPublishedVersions(json);
+      expect(p, [('1.3.19', 33), ('1.3.18', 32)]);
+      expect(wnOfferable(p, ['1.3.19']), [('1.3.18', 32)]);
+      expect(wnOfferable(p, ['1.3.19', '1.3.18']), isEmpty);
+    },
+  );
+
+  testWidgets('add sheet: nothing published → a line and no way to add', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      app(WnAddSheet(versions: Future.value(const <(String, int)>[]))),
+    );
+    await t.pump();
+    expect(find.text(wnNoNewVersion), findsOneWidget);
+    expect(find.byKey(const ValueKey('wnAddSave')), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('add sheet: picks a published version and returns it', (t) async {
+    (String, int, String, String)? got;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: hubTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Builder(
+            builder: (c) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  got = await showModalBottomSheet(
+                    context: c,
+                    isScrollControlled: true,
+                    builder: (_) => WnAddSheet(
+                      versions: Future.value(const [
+                        ('1.3.19', 33),
+                        ('1.3.18', 32),
+                      ]),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('wnVer_1.3.18')));
+    await t.enterText(find.byKey(const ValueKey('wnTitle')), 'عنوان');
+    await t.tap(find.byKey(const ValueKey('wnAddSave')));
+    await t.pumpAndSettle();
+    expect(got, ('1.3.18', 32, 'عنوان', 'admins'));
   });
 
   testWidgets('settings: every server without v147 says so', (t) async {

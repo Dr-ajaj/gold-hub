@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -24,6 +27,69 @@ String wnAudience(Object? a) => a == 'all' ? 'للكل' : 'للمالك والم
 
 /// Same check as admin_upsert_whats_new.
 final wnVersionPattern = RegExp(r'^[0-9]+(\.[0-9]+){1,3}$');
+
+/// Shown in «إضافة تحديث» when no published version is left to add.
+const wnNoNewVersion = 'ما في نسخة منشورة جديدة';
+
+/// Published shop app (its latest.json lists what is really out).
+const wnLatestJson = 'https://dr-ajaj.github.io/dardahab/latest.json';
+
+/// Preview «إضافة تحديث»: a fixed published list, no network.
+const wnPreviewPublished = [('1.3.20', 34), ('1.3.19', 33), ('1.3.18', 32)];
+
+int _wnInt(Object? v) =>
+    v is num ? v.toInt() : int.tryParse('${v ?? ''}'.trim()) ?? 0;
+
+/// Pure: the distinct (version, build) pairs in a latest.json (top level and
+/// every `platforms.*`), newest build first. Bad entries are left out.
+List<(String, int)> wnPublishedVersions(String json) {
+  final j = (jsonDecode(json) as Map).cast<String, Object?>();
+  final out = <(String, int)>{};
+  void add(Map? m) {
+    if (m == null) return;
+    final v = '${m['version'] ?? ''}'.trim(), b = _wnInt(m['build']);
+    if (wnVersionPattern.hasMatch(v) && b > 0) out.add((v, b));
+  }
+
+  add(j);
+  final p = j['platforms'];
+  if (p is Map) {
+    for (final e in p.values) {
+      if (e is Map) add(e);
+    }
+  }
+  return out.toList()..sort((a, b) {
+    final c = b.$2.compareTo(a.$2);
+    return c != 0 ? c : b.$1.compareTo(a.$1);
+  });
+}
+
+/// Pure: [published] without the versions already in «شو الجديد».
+List<(String, int)> wnOfferable(
+  List<(String, int)> published,
+  Iterable<String> existing,
+) {
+  final have = existing.toSet();
+  return [
+    for (final p in published)
+      if (!have.contains(p.$1)) p,
+  ];
+}
+
+/// Reads the published versions; empty when offline or unreadable.
+Future<List<(String, int)>> fetchPublishedVersions() async {
+  try {
+    final r = await http
+        .get(
+          Uri.parse('$wnLatestJson?t=${DateTime.now().millisecondsSinceEpoch}'),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode != 200) return const [];
+    return wnPublishedVersions(utf8.decode(r.bodyBytes));
+  } catch (_) {
+    return const [];
+  }
+}
 
 void _toast(BuildContext context, String m) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -365,6 +431,12 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   );
 
   Future<void> _add() async {
+    final existing = mergeWhatsNew(_servers ?? const []).map((w) => w.version);
+    final offered =
+        (_isPreview
+                ? Future.value(wnPreviewPublished)
+                : fetchPublishedVersions())
+            .then((p) => wnOfferable(p, existing));
     final r = await showModalBottomSheet<(String, int, String, String)>(
       context: context,
       isScrollControlled: true,
@@ -373,7 +445,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         side: BorderSide(color: HubColors.edge),
       ),
-      builder: (_) => const WnAddSheet(),
+      builder: (_) => WnAddSheet(versions: offered),
     );
     if (r == null || !mounted) return;
     await _onAll(
@@ -499,41 +571,58 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   );
 }
 
-/// «إضافة تحديث»: version, build, Arabic title and who sees it. Pops
+/// «إضافة تحديث»: one of the published versions (no free typing, so no
+/// made-up version reaches the shops), Arabic title and who sees it. Pops
 /// (version, build, title, audience). The video stays the app's default.
 class WnAddSheet extends StatefulWidget {
-  const WnAddSheet({super.key});
+  const WnAddSheet({super.key, required this.versions});
+
+  /// Published (version, build) pairs not in «شو الجديد» yet.
+  final Future<List<(String, int)>> versions;
   @override
   State<WnAddSheet> createState() => _WnAddSheetState();
 }
 
 class _WnAddSheetState extends State<WnAddSheet> {
-  final _version = TextEditingController(),
-      _build = TextEditingController(),
-      _title = TextEditingController();
+  final _title = TextEditingController();
+  List<(String, int)>? _versions;
+  (String, int)? _picked;
   String _audience = 'admins';
   String? _err;
 
   @override
+  void initState() {
+    super.initState();
+    widget.versions.then(
+      (v) {
+        if (mounted) {
+          setState(() {
+            _versions = v;
+            _picked = v.firstOrNull;
+          });
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _versions = const []);
+      },
+    );
+  }
+
+  @override
   void dispose() {
-    _version.dispose();
-    _build.dispose();
     _title.dispose();
     super.dispose();
   }
 
   void _save() {
-    final v = _version.text.trim(), t = _title.text.trim();
-    final b = int.tryParse(_build.text.trim());
-    final err = !wnVersionPattern.hasMatch(v)
-        ? 'الإصدار متل 1.3.19'
-        : b == null || b < 0
-        ? 'رقم البناء لازم يكون رقم'
+    final p = _picked, t = _title.text.trim();
+    final err = p == null
+        ? 'اختار النسخة'
         : t.isEmpty
         ? 'اكتب العنوان'
         : null;
     if (err != null) return setState(() => _err = err);
-    Navigator.pop(context, (v, b!, t, _audience));
+    Navigator.pop(context, (p!.$1, p.$2, t, _audience));
   }
 
   Widget _label(String t) => Padding(
@@ -541,101 +630,143 @@ class _WnAddSheetState extends State<WnAddSheet> {
     child: Text(t, style: mutedStyle),
   );
 
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        key: ValueKey('wnAddSheet'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'إضافة تحديث',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          Text('بيبلّش مطفي، وبتشغّلو من المفتاح', style: mutedStyle),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _picker(List<(String, int)> list) => Container(
+    key: ValueKey('wnVersions'),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      border: Border.all(color: HubColors.edge),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      children: [
+        for (var i = 0; i < list.length; i++)
+          Material(
+            color: list[i] == _picked ? HubColors.card2 : Colors.transparent,
+            child: InkWell(
+              key: ValueKey('wnVer_${list[i].$1}'),
+              onTap: () => setState(() => _picked = list[i]),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                decoration: BoxDecoration(
+                  border: i == 0
+                      ? null
+                      : Border(top: BorderSide(color: HubColors.edge)),
+                ),
+                child: Row(
                   children: [
-                    _label('الإصدار'),
-                    TextField(
-                      key: ValueKey('wnVersion'),
-                      controller: _version,
-                      textDirection: TextDirection.ltr,
-                      keyboardType: TextInputType.numberWithOptions(
-                        decimal: true,
+                    Icon(
+                      list[i] == _picked
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 18,
+                      color: list[i] == _picked
+                          ? HubColors.sand
+                          : HubColors.label,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        list[i].$1,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.start,
+                        style: TextStyle(fontSize: 13.5, fontFeatures: tabular),
                       ),
-                      decoration: ovalInput('1.3.19'),
                     ),
+                    Text('بناء ${list[i].$2}', style: mutedStyle),
                   ],
                 ),
               ),
-              SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _label('رقم البناء'),
-                    TextField(
-                      key: ValueKey('wnBuild'),
-                      controller: _build,
-                      textDirection: TextDirection.ltr,
-                      keyboardType: TextInputType.number,
-                      decoration: ovalInput('33'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-          _label('العنوان'),
-          TextField(
-            key: ValueKey('wnTitle'),
-            controller: _title,
-            decoration: ovalInput('شو في جديد بهالنسخة'),
-          ),
-          _label('مين بيشوفو'),
-          SegBar(
-            keyPrefix: 'wnAud',
-            height: 30,
-            options: wnAudiences,
-            selected: _audience,
-            onTap: (v) => setState(() => _audience = v),
-          ),
-          if (_err != null) ...[
-            SizedBox(height: 10),
-            Text(_err!, style: TextStyle(color: HubColors.danger)),
-          ],
-          SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinePill(
-                  'إلغاء',
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: FillPill(
-                  'أضف',
-                  key: ValueKey('wnAddSave'),
-                  onPressed: _save,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      ],
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _versions;
+    final canAdd = list != null && list.isNotEmpty;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          key: ValueKey('wnAddSheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'إضافة تحديث',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            Text('بيبلّش مطفي، وبتشغّلو من المفتاح', style: mutedStyle),
+            _label('النسخة'),
+            if (list == null)
+              Padding(
+                padding: EdgeInsets.all(14),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (list.isEmpty)
+              Text(
+                wnNoNewVersion,
+                key: ValueKey('wnNoVersion'),
+                style: TextStyle(fontSize: 13.5),
+              )
+            else ...[
+              _picker(list),
+              _label('العنوان'),
+              TextField(
+                key: ValueKey('wnTitle'),
+                controller: _title,
+                decoration: ovalInput('شو في جديد بهالنسخة'),
+              ),
+              _label('مين بيشوفو'),
+              SegBar(
+                keyPrefix: 'wnAud',
+                height: 30,
+                options: wnAudiences,
+                selected: _audience,
+                onTap: (v) => setState(() => _audience = v),
+              ),
+            ],
+            if (_err != null) ...[
+              SizedBox(height: 10),
+              Text(_err!, style: TextStyle(color: HubColors.danger)),
+            ],
+            SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinePill(
+                    'إلغاء',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                if (canAdd) ...[
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: FillPill(
+                      'أضف',
+                      key: ValueKey('wnAddSave'),
+                      onPressed: _save,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

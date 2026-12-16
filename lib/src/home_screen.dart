@@ -146,6 +146,51 @@ class _HomeScreenState extends State<HomeScreen> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  /// «وضع قراءة بس» from الإعدادات or the home banner (admin only; a
+  /// preview without a hub switches it locally).
+  Future<void> _setReadOnly(bool v) async {
+    final hub = widget.hub;
+    try {
+      if (hub == null) {
+        HubPrefs.readOnly = v;
+      } else {
+        await HubPrefs.setReadOnly(hub, v);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) _toast('ما زبط: $e');
+    }
+  }
+
+  /// Slim line at the top of الرئيسية while read-only mode is on.
+  Widget _readOnlyBanner() => Container(
+    key: ValueKey('readOnlyBanner'),
+    margin: EdgeInsets.only(bottom: 14),
+    padding: EdgeInsetsDirectional.only(start: 13, end: 9),
+    decoration: BoxDecoration(
+      color: HubColors.card,
+      border: Border.all(color: HubColors.edge),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      children: [
+        Dot(HubColors.warn),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'وضع قراءة بس شغّال، ما في تعديل',
+            style: TextStyle(fontSize: 12.5),
+          ),
+        ),
+        ActText(
+          'طفّيه',
+          key: ValueKey('readOnlyOff'),
+          onTap: () => _setReadOnly(false),
+        ),
+      ],
+    ),
+  );
+
   String _actionAr(Object? a) => switch (a) {
     'connect' => 'اتصال بالسيرفر',
     'set_license' => 'تعديل الترخيص',
@@ -672,6 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: _refresh,
       [
         UpdateBanner(),
+        if (HubPrefs.readOnly && HubPrefs.admin) _readOnlyBanner(),
         head,
         if (wide)
           Row(
@@ -962,6 +1008,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+          if (HubPrefs.admin)
+            DRow(
+              key: ValueKey('readOnlyRow'),
+              title: 'وضع قراءة بس',
+              sub: 'ما في تعديل على أي محل وهو شغّال',
+              end: [
+                MiniSwitch(
+                  key: ValueKey('readOnly'),
+                  label: 'وضع قراءة بس',
+                  value: HubPrefs.readOnly,
+                  onChanged: _setReadOnly,
+                ),
+              ],
+            ),
           DRow(
             title: 'الشكل',
             end: [
