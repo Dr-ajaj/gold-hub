@@ -362,6 +362,9 @@ String? wnFailures(int total, List<String> failed) => failed.isEmpty
 
 /// الإعدادات → الإصدارات → «شو الجديد»: the global switch of each update
 /// (set on every connected shop server) and «إضافة تحديث».
+/// Shows «إضافة تحديث» on «شو الجديد» (hidden since 2026-12-16).
+const showWhatsNewAdd = false;
+
 class WhatsNewScreen extends StatefulWidget {
   const WhatsNewScreen({
     super.key,
@@ -524,10 +527,14 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
       Sec(
         key: ValueKey('wnList'),
         title: 'التحديثات',
-        end: Padding(
-          padding: EdgeInsetsDirectional.only(start: 8),
-          child: ActText('إضافة تحديث', onTap: _busy ? null : _add),
-        ),
+        // «إضافة تحديث» hidden (owner 2026-12-16): every shop server update
+        // already brings its own note. The sheet stays for later.
+        end: showWhatsNewAdd
+            ? Padding(
+                padding: EdgeInsetsDirectional.only(start: 8),
+                child: ActText('إضافة تحديث', onTap: _busy ? null : _add),
+              )
+            : null,
         children: [
           if (list.isEmpty) DRow(key: ValueKey('wnEmpty'), title: wnEmpty),
           for (final w in list)

@@ -87,19 +87,8 @@ void main() {
     expect(find.textContaining('شغّال ببعض المحلات'), findsOneWidget);
     expect(find.text(wnNeedsUpdate), findsOneWidget);
 
-    await t.tap(find.text('إضافة تحديث'));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('wnAddSheet')), findsOneWidget);
-    // Only published versions not added yet; no free version/build fields.
-    expect(find.byKey(const ValueKey('wnVer_1.3.20')), findsOneWidget);
-    expect(find.byKey(const ValueKey('wnVer_1.3.19')), findsNothing);
-    expect(find.byKey(const ValueKey('wnVer_1.3.18')), findsNothing);
-    expect(find.byKey(const ValueKey('wnVersion')), findsNothing);
-    expect(find.byKey(const ValueKey('wnBuild')), findsNothing);
-    expect(find.byType(TextField), findsOneWidget); // the title only
-    await t.tap(find.byKey(const ValueKey('wnAddSave')));
-    await t.pump();
-    expect(find.text('اكتب العنوان'), findsOneWidget);
+    // «إضافة تحديث» is hidden: notes come with each shop server update.
+    expect(find.text('إضافة تحديث'), findsNothing);
   });
 
   test(
