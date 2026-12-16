@@ -6,8 +6,10 @@ import 'src/auto_lock.dart';
 import 'src/hub_prefs.dart';
 import 'src/security.dart';
 import 'src/github_usage.dart';
+import 'src/handoff_screen.dart';
 import 'src/tool_screens_3.dart';
 import 'src/tool_screens_4.dart';
+import 'src/tool_screens_5.dart';
 import 'src/config.dart';
 import 'src/home_screen.dart';
 import 'src/login_screen.dart';
@@ -28,7 +30,9 @@ Future<void> main() async {
   _pv = previewScreen == 'gallery'
       ? (Uri.base.queryParameters['p'] ?? 'home')
       : previewScreen;
+  // Dark is the default; «light…» previews show the light side.
   if (_pv.startsWith('dark')) HubPrefs.dark = true;
+  if (_pv.startsWith('light')) HubPrefs.dark = false;
   HubColors.apply(HubPrefs.dark);
   HubAuth? auth;
   if (previewScreen.isEmpty) {
@@ -61,6 +65,8 @@ class _HubAppState extends State<HubApp> {
   Widget build(BuildContext context) {
     final p = _pv.startsWith('dark')
         ? _pv.substring(4).replaceFirst('_', '')
+        : _pv.startsWith('light')
+        ? _pv.substring(5).replaceFirst('_', '')
         : _pv;
     return MaterialApp(
       key: ValueKey(_themeGen),
@@ -72,7 +78,9 @@ class _HubAppState extends State<HubApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: p == 'support'
+      home: p == 'crashes'
+          ? CrashReportsScreen(preview: previewCrashes())
+          : p == 'support'
           ? SupportInboxScreen(preview: previewSupport())
           : p == 'devices'
           ? DevicesScreen(preview: previewDevices())
@@ -135,6 +143,13 @@ class _HubAppState extends State<HubApp> {
               shops: [_previewShop, _previewShop2],
               preview: previewBilling,
             )
+          : p == 'broadcast'
+          ? BroadcastScreen(shops: [_previewShop, _previewShop2])
+          : p == 'handoff'
+          ? HandoffScreen(
+              shops: previewHandoffShops,
+              store: previewHandoffStore(),
+            )
           : p == 'notes'
           ? NotesScreen(
               shops: [_previewShop, _previewShop2],
@@ -158,7 +173,10 @@ class _HubAppState extends State<HubApp> {
           : _signedIn
           ? HomeScreen(
               hub: widget.auth?.db,
-              preview: [_previewShop],
+              preview: [_previewShop, _previewShop2],
+              initialSection: previewScreen.isEmpty
+                  ? null
+                  : int.tryParse(Uri.base.queryParameters['s'] ?? ''),
               onTheme: _retheme,
               onSignOut: () async {
                 await widget.auth?.signOut();
@@ -173,5 +191,20 @@ class _HubAppState extends State<HubApp> {
   }
 }
 
-final _previewShop = HubShop('dar_dahab', 'دار دهب', 'SY', '', '');
-final _previewShop2 = HubShop('test_shop', 'محل تجربة', 'SA', '', '');
+final _previewShop = HubShop(
+  'dar_dahab',
+  'دار دهب',
+  'SY',
+  '',
+  '',
+  city: 'دمشق',
+);
+final _previewShop2 = HubShop(
+  'test_shop',
+  'محل تجربة',
+  'SA',
+  '',
+  '',
+  city: 'الرياض',
+  pilot: true,
+);

@@ -15,9 +15,11 @@ class ToolFrame2 extends StatelessWidget {
   final Widget? action;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
-    ),
+    appBar: EmbeddedTool.of(context)
+        ? null
+        : AppBar(
+            title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
     body: Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 900),
@@ -97,6 +99,69 @@ Future<List<String>?> askForm(
 
 String dayOf(Object? v) => '${v ?? '—'}'.split('T').first;
 
+/// «سجّل دفعة» of one shop (hub `payments` + audit). True when saved.
+/// Same form and table as the «الدفعات والتذكير» tool.
+Future<bool> recordPayment(
+  BuildContext context,
+  SupabaseClient? hub,
+  HubShop s,
+  Map<String, dynamic>? bill,
+) async {
+  if (blockedByReadOnly(context)) return false;
+  final v = await askForm(
+    context,
+    'دفعة جديدة · ${s.name}',
+    ['المبلغ', 'العملة', 'ملاحظة (مثلاً: اشتراك كانون الثاني)'],
+    initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
+  );
+  final amount = double.tryParse(v?[0] ?? '');
+  if (v == null || amount == null || hub == null) return false;
+  await hub.from('payments').insert({
+    'shop_id': s.id,
+    'amount': amount,
+    'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
+    'period_note': v[2],
+  });
+  await hub.from('audit_log').insert({
+    'action': 'payment',
+    'shop_id': s.id,
+    'detail': {'amount': amount, 'currency': v[1]},
+  });
+  return true;
+}
+
+/// «موعد الدفعة» of one shop (hub `billing`). True when saved.
+Future<bool> editPaymentDue(
+  BuildContext context,
+  SupabaseClient? hub,
+  HubShop s,
+  Map<String, dynamic>? bill,
+) async {
+  if (blockedByReadOnly(context)) return false;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: DateTime.tryParse('${bill?['next_due']}') ?? DateTime.now(),
+    firstDate: DateTime(2025),
+    lastDate: DateTime(2035),
+  );
+  if (picked == null || !context.mounted) return false;
+  final v = await askForm(
+    context,
+    'المبلغ المعتاد · ${s.name}',
+    ['المبلغ', 'العملة'],
+    initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
+  );
+  if (v == null || hub == null) return false;
+  await hub.from('billing').upsert({
+    'shop_id': s.id,
+    'next_due': dayOf(picked.toIso8601String()),
+    'amount': double.tryParse(v[0]),
+    'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
+    'updated_at': DateTime.now().toUtc().toIso8601String(),
+  });
+  return true;
+}
+
 // ---------------------------------------------------------------- payments
 
 class PaymentsScreen extends StatefulWidget {
@@ -130,53 +195,15 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   }
 
   Future<void> _addPayment(HubShop s, Map<String, dynamic>? bill) async {
-    if (blockedByReadOnly(context)) return;
-    final v = await askForm(
-      context,
-      'دفعة جديدة · ${s.name}',
-      ['المبلغ', 'العملة', 'ملاحظة (مثلاً: اشتراك كانون الثاني)'],
-      initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
-    );
-    final amount = double.tryParse(v?[0] ?? '');
-    if (v == null || amount == null || widget.hub == null) return;
-    await widget.hub!.from('payments').insert({
-      'shop_id': s.id,
-      'amount': amount,
-      'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
-      'period_note': v[2],
-    });
-    await widget.hub!.from('audit_log').insert({
-      'action': 'payment',
-      'shop_id': s.id,
-      'detail': {'amount': amount, 'currency': v[1]},
-    });
-    setState(() => _f = _load());
+    if (await recordPayment(context, widget.hub, s, bill) && mounted) {
+      setState(() => _f = _load());
+    }
   }
 
   Future<void> _editDue(HubShop s, Map<String, dynamic>? bill) async {
-    if (blockedByReadOnly(context)) return;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.tryParse('${bill?['next_due']}') ?? DateTime.now(),
-      firstDate: DateTime(2025),
-      lastDate: DateTime(2035),
-    );
-    if (picked == null || !mounted) return;
-    final v = await askForm(
-      context,
-      'المبلغ المعتاد · ${s.name}',
-      ['المبلغ', 'العملة'],
-      initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
-    );
-    if (v == null || widget.hub == null) return;
-    await widget.hub!.from('billing').upsert({
-      'shop_id': s.id,
-      'next_due': dayOf(picked.toIso8601String()),
-      'amount': double.tryParse(v[0]),
-      'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
-    setState(() => _f = _load());
+    if (await editPaymentDue(context, widget.hub, s, bill) && mounted) {
+      setState(() => _f = _load());
+    }
   }
 
   @override

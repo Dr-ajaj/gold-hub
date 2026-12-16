@@ -1,0 +1,128 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config.dart';
+import 'hub_prefs.dart';
+import 'shop_link.dart';
+
+/// «ربط الإشعارات» (2026-12-15): connects a shop's server to the hub's
+/// `push` function, so the shop's notifications reach its devices.
+///
+/// The shop keeps the secret in its Vault (shop RPC admin_connect_hub_push);
+/// the hub keeps only its sha256 in `push_shop_keys`. The secret is never
+/// logged, printed or kept by the hub app.
+
+/// Address of the hub's push function, saved in the shop's Vault.
+const hubPushUrl = '$hubUrl/functions/v1/push';
+
+/// A new strong secret: 32 random bytes, base64url without padding.
+String newPushSecret([Random? rng]) {
+  final r = rng ?? Random.secure();
+  final bytes = List<int>.generate(32, (_) => r.nextInt(256));
+  return base64Url.encode(bytes).replaceAll('=', '');
+}
+
+/// sha256 hex of [secret], as the hub's push function checks it.
+String pushSecretHash(String secret) =>
+    sha256.convert(utf8.encode(secret)).toString();
+
+/// True when the shop server has no admin_connect_hub_push yet.
+bool isMissingShopFunction(Object e) {
+  if (e is! PostgrestException) return false;
+  if (e.code == 'PGRST202' || e.code == '42883') return true;
+  final m = e.message.toLowerCase();
+  return m.contains('admin_connect_hub_push') &&
+      (m.contains('could not find') || m.contains('does not exist'));
+}
+
+enum PushSetupStatus { done, needsShopUpdate, notConnected, failed }
+
+class PushSetupResult {
+  const PushSetupResult(this.status, this.shopName, [this.reason = '']);
+  final PushSetupStatus status;
+  final String shopName;
+  final String reason;
+
+  bool get ok => status == PushSetupStatus.done;
+
+  String get message => switch (status) {
+    PushSetupStatus.done => '«$shopName»: انربطت الإشعارات ✓',
+    PushSetupStatus.needsShopUpdate =>
+      '«$shopName»: تطبيق المحل بدو التحديث اللي بيضيف ربط الإشعارات',
+    PushSetupStatus.notConnected =>
+      '«$shopName»: لسا مو متصل بسيرفر المحل. اتصل فيه أول، وبعدين اكبس «ربط الإشعارات»',
+    PushSetupStatus.failed =>
+      '«$shopName»: ما زبط ربط الإشعارات${reason.isEmpty ? '' : ' ($reason)'}',
+  };
+}
+
+/// Connects [link]'s shop to the hub push. Never throws.
+///
+/// Order: the shop stores the new secret first; only then the hub saves its
+/// hash. So a shop without the RPC (or any shop-side failure) leaves the
+/// hub's key exactly as it was.
+Future<PushSetupResult> connectShopPush(
+  SupabaseClient hub,
+  ShopLink link, {
+  Random? rng,
+}) async {
+  final name = link.shop.name;
+  if (HubPrefs.readOnly) {
+    return PushSetupResult(PushSetupStatus.failed, name, 'وضع قراءة بس');
+  }
+  try {
+    if (!link.connected && !await link.restore()) {
+      return PushSetupResult(PushSetupStatus.notConnected, name);
+    }
+  } catch (_) {
+    return PushSetupResult(PushSetupStatus.notConnected, name);
+  }
+  final secret = newPushSecret(rng);
+  try {
+    await link.connectHubPush(
+      url: hubPushUrl,
+      secret: secret,
+      shopId: link.shop.id,
+    );
+  } catch (e) {
+    if (isMissingShopFunction(e)) {
+      return PushSetupResult(PushSetupStatus.needsShopUpdate, name);
+    }
+    return PushSetupResult(PushSetupStatus.failed, name, shopError(e));
+  }
+  try {
+    await hub.from('push_shop_keys').upsert({
+      'shop_id': link.shop.id,
+      'secret_hash': pushSecretHash(secret),
+    });
+  } catch (_) {
+    return PushSetupResult(
+      PushSetupStatus.failed,
+      name,
+      'المحل أخد المفتاح بس القاعدة ما حفظتو، اكبس «ربط الإشعارات» كمان مرة',
+    );
+  }
+  return PushSetupResult(PushSetupStatus.done, name);
+}
+
+/// Right after «محل جديد بكبسة» saves a shop. Never throws.
+Future<PushSetupResult> connectNewShopPush(
+  SupabaseClient hub, {
+  required String id,
+  required String name,
+  required String country,
+  required String url,
+  required String key,
+}) async {
+  try {
+    return await connectShopPush(
+      hub,
+      ShopLink(HubShop(id, name, country, url, key), hub),
+    );
+  } catch (_) {
+    return PushSetupResult(PushSetupStatus.failed, name);
+  }
+}

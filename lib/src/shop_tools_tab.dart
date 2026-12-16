@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'shell/ui.dart';
+import 'shop_link.dart';
 import 'theme.dart';
-import 'widgets.dart';
+import 'widgets.dart' show PillTag;
 
-/// «الأدوات» of one shop (decision 2026-12-14): every extra tool with its
-/// state for this shop, the shop's plan, and the update type of its app.
+/// Plan, tools and update type of one shop (decision 2026-12-14, dense look
+/// 2026-12-15): the plan as three segments, every extra tool as a row with
+/// a small switch, and the update type of its app.
 ///
-/// A closed tool still shows in the shop app with a small lock; «افتحها» /
-/// «اقفلها» override the plan, «حسب الخطة» goes back to the plan.
+/// A closed tool still shows in the shop app with a small lock. The switch
+/// overrides the plan for this shop (on / off) and the row shows «مخصّص»;
+/// tapping it goes back to the plan (auto). The switches come in two
+/// groups, «الأدوات» and «الأسعار والإعدادات» (with «عدد الموظفين»).
 class ShopToolsTab extends StatelessWidget {
   const ShopToolsTab({
     super.key,
@@ -19,6 +24,14 @@ class ShopToolsTab extends StatelessWidget {
     required this.onSetFeature,
     required this.onSetPlan,
     required this.onSetUpdate,
+    this.parts = const {
+      ShopToolsPart.plan,
+      ShopToolsPart.tools,
+      ShopToolsPart.update,
+    },
+    this.embedded = false,
+    this.staffLimit,
+    this.onSetStaffLimit,
   });
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
@@ -35,201 +48,487 @@ class ShopToolsTab extends StatelessWidget {
   /// true = big (locks older builds), false = small (update dot only).
   final void Function(bool big) onSetUpdate;
 
+  /// The plans the developer can pick (v146).
   static const plans = [
     ('trial', 'تجربة'),
-    ('monthly', 'شهري'),
-    ('annual', 'سنوي'),
-    ('permanent', 'دائم'),
+    ('basic', 'عادية'),
+    ('full', 'كاملة'),
   ];
+
+  /// Older saved values still shown with their tier (v145).
+  static const legacyPlans = {
+    'monthly': 'basic',
+    'annual': 'full',
+    'permanent': 'full',
+  };
+
+  /// Arabic name of a saved plan value, old values included.
+  static String? planName(String? plan) {
+    final p = legacyPlans[plan] ?? plan;
+    return plans.where((e) => e.$1 == p).map((e) => e.$2).firstOrNull;
+  }
+
+  /// Which parts to show (the shop page puts the plan and the tools in
+  /// «الاشتراك» and the update type in «أكتر»).
+  final Set<ShopToolsPart> parts;
+
+  /// True: a plain column for a page that already scrolls.
+  final bool embedded;
+
+  /// «عدد الموظفين» (admin_staff_limit); null = not loaded, row hidden.
+  final StaffLimit? staffLimit;
+
+  /// Saves the staff limit (null = no limit).
+  final void Function(int? limit)? onSetStaffLimit;
+
+  /// Keys of the «الأسعار والإعدادات» group, in order; every other key
+  /// (unknown future ones too) goes under «الأدوات».
+  static const settingsKeys = ['auto_prices', 'settings_tools'];
+
+  /// Reads the staff limit without throwing: an older shop server without
+  /// the function gives [StaffLimit.missing], any other failure null.
+  static Future<StaffLimit?> loadStaffLimit(ShopLink l, String shopId) async {
+    try {
+      return StaffLimit.value(await l.staffLimit(shopId));
+    } catch (e) {
+      return isMissingRpc(e) ? const StaffLimit.missing() : null;
+    }
+  }
+
+  /// What each plan gives (trial keeps the older line).
+  static String planSummary(String? plan) => switch (plan) {
+    'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة',
+    'full' => 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد',
+    _ => 'الأدوات مقفولة إلا يلي بتفتحها',
+  };
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.all(20),
-      children: [
-        _toolsPanel(),
-        SizedBox(height: 16),
-        _planPanel(),
-        SizedBox(height: 16),
-        _updatePanel(),
-      ],
-    );
+    final children = [
+      if (parts.contains(ShopToolsPart.plan)) _planPanel(),
+      if (parts.contains(ShopToolsPart.tools)) Builder(builder: _toolsPanel),
+      if (parts.contains(ShopToolsPart.update)) _updatePanel(),
+    ];
+    return embedded
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          )
+        : ListView(padding: EdgeInsets.all(16), children: children);
   }
 
-  Widget _title(String t, {Widget? trailing}) => Row(
-    children: [
-      Expanded(child: Text(t, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-      if (trailing != null) ...[SizedBox(width: 8), trailing],
-    ],
-  );
+  /// Tool open for this shop by its plan alone (server's `full` flag).
+  bool _byPlan(Map<String, dynamic> f) =>
+      features?['full'] == true && f['full_plan'] != false;
 
-  Widget _muted(String t) => Padding(
-    padding: EdgeInsets.only(top: 6),
-    child: Text(t, style: TextStyle(color: HubColors.label, fontSize: 13, height: 1.6)),
-  );
-
-  Widget _toolsPanel() {
+  Widget _toolsPanel(BuildContext context) {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
         (f as Map).cast<String, dynamic>(),
     ];
-    return Panel(
+    final open = list.where(_effective).length;
+    final custom = [
+      for (final f in list)
+        if (((f['state'] as String?) ?? 'auto') != 'auto') f['key'] as String,
+    ];
+    final tools = list.where((f) => !settingsKeys.contains(f['key'])).toList();
+    final settings = [
+      for (final k in settingsKeys) ...list.where((f) => f['key'] == k),
+    ];
+    final staff = staffLimit == null ? null : _staffRow(context, staffLimit!);
+    return Sec(
       key: ValueKey('toolsPanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('الأدوات'),
-          _muted('المقفولة بتبيّن بالتطبيق بقفل صغير. «حسب الخطة» بيمشي على خطة المحل.'),
-          if (featuresError != null) ...[
-            SizedBox(height: 12),
-            Text(featuresError!, style: TextStyle(color: HubColors.danger)),
-          ] else if (features == null) ...[
-            SizedBox(height: 12),
-            Center(child: CircularProgressIndicator()),
-          ] else
-            for (final f in list) _toolRow(f),
+      title: 'الأدوات',
+      note: features == null ? null : '$open من ${list.length} مفتوحة',
+      end: features == null || custom.isEmpty
+          ? null
+          : Padding(
+              padding: EdgeInsetsDirectional.only(start: 8),
+              child: ActText(
+                'رجّع كلشي للخطة',
+                key: ValueKey('resetAll'),
+                onTap: busy
+                    ? null
+                    : () {
+                        for (final k in custom) {
+                          onSetFeature(k, 'auto');
+                        }
+                      },
+              ),
+            ),
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Text('البيع والشراء دايماً شغّالين', style: mutedStyle),
+        ),
+        if (featuresError != null)
+          DRow(
+            title: featuresError!,
+            titleStyle: TextStyle(color: HubColors.danger, fontSize: 13),
+          )
+        else if (features == null)
+          Padding(
+            padding: EdgeInsets.all(14),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (tools.isNotEmpty) ...[
+          _groupHead('group_tools', 'الأدوات'),
+          for (final f in tools) _toolRow(f),
         ],
-      ),
+        if (features != null && featuresError == null && settings.isNotEmpty ||
+            staff != null) ...[
+          _groupHead('group_settings', 'الأسعار والإعدادات'),
+          if (features != null && featuresError == null)
+            for (final f in settings) _toolRow(f),
+          ?staff,
+        ],
+      ],
     );
   }
+
+  /// Small heading of a group of switches.
+  Widget _groupHead(String key, String title) => Padding(
+    key: ValueKey(key),
+    padding: EdgeInsets.fromLTRB(13, 8, 13, 6),
+    child: Text(title, style: mutedStyle.copyWith(fontWeight: FontWeight.w600)),
+  );
+
+  /// «عدد الموظفين»: the limit and a sheet to change it, or a muted line
+  /// when the shop server has no admin_staff_limit yet.
+  Widget _staffRow(BuildContext context, StaffLimit s) {
+    if (s.missing) {
+      return DRow(
+        key: ValueKey('staffLimit'),
+        title: 'عدد الموظفين',
+        titleStyle: TextStyle(fontSize: 13.5, color: HubColors.label),
+        sub: 'بدها تحديث سيرفر المحل',
+      );
+    }
+    final set = onSetStaffLimit;
+    return DRow(
+      key: ValueKey('staffLimit'),
+      title: 'عدد الموظفين',
+      end: [EndNote(staffLimitText(s.limit))],
+      onTap: busy || set == null
+          ? null
+          : () async {
+              final r = await staffLimitSheet(context, s.limit);
+              if (r != null && r.$1 != s.limit) set(r.$1);
+            },
+    );
+  }
+
+  /// What the switch shows: the override, else the plan.
+  bool _effective(Map<String, dynamic> f) =>
+      switch ((f['state'] as String?) ?? 'auto') {
+        'on' => true,
+        'off' => false,
+        _ => _byPlan(f),
+      };
 
   Widget _toolRow(Map<String, dynamic> f) {
     final key = f['key'] as String;
     final state = (f['state'] as String?) ?? 'auto';
-    final open = f['open'] == true;
     final released = f['released'] != false;
-    final byPlan = features?['full'] == true && f['full_plan'] != false;
+    final on = _effective(f);
+    final title = (f['title_ar'] as String?) ?? key;
     return Padding(
       key: ValueKey('tool_$key'),
-      padding: EdgeInsets.only(top: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  (f['title_ar'] as String?) ?? key,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 13.5)),
+                if (state == 'auto' || !released)
+                  Text(
+                    [
+                      if (state == 'auto') 'حسب الخطة',
+                      if (!released) 'لسا عم تنبنى',
+                    ].join(' · '),
+                    style: mutedStyle,
+                  ),
+              ],
+            ),
+          ),
+          if (state != 'auto') ...[
+            SizedBox(width: 8),
+            InkWell(
+              key: ValueKey('reset_$key'),
+              borderRadius: BorderRadius.circular(999),
+              onTap: busy ? null : () => onSetFeature(key, 'auto'),
+              child: Tooltip(
+                message: 'رجّعها للخطة',
+                child: PillTag('مخصّص', color: HubColors.sand),
               ),
-              if (!released)
-                PillTag('لسا عم تنبنى')
-              else
-                PillTag(
-                  open ? 'مفتوحة' : 'مقفولة',
-                  filled: true,
-                  color: open ? HubColors.sage : HubColors.outline,
-                ),
-            ],
+            ),
+          ],
+          SizedBox(width: 10),
+          MiniSwitch(
+            key: ValueKey('switch_$key'),
+            label: title,
+            value: on,
+            onChanged: busy || features == null
+                ? null
+                : (v) => onSetFeature(key, v ? 'on' : 'off'),
           ),
-          SizedBox(height: 8),
-          _Seg(
-            options: [
-              ('auto', 'حسب الخطة · ${byPlan ? 'مفتوحة' : 'مقفولة'}'),
-              ('on', 'افتحها'),
-              ('off', 'اقفلها'),
-            ],
-            selected: state,
-            enabled: !busy,
-            onTap: (s) => onSetFeature(key, s),
-          ),
-          if (!released) _muted('بتشتغل عالمحل أول ما تنزل بتحديث.'),
         ],
       ),
     );
   }
 
   Widget _planPanel() {
-    final plan = features?['plan'] as String?;
-    return Panel(
+    final saved = features?['plan'] as String?;
+    final plan = legacyPlans[saved] ?? saved;
+    return Sec(
       key: ValueKey('planPanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('الخطة'),
-          _muted('السنوي والدائم بيفتحوا كل الأدوات تلقائي. التجربة والشهري مقفولة لحد ما تفتحها.'),
-          SizedBox(height: 12),
-          _Seg(
-            options: plans,
-            selected: plan ?? '',
-            enabled: !busy && features != null,
-            onTap: (p) => onSetPlan(p),
+      title: 'الخطة',
+      children: [
+        Padding(
+          padding: EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegBar(
+                keyPrefix: 'plan',
+                options: plans,
+                selected: plan ?? '',
+                enabled: !busy && features != null,
+                onTap: (p) => onSetPlan(p),
+              ),
+              if (features != null) ...[
+                SizedBox(height: 8),
+                Text(
+                  planSummary(plan),
+                  key: ValueKey('planSummary'),
+                  style: mutedStyle.copyWith(height: 1.5),
+                ),
+              ],
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _updatePanel() {
     final big = minBuild != null && latestBuild > 0 && minBuild! >= latestBuild;
-    return Panel(
+    return Sec(
       key: ValueKey('updatePanel'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title(
-            'نوع التحديث لهالتطبيق',
-            trailing: latestBuild > 0 ? PillTag('آخر نسخة: $latestBuild') : null,
+      title: 'نوع التحديث',
+      note: latestBuild > 0 ? 'آخر نسخة $latestBuild' : null,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(13, 10, 13, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'صغير: بيطلعلهم تنبيه وبيكمّلوا شغلهم. '
+                'كبير: النسخ الأقدم بتتسكّر لحد ما تحدّث.',
+                style: mutedStyle.copyWith(height: 1.5),
+              ),
+              SizedBox(height: 10),
+              if (minBuild == null || latestBuild == 0)
+                Text(
+                  minBuild == null
+                      ? 'ما قدرت إقرا إعداد التحديث من السيرفر.'
+                      : 'ما قدرت إقرا آخر نسخة منشورة.',
+                  style: TextStyle(color: HubColors.label, fontSize: 13),
+                )
+              else
+                SegBar(
+                  keyPrefix: 'update',
+                  options: const [('small', 'صغير'), ('big', 'كبير')],
+                  selected: big ? 'big' : 'small',
+                  enabled: !busy,
+                  onTap: (s) => onSetUpdate(s == 'big'),
+                ),
+            ],
           ),
-          _muted(
-            'كبير: النسخ الأقدم بتتسكّر لحد ما تحدّث. '
-            'صغير: بيطلعلهم تنبيه وبيكمّلوا شغلهم.',
-          ),
-          SizedBox(height: 12),
-          if (minBuild == null || latestBuild == 0)
-            Text(
-              minBuild == null ? 'ما قدرت إقرا إعداد التحديث من السيرفر.' : 'ما قدرت إقرا آخر نسخة منشورة.',
-              style: TextStyle(color: HubColors.label),
-            )
-          else
-            _Seg(
-              options: const [('big', 'كبير'), ('small', 'صغير')],
-              selected: big ? 'big' : 'small',
-              enabled: !busy,
-              onTap: (s) => onSetUpdate(s == 'big'),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Compact oval segmented row (wraps on narrow screens).
-class _Seg extends StatelessWidget {
-  const _Seg({required this.options, required this.selected, required this.onTap, this.enabled = true});
-  final List<(String, String)> options;
-  final String selected;
-  final ValueChanged<String> onTap;
-  final bool enabled;
+/// Parts of [ShopToolsTab].
+enum ShopToolsPart { plan, tools, update }
+
+/// «عدد الموظفين» of a shop as read from its server.
+class StaffLimit {
+  /// [limit] null = no limit.
+  const StaffLimit.value(this.limit) : missing = false;
+
+  /// The shop server has no admin_staff_limit yet.
+  const StaffLimit.missing() : limit = null, missing = true;
+
+  final int? limit;
+  final bool missing;
+}
+
+/// «بلا حد» or «N موظف».
+String staffLimitText(int? limit) => limit == null ? 'بلا حد' : '$limit موظف';
+
+/// Tiny sheet: a number stepper and «بلا حد». Returns the new limit as a
+/// record (null inside = no limit), or null when cancelled.
+Future<(int?,)?> staffLimitSheet(BuildContext context, int? current) =>
+    showModalBottomSheet<(int?,)>(
+      context: context,
+      backgroundColor: HubColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: HubColors.edge),
+      ),
+      builder: (_) => _StaffLimitSheet(current),
+    );
+
+class _StaffLimitSheet extends StatefulWidget {
+  const _StaffLimitSheet(this.current);
+  final int? current;
+  @override
+  State<_StaffLimitSheet> createState() => _StaffLimitSheetState();
+}
+
+class _StaffLimitSheetState extends State<_StaffLimitSheet> {
+  late int _n = widget.current ?? 1;
+  late bool _none = widget.current == null;
+
+  Widget _step(String key, IconData icon, VoidCallback? onTap) => Material(
+    color: Colors.transparent,
+    shape: CircleBorder(side: BorderSide(color: HubColors.edge)),
+    child: InkWell(
+      key: ValueKey(key),
+      customBorder: CircleBorder(),
+      onTap: onTap,
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Icon(
+          icon,
+          size: 18,
+          color: onTap == null ? HubColors.label : HubColors.text,
+        ),
+      ),
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final (v, label) in options)
-        InkWell(
-          key: ValueKey('seg_$v'),
-          borderRadius: BorderRadius.circular(999),
-          onTap: enabled && v != selected ? () => onTap(v) : null,
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(
-              color: v == selected ? HubColors.line : null,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: v == selected ? HubColors.line : HubColors.outline, width: 1.4),
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 520),
+        child: Column(
+          key: ValueKey('staffLimitSheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'عدد الموظفين',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: v == selected ? HubColors.onSand : HubColors.text,
-                fontWeight: FontWeight.w500,
+            SizedBox(height: 10),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                border: Border.all(color: HubColors.edge),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'الحد',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: _none ? HubColors.label : null,
+                            ),
+                          ),
+                        ),
+                        _step(
+                          'staffMinus',
+                          Icons.remove,
+                          _none || _n <= 1 ? null : () => setState(() => _n--),
+                        ),
+                        SizedBox(
+                          width: 44,
+                          child: Text(
+                            '$_n',
+                            key: ValueKey('staffCount'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: tabular,
+                              color: _none ? HubColors.label : null,
+                            ),
+                          ),
+                        ),
+                        _step(
+                          'staffPlus',
+                          Icons.add,
+                          _none ? null : () => setState(() => _n++),
+                        ),
+                      ],
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: HubColors.edge)),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'بلا حد',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                          ),
+                          MiniSwitch(
+                            key: ValueKey('staffNoLimit'),
+                            label: 'بلا حد',
+                            value: _none,
+                            onChanged: (v) => setState(() => _none = v),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+            SizedBox(height: 12),
+            FilledButton(
+              key: ValueKey('staffSave'),
+              onPressed: () => Navigator.pop(context, (_none ? null : _n,)),
+              child: Text('حفظ'),
+            ),
+            SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('إلغاء'),
+            ),
+          ],
         ),
-    ],
+      ),
+    ),
   );
 }

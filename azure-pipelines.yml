@@ -1,0 +1,84 @@
+# «قاعدة البيانات» release builds on Azure Pipelines (free tier: 1,800
+# min/month, separate from GitHub Actions). Order agreed: Azure first, then
+# GitHub, then the Claude session. Manual only: «Run pipeline» → choose the
+# platforms. Artifacts android / windows / web are published to the site
+# from the session. Secret variable to set in Azure: ANDROID_KEY_SEED.
+trigger: none
+pr: none
+
+parameters:
+  - name: android
+    displayName: Android (APK)
+    type: boolean
+    default: true
+  - name: windows
+    displayName: Windows
+    type: boolean
+    default: true
+  - name: web
+    displayName: Web (PWA)
+    type: boolean
+    default: true
+
+variables:
+  NAME: qaedat-albayanat
+
+jobs:
+  - ${{ if eq(parameters.android, true) }}:
+    - job: android
+      pool: { vmImage: ubuntu-latest }
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - bash: |
+            set -e
+            export ANDROID_KEY_SEED="$SEED"
+            if [ -z "$ANDROID_KEY_SEED" ]; then echo "##vso[task.logissue type=error]ANDROID_KEY_SEED is missing"; exit 1; fi
+            python3 -m pip install --quiet cryptography
+            python3 tool/derive_android_key.py "$(Agent.TempDirectory)"
+            flutter build apk --release
+            mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/$(NAME)-$(VERSION).apk"
+          env:
+            SEED: $(ANDROID_KEY_SEED)
+          displayName: Build signed APK
+        - publish: out
+          artifact: android
+
+  - ${{ if eq(parameters.web, true) }}:
+    - job: web
+      pool: { vmImage: ubuntu-latest }
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - bash: |
+            set -e
+            flutter build web --release --no-web-resources-cdn --pwa-strategy=none --base-href /h-7xurd54edw/app/
+            find build/web -name '*.map' -delete
+          displayName: Build web
+        - publish: build/web
+          artifact: web
+
+  - ${{ if eq(parameters.windows, true) }}:
+    - job: windows
+      pool: { vmImage: windows-latest }
+      timeoutInMinutes: 45
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - pwsh: |
+            flutter build windows --release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            New-Item -ItemType Directory -Force -Path out | Out-Null
+            $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+            Compress-Archive -Path "$dir\*" -DestinationPath "out/$(NAME)-$(VERSION)-windows.zip" -Force
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+            $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+            & $iscc "/DAppName=Qaedat Albayanat" "/DAppVersion=$(VERSION)" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$(NAME)-$(VERSION)-setup" "/DAppId=goldhub" distribution/windows/installer.iss
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          displayName: Build Windows + installer
+        - publish: out
+          artifact: windows

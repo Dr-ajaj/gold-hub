@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
+import 'push.dart';
 import 'insights.dart';
 import 'tool_screens_2.dart';
 import 'shop_link.dart';
@@ -22,9 +23,11 @@ class _ToolFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = ListView(padding: EdgeInsets.all(20), children: children);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
-      ),
+      appBar: EmbeddedTool.of(context)
+          ? null
+          : AppBar(
+              title: Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 900),
@@ -413,12 +416,28 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   final _msg = TextEditingController();
   bool _busy = false;
   String? _result;
-  bool _pilotOnly = false;
+
+  /// 0 = all shops, 1 = pilot shops, 2+ = one shop (widget.shops[i - 2]).
+  int _scope = 0;
+
+  /// «إشعار للموبايل»: off = the change shows inside the apps only.
+  bool _notify = false;
   List<Map<String, dynamic>> _templates = const [];
   List<HubShop> get _targets => [
     for (final s in widget.shops)
-      if (!_pilotOnly || s.pilot) s,
+      if (_scope == 0 ||
+          (_scope == 1 && s.pilot) ||
+          (_scope >= 2 && widget.shops[_scope - 2].id == s.id))
+        s,
   ];
+
+  /// Who the buttons act on, for labels and confirmations.
+  String get _who => _scope >= 2
+      ? widget.shops[_scope - 2].name
+      : _scope == 1
+      ? 'محلات التجربة'
+      : 'كل المحلات';
+  String get _forAll => _scope >= 2 ? '' : ' للكل';
 
   @override
   void initState() {
@@ -440,8 +459,9 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   Future<void> _all(
     String title,
     String body,
-    Future<void> Function(ShopLink l, String shopId) act,
-  ) async {
+    Future<void> Function(ShopLink l, String shopId) act, {
+    (String, String)? push,
+  }) async {
     if (blockedByReadOnly(context)) return;
     if (widget.hub == null) return;
     if (!await confirmDialog(context, title, body)) return;
@@ -449,7 +469,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _busy = true;
       _result = null;
     });
-    var ok = 0, skipped = 0;
+    var ok = 0, skipped = 0, phones = 0;
+    final noDevices = <String>[];
     for (final l in await _links(widget.hub!, _targets)) {
       try {
         if (!await l.restore()) {
@@ -463,6 +484,22 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         }
         await act(l, '$id');
         ok++;
+        if (_notify && push != null) {
+          final tokens = await l.pushTokens('$id');
+          if (tokens.isEmpty) noDevices.add(l.shop.name);
+          if (tokens.isNotEmpty) {
+            try {
+              final (sent, _) = await HubPush.send(
+                widget.hub!,
+                tokens: tokens,
+                title: push.$1,
+                text: push.$2,
+                shop: l.shop.id,
+              );
+              phones += sent;
+            } catch (_) {}
+          }
+        }
       } catch (_) {
         skipped++;
       }
@@ -471,7 +508,9 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       setState(() {
         _busy = false;
         _result =
-            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}';
+            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}'
+            '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}'
+            '${noDevices.isEmpty ? '' : '\n${noDevices.join('، ')}: ما في ولا جهاز مفعّل للإشعارات'}';
       });
     }
   }
@@ -517,9 +556,21 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       Padding(
         padding: EdgeInsets.only(bottom: 14),
         child: PillTabs(
-          labels: ['كل المحلات', 'محلات التجربة بس'],
-          index: _pilotOnly ? 1 : 0,
-          onTap: (i) => setState(() => _pilotOnly = i == 1),
+          labels: [
+            'كل المحلات',
+            'محلات التجربة بس',
+            for (final s in widget.shops) s.name,
+          ],
+          index: _scope,
+          onTap: (i) => setState(() => _scope = i),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.only(bottom: 14),
+        child: PillTabs(
+          labels: ['بالتطبيق بس', 'بالتطبيق + إشعار للموبايل'],
+          index: _notify ? 1 : 0,
+          onTap: (i) => setState(() => _notify = i == 1),
         ),
       ),
       _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
@@ -562,11 +613,12 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'ابعت للكل؟',
-                    'الرسالة رح توصل لكل المحلات.',
+                    'ابعت ل$_who؟',
+                    'الرسالة رح توصل ل$_who.',
                     (l, id) => l.setOwnerMessage(id, _msg.text),
+                    push: ('رسالة جديدة', _msg.text),
                   ),
-            child: Text('ابعت للكل'),
+            child: Text('ابعت$_forAll'),
           ),
           OutlinePill(
             'امسح الرسالة',
@@ -574,7 +626,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ? null
                 : () => _all(
                     'امسح الرسالة؟',
-                    'رح تنمسح الرسالة من كل المحلات.',
+                    'رح تنمسح الرسالة من $_who.',
                     (l, id) => l.setOwnerMessage(id, ''),
                   ),
           ),
@@ -586,19 +638,20 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'شغّل الثيم للكل؟',
-                    'الثيم الشتوي رح يشتغل بكل المحلات.',
+                    'شغّل الثيم ل$_who؟',
+                    'الثيم الشتوي رح يشتغل ب$_who.',
                     (l, id) => l.setTheme(id, 'winter'),
+                    push: ('شكل جديد للتطبيق', 'اشتغل الثيم الشتوي ❄️'),
                   ),
-            child: Text('شغّل للكل'),
+            child: Text('شغّل$_forAll'),
           ),
           OutlinePill(
-            'طفّي للكل',
+            'طفّي$_forAll',
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'طفّي الثيم للكل؟',
-                    'رح يرجع الشكل العادي بكل المحلات.',
+                    'طفّي الثيم ل$_who؟',
+                    'رح يرجع الشكل العادي ب$_who.',
                     (l, id) => l.setTheme(id, null),
                   ),
           ),
@@ -607,25 +660,27 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _section('إقفال طوارئ', 'بيوقّف كل المحلات مؤقتاً لحتى ترجع تشغّلها.', [
         _pair(
           OutlinePill(
-            'وقّف الكل',
+            _scope >= 2 ? 'وقّف المحل' : 'وقّف الكل',
             danger: true,
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'وقّف كل المحلات؟',
+                    'وقّف $_who؟',
                     'ولا محل رح يقدر يشتغل لحتى ترجع تشغّلهن.',
                     (l, id) => l.setPaused(id, true),
+                    push: ('إيقاف مؤقت', 'التطبيق متوقف مؤقتاً'),
                   ),
           ),
           FilledButton(
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'شغّل كل المحلات؟',
+                    'شغّل $_who؟',
                     'رح يرجع كل محل يشتغل عادي.',
                     (l, id) => l.setPaused(id, false),
+                    push: ('رجع التطبيق يشتغل', 'فيك تكمّل شغلك عادي'),
                   ),
-            child: Text('شغّل الكل'),
+            child: Text(_scope >= 2 ? 'شغّل المحل' : 'شغّل الكل'),
           ),
         ),
       ]),

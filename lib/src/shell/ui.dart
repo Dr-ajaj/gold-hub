@@ -1,0 +1,751 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+
+/// Building blocks of the dense admin look (approved preview «hub-simple»,
+/// 2026-12-15): flat panels with thin edges, compact rows and tables, small
+/// text actions. No gradients, no shadows. Sizes follow the preview.
+
+TextStyle get mutedStyle =>
+    TextStyle(color: HubColors.label, fontSize: 12, fontFeatures: tabular);
+
+/// Page title (+ end widget) and the muted meta line under it.
+class PageHead extends StatelessWidget {
+  const PageHead(
+    this.title, {
+    super.key,
+    this.meta = '',
+    this.end,
+    this.leading,
+  });
+  final String title;
+  final String meta;
+  final Widget? end;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 38,
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, SizedBox(width: 10)],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (end != null) ...[SizedBox(width: 10), end!],
+            ],
+          ),
+        ),
+        if (meta.isNotEmpty)
+          Text(meta, style: mutedStyle.copyWith(fontSize: 12.5)),
+      ],
+    ),
+  );
+}
+
+/// Round back button (the preview's `.back`): arrow follows the text side.
+class BackCircle extends StatelessWidget {
+  const BackCircle({super.key, required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    shape: CircleBorder(side: BorderSide(color: HubColors.edge)),
+    child: InkWell(
+      key: ValueKey('back'),
+      customBorder: CircleBorder(),
+      onTap: onTap,
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Icon(Icons.arrow_back, size: 18, color: HubColors.text),
+      ),
+    ),
+  );
+}
+
+/// A panel section (the preview's `.sec`): optional head row with a title
+/// and a muted note or an action on the end, then rows separated by lines.
+class Sec extends StatelessWidget {
+  const Sec({
+    super.key,
+    this.title,
+    this.note,
+    this.end,
+    required this.children,
+    this.margin = const EdgeInsets.only(bottom: 14),
+  });
+  final String? title;
+  final String? note;
+  final Widget? end;
+  final List<Widget> children;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: margin,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: HubColors.card,
+      border: Border.all(color: HubColors.edge),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Container(
+            constraints: BoxConstraints(minHeight: 42),
+            padding: EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+            decoration: children.isEmpty
+                ? null
+                : BoxDecoration(
+                    border: Border(bottom: BorderSide(color: HubColors.edge)),
+                  ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title!,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (note != null) Text(note!, style: mutedStyle),
+                ?end,
+              ],
+            ),
+          ),
+        for (var i = 0; i < children.length; i++)
+          i == 0
+              ? children[i]
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: HubColors.edge)),
+                  ),
+                  child: children[i],
+                ),
+      ],
+    ),
+  );
+}
+
+/// Small status dot (7 px).
+class Dot extends StatelessWidget {
+  const Dot(this.color, {super.key});
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(
+      color: color ?? HubColors.label,
+      shape: BoxShape.circle,
+    ),
+  );
+}
+
+/// One compact row (the preview's `.r`): dot, title + muted sub line, and
+/// things on the end. Tapping the row runs [onTap].
+class DRow extends StatelessWidget {
+  const DRow({
+    super.key,
+    required this.title,
+    this.sub,
+    this.subColor,
+    this.dot,
+    this.end = const [],
+    this.onTap,
+    this.titleStyle,
+    this.ltrTitle = false,
+  });
+  final String title;
+  final String? sub;
+  final Color? subColor;
+
+  /// Colour of the dot; null = no dot.
+  final Color? dot;
+  final List<Widget> end;
+  final VoidCallback? onTap;
+  final TextStyle? titleStyle;
+
+  /// E-mails and codes read left to right.
+  final bool ltrTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Padding(
+      padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: 26),
+        child: Row(
+          children: [
+            if (dot != null) ...[Dot(dot), SizedBox(width: 10)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    textDirection: ltrTitle ? TextDirection.ltr : null,
+                    style:
+                        titleStyle ?? TextStyle(fontSize: 13.5, height: 1.35),
+                  ),
+                  if (sub != null && sub!.isNotEmpty)
+                    Text(
+                      sub!,
+                      style: mutedStyle.copyWith(
+                        color: subColor ?? HubColors.label,
+                        height: 1.35,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (final e in end) ...[SizedBox(width: 8), e],
+          ],
+        ),
+      ),
+    );
+    return onTap == null ? body : InkWell(onTap: onTap, child: body);
+  }
+}
+
+/// Small text action in the accent colour (the preview's `.act`).
+class ActText extends StatelessWidget {
+  const ActText(this.text, {super.key, required this.onTap, this.color});
+  final String text;
+  final VoidCallback? onTap;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: onTap == null ? HubColors.label : (color ?? HubColors.sand),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Muted text on the end of a row (times, counts).
+class EndNote extends StatelessWidget {
+  const EndNote(this.text, {super.key, this.color});
+  final String text;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: mutedStyle.copyWith(color: color ?? HubColors.label));
+}
+
+/// 2×2 (or 4×1) grid of figures inside one panel (the preview's `.kpi`).
+class KpiGrid extends StatelessWidget {
+  const KpiGrid(this.items, {super.key, this.cols = 2});
+
+  /// (label, value, note, note colour).
+  final List<(String, String, String, Color?)> items;
+  final int cols;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var r = 0; r < items.length; r += cols) {
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = r; i < r + cols; i++)
+                Expanded(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                    decoration: BoxDecoration(
+                      border: BorderDirectional(
+                        top: r == 0
+                            ? BorderSide.none
+                            : BorderSide(color: HubColors.edge),
+                        end: i == r + cols - 1
+                            ? BorderSide.none
+                            : BorderSide(color: HubColors.edge),
+                      ),
+                    ),
+                    child: i < items.length ? _cell(items[i]) : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Container(
+      margin: EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: HubColors.card,
+        border: Border.all(color: HubColors.edge),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(children: rows),
+    );
+  }
+
+  Widget _cell((String, String, String, Color?) k) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        k.$1,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: mutedStyle,
+      ),
+      SizedBox(height: 2),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            k.$2,
+            style: TextStyle(
+              fontSize: 20,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              fontFeatures: tabular,
+            ),
+          ),
+          SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              k.$3,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mutedStyle.copyWith(color: k.$4 ?? HubColors.label),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Compact table (the preview's `.tbl`): a muted head row, then rows with
+/// thin lines; [flex] sets the column widths. Tapping a row runs its tap.
+class HubTable extends StatelessWidget {
+  const HubTable({
+    super.key,
+    required this.head,
+    required this.rows,
+    this.flex,
+    this.selected,
+  });
+  final List<String> head;
+
+  /// (key, cells, onTap).
+  final List<(Key?, List<Widget>, VoidCallback?)> rows;
+  final List<int>? flex;
+
+  /// Index of a highlighted row (master-detail).
+  final int? selected;
+
+  Widget _line(List<Widget> cells, {bool headRow = false}) => Row(
+    children: [
+      for (var i = 0; i < cells.length; i++)
+        Expanded(
+          flex: flex == null ? 1 : flex![i],
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: cells[i],
+          ),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        padding: EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: HubColors.edge)),
+        ),
+        child: _line([
+          for (final h in head)
+            Text(
+              h,
+              style: mutedStyle.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+        ], headRow: true),
+      ),
+      for (var i = 0; i < rows.length; i++)
+        Material(
+          key: rows[i].$1,
+          color: selected == i ? HubColors.card2 : Colors.transparent,
+          child: InkWell(
+            onTap: rows[i].$3,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : Border(top: BorderSide(color: HubColors.edge)),
+              ),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(fontSize: 12.5, fontFeatures: tabular),
+                child: _line(rows[i].$2),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Three (or two) equal oval segments (the preview's `.seg`): the selected
+/// one is raised with an accent edge. Tapping it again does nothing.
+class SegBar extends StatelessWidget {
+  const SegBar({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onTap,
+    this.enabled = true,
+    this.keyPrefix = 'seg',
+    this.height = 32,
+  });
+  final List<(String, String)> options;
+  final String selected;
+  final ValueChanged<String> onTap;
+  final bool enabled;
+  final String keyPrefix;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      border: Border.all(color: HubColors.edge),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) SizedBox(width: 3),
+          Expanded(
+            child: Material(
+              color: options[i].$1 == selected
+                  ? HubColors.card2
+                  : Colors.transparent,
+              shape: StadiumBorder(
+                side: options[i].$1 == selected
+                    ? BorderSide(color: HubColors.sand)
+                    : BorderSide.none,
+              ),
+              child: InkWell(
+                key: ValueKey('${keyPrefix}_${options[i].$1}'),
+                customBorder: StadiumBorder(),
+                onTap: enabled && options[i].$1 != selected
+                    ? () => onTap(options[i].$1)
+                    : null,
+                child: SizedBox(
+                  height: height,
+                  child: Center(
+                    child: Text(
+                      options[i].$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: options[i].$1 == selected
+                            ? HubColors.text
+                            : HubColors.label,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Underline tabs (the preview's `.tabs`).
+class LineTabs extends StatelessWidget {
+  const LineTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onTap,
+  });
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onTap;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(bottom: 14),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: HubColors.edge)),
+    ),
+    child: Row(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Padding(
+            padding: EdgeInsetsDirectional.only(end: 18),
+            child: InkWell(
+              key: ValueKey('tab_$i'),
+              onTap: () => onTap(i),
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      width: 2,
+                      color: i == index ? HubColors.sand : Colors.transparent,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: i == index ? HubColors.text : HubColors.label,
+                    fontWeight: i == index ? FontWeight.w500 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Small switch (38×22, the preview's `.sw`).
+class MiniSwitch extends StatelessWidget {
+  const MiniSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.label = '',
+  });
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: value,
+    label: label,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: 150),
+          width: 38,
+          height: 22,
+          padding: EdgeInsets.all(3),
+          alignment: value
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          decoration: BoxDecoration(
+            color: value
+                ? (onChanged == null
+                      ? HubColors.sand.withValues(alpha: 0.5)
+                      : HubColors.sand)
+                : HubColors.edge,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              color: value ? HubColors.onSand : HubColors.label,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A collapsible row inside a section (the preview's `details`).
+class Fold extends StatefulWidget {
+  const Fold({
+    super.key,
+    required this.title,
+    required this.child,
+    this.initiallyOpen = false,
+    this.note,
+  });
+  final String title;
+  final String? note;
+  final Widget child;
+  final bool initiallyOpen;
+  @override
+  State<Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<Fold> {
+  late bool _open = widget.initiallyOpen;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      InkWell(
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(widget.title, style: TextStyle(fontSize: 13)),
+              ),
+              if (widget.note != null) ...[
+                EndNote(widget.note!),
+                SizedBox(width: 8),
+              ],
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: Duration(milliseconds: 150),
+                child: Icon(
+                  Icons.expand_more,
+                  size: 18,
+                  color: HubColors.label,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      if (_open)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: HubColors.edge)),
+          ),
+          child: widget.child,
+        ),
+    ],
+  );
+}
+
+/// Bottom sheet of choices (the preview's `.sheet`): title, a muted line,
+/// options as rows with a muted hint, and «إلغاء». Returns the picked key.
+Future<String?> pickSheet(
+  BuildContext context, {
+  required String title,
+  String sub = '',
+  required List<(String, String, String)> options,
+}) => showModalBottomSheet<String>(
+  context: context,
+  backgroundColor: HubColors.card,
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    side: BorderSide(color: HubColors.edge),
+  ),
+  builder: (c) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 520),
+        child: Column(
+          key: ValueKey('pickSheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            if (sub.isNotEmpty) Text(sub, style: mutedStyle),
+            SizedBox(height: 10),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                border: Border.all(color: HubColors.edge),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < options.length; i++)
+                    InkWell(
+                      key: ValueKey('opt_${options[i].$1}'),
+                      onTap: () => Navigator.pop(c, options[i].$1),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          border: i == 0
+                              ? null
+                              : Border(top: BorderSide(color: HubColors.edge)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                options[i].$2,
+                                style: TextStyle(fontSize: 13.5),
+                              ),
+                            ),
+                            Text(options[i].$3, style: mutedStyle),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text('إلغاء'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// «2026-06-30» → «30-06-2026» (the preview's dates).
+String dmy(Object? v) {
+  final d = DateTime.tryParse('${v ?? ''}');
+  if (d == null) return '—';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}-${two(d.month)}-${d.year}';
+}
+
+/// «15:58».
+String hm(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final l = d.toLocal();
+  return '${two(l.hour)}:${two(l.minute)}';
+}

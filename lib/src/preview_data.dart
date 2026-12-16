@@ -1,9 +1,11 @@
 // Sample data for screenshots only (--dart-define=PREVIEW=...). Not real customers.
 import 'alerts.dart';
+import 'handoff.dart';
 import 'insights.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
+import 'whats_new.dart';
 
 final previewLicense = <String, dynamic>{
   'shop_id': 'dar_dahab',
@@ -20,6 +22,7 @@ final previewLicense = <String, dynamic>{
 final previewMembers = <Map<String, dynamic>>[
   {
     'id': '1',
+    'user_id': 'u1',
     'email': 'owner@example.com',
     'role': 'owner',
     'active': true,
@@ -28,18 +31,55 @@ final previewMembers = <Map<String, dynamic>>[
   },
   {
     'id': '2',
+    'user_id': 'u2',
     'email': 'staff1@example.com',
-    'role': 'employee',
+    'role': 'manager',
     'active': true,
     'blocked_by_developer': false,
     'last_login_at': '2026-12-08T09:10:00Z',
   },
   {
     'id': '3',
+    'user_id': 'u3',
     'email': 'staff2@example.com',
-    'role': 'employee',
+    'role': 'sales',
     'active': true,
     'blocked_by_developer': true,
+    'blocked_reason': 'ترك الشغل',
+  },
+  {
+    'id': '4',
+    'user_id': null,
+    'email': 'viewer@example.com',
+    'role': 'viewer',
+    'active': false,
+    'blocked_by_developer': false,
+  },
+];
+
+/// «ناطرين موافقتك» (admin_pending_users).
+final previewPendingUsers = <Map<String, dynamic>>[
+  {
+    'id': 'p1',
+    'email': 'new.staff@example.com',
+    'created_at': '2026-12-14T10:12:00Z',
+    'confirmed': true,
+  },
+  {
+    'id': 'p2',
+    'email': 'cashier2@example.com',
+    'created_at': '2026-12-13T18:30:00Z',
+    'confirmed': true,
+  },
+];
+
+/// «ما أكدوا إيميلهن» (admin_unconfirmed_users).
+final previewUnconfirmed = <Map<String, dynamic>>[
+  {
+    'id': 'c1',
+    'email': 'name@example.com',
+    'created_at': '2026-12-12T08:00:00Z',
+    'member_shop_id': null,
   },
 ];
 final previewPresence = <Map<String, dynamic>>[
@@ -464,15 +504,180 @@ List<ServerRows> previewDevices() => [
   ]),
 ];
 
+// ---------- «تقارير الأعطال» ----------
+List<Map<String, dynamic>> previewCrashes() => [
+  {
+    'id': 'c1',
+    'shop_id': 'dar_dahab',
+    'kind': 'RangeError',
+    'message':
+        'RangeError (index): Invalid value: Not in inclusive range #..#: #',
+    'stack': '#0 List.[] (dart:core-patch/growable_array.dart:264:36)\n#1 SalesView.build (package:gold_shop_app/features/sales/widgets/sales_view.dart:212:18)\n#2 StatelessElement.build (package:flutter/src/widgets/framework.dart:5799:49)',
+    'platform': 'android',
+    'app_version': '1.3.15',
+    'count': 7,
+    'first_at': _ago(Duration(hours: 3)),
+    'last_at': _ago(Duration(minutes: 25)),
+  },
+  {
+    'id': 'c2',
+    'shop_id': 'dar_dahab',
+    'kind': 'TimeoutException',
+    'message': 'TimeoutException after #:#:#.######: Future not completed',
+    'stack': '#0 LivePrices.refresh (package:gold_shop_app/data/prices/live_prices.dart:88:7)',
+    'platform': 'windows',
+    'app_version': '1.3.13',
+    'count': 31,
+    'first_at': _ago(Duration(days: 4)),
+    'last_at': _ago(Duration(hours: 2)),
+  },
+  {
+    'id': 'c3',
+    'shop_id': 'test_shop',
+    'kind': 'FormatException',
+    'message': 'FormatException: Invalid number (at character #)',
+    'stack': '#0 double.parse (dart:core-patch/double_patch.dart:112:28)\n#1 SaleForm._weight (package:gold_shop_app/features/sales/sale_form.dart:140:20)',
+    'platform': 'web',
+    'app_version': '1.3.15',
+    'count': 1,
+    'first_at': _ago(Duration(days: 2)),
+    'last_at': _ago(Duration(days: 2)),
+    'resolved_at': _ago(Duration(days: 1)),
+  },
+];
+
 /// «الأدوات» of the preview shop (v145 admin_features shape).
 final previewFeatures = <String, dynamic>{
-  'plan': 'monthly',
+  'plan': 'basic',
   'full': false,
   'features': [
-    {'key': 'scrap', 'title_ar': 'الكسر', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'workshop', 'title_ar': 'الورشة', 'released': false, 'full_plan': true, 'state': 'on', 'open': false},
-    {'key': 'custom_orders', 'title_ar': 'طلبات التفصيل', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'repairs', 'title_ar': 'التصليح', 'released': false, 'full_plan': true, 'state': 'auto', 'open': false},
-    {'key': 'price_alerts', 'title_ar': 'تنبيه حركة السعر', 'released': false, 'full_plan': true, 'state': 'off', 'open': false},
+    {
+      'key': 'scrap',
+      'title_ar': 'الكسر',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'workshop',
+      'title_ar': 'الورشة',
+      'released': false,
+      'full_plan': true,
+      'state': 'on',
+      'open': false,
+    },
+    {
+      'key': 'custom_orders',
+      'title_ar': 'طلبات التفصيل',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'repairs',
+      'title_ar': 'التصليح',
+      'released': false,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'price_alerts',
+      'title_ar': 'تنبيه حركة السعر',
+      'released': false,
+      'full_plan': true,
+      'state': 'off',
+      'open': false,
+    },
+    {
+      'key': 'auto_prices',
+      'title_ar': 'تحديث الأسعار التلقائي',
+      'released': true,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'settings_tools',
+      'title_ar': 'أدوات الإعدادات',
+      'released': true,
+      'full_plan': true,
+      'state': 'on',
+      'open': true,
+    },
   ],
 };
+
+/// «عدد الموظفين» of the preview shop (admin_staff_limit; null = no limit).
+const previewStaffLimit = 1;
+
+/// «شو الجديد» of the preview shop (v147 admin_whats_new items).
+final previewWhatsNew = <Map<String, dynamic>>[
+  {
+    'version': '1.3.19',
+    'build': 33,
+    'title_ar': 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر',
+    'video_url': null,
+    'show': false,
+    'audience': 'admins',
+    'state': 'on',
+    'effective': true,
+  },
+  {
+    'version': '1.3.18',
+    'build': 32,
+    'title_ar': 'شاشة البيع صارت أسرع',
+    'video_url': null,
+    'show': true,
+    'audience': 'all',
+    'state': 'auto',
+    'effective': true,
+  },
+  {
+    'version': '1.3.17',
+    'build': 31,
+    'title_ar': 'تقرير آخر الشهر',
+    'video_url': null,
+    'show': true,
+    'audience': 'admins',
+    'state': 'off',
+    'effective': false,
+  },
+];
+
+/// «شو الجديد» in الإعدادات: two working servers (one differs on 1.3.18)
+/// and one that still needs the update.
+List<WnServer> previewWhatsNewServers() => [
+  WnServer([_pvDar], items: previewWhatsNew),
+  WnServer(
+    [_pvTest],
+    items: [
+      for (final w in previewWhatsNew)
+        {...w, if (w['version'] == '1.3.18') 'show': false},
+    ],
+  ),
+  WnServer([
+    HubShop('nour', 'مجوهرات النور', 'SA', '', '', city: 'جدة'),
+  ], missing: true),
+];
+// «ملف تسليم محل جديد» demo: Dar Dahab has every wire; a made-up new shop
+// is half way.
+final previewHandoffShops = [
+  HubShop('dar_dahab', 'دار دهب', 'SY', '', ''),
+  HubShop('gold_riyadh', 'محل تجربة', 'SA', '', ''),
+];
+
+MemoryHandoffStore previewHandoffStore() {
+  final at = DateTime(2026, 12, 13, 10);
+  var dd = HandoffFile('dar_dahab');
+  for (final w in handoffWires) {
+    dd = dd.toggle(w.id, at);
+  }
+  final demo = HandoffFile('gold_riyadh')
+      .toggle('folder', at)
+      .toggle('server', at)
+      .setNote('dev_email', 'بانتظار صاحب المحل يأكد الإيميل', at);
+  return MemoryHandoffStore({'dar_dahab': dd, 'gold_riyadh': demo});
+}

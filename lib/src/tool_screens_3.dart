@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:http/http.dart' as http;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +11,7 @@ import 'alerts.dart';
 import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
+import 'push_setup.dart';
 import 'security.dart';
 import 'shop_link.dart';
 import 'theme.dart';
@@ -690,7 +693,7 @@ class _NewShopState extends State<NewShopScreen> {
       k: TextEditingController(),
   };
   String _country = 'SA';
-  bool _pilot = false, _busy = false;
+  bool _pilot = false, _busy = false, _permanent = false;
   String? _err;
 
   @override
@@ -722,9 +725,16 @@ class _NewShopState extends State<NewShopScreen> {
       setState(() => _err = 'اكتب اسم المحل');
       return;
     }
-    final url = v('url');
-    if (url.isNotEmpty && !url.startsWith('https://')) {
-      setState(() => _err = 'رابط السيرفر لازم يبلّش بـ https://');
+    var url = v('url');
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+    if (!url.startsWith('https://') || url.length < 12) {
+      setState(() => _err = 'حط رابط سيرفر المحل، بيبلّش بـ https://');
+      return;
+    }
+    if (v('key').isEmpty) {
+      setState(() => _err = 'حط المفتاح العام لسيرفر المحل');
       return;
     }
     if (v('key').startsWith('sb_secret') || v('key').contains('service_role')) {
@@ -733,20 +743,38 @@ class _NewShopState extends State<NewShopScreen> {
       );
       return;
     }
+    if (v('start').isEmpty) {
+      setState(() => _err = 'حط تاريخ بداية العقد');
+      return;
+    }
+    if (!_permanent && v('end').isEmpty) {
+      setState(() => _err = 'حط تاريخ نهاية العقد، أو اختار «دائم»');
+      return;
+    }
     final hub = widget.hub;
     if (hub == null) return;
     setState(() {
       _busy = true;
       _err = null;
     });
+    final check = await checkShopServer(url, v('key'));
+    if (check != null) {
+      if (mounted) {
+        setState(() {
+          _err = check;
+          _busy = false;
+        });
+      }
+      return;
+    }
     try {
       await hub.from('shops').insert({
         'id': id,
         'name': v('name'),
         'country': _country,
         'city': v('city'),
-        'server_url': url.isEmpty ? null : url,
-        'server_public_key': v('key').isEmpty ? null : v('key'),
+        'server_url': url,
+        'server_public_key': v('key'),
         'pilot': _pilot,
       });
       if (v('amount').isNotEmpty || v('due').isNotEmpty) {
@@ -757,19 +785,26 @@ class _NewShopState extends State<NewShopScreen> {
           'next_due': v('due').isEmpty ? null : v('due'),
         });
       }
-      if (v('start').isNotEmpty || v('end').isNotEmpty) {
-        await hub.from('contracts').upsert({
-          'shop_id': id,
-          'starts_on': v('start').isEmpty ? null : v('start'),
-          'ends_on': v('end').isEmpty ? null : v('end'),
-        });
-      }
+      await hub.from('contracts').upsert({
+        'shop_id': id,
+        'starts_on': v('start'),
+        'ends_on': _permanent ? null : v('end'),
+        'permanent': _permanent,
+      });
       await _audit(hub, 'add_shop', id, {
         'name': v('name'),
         'country': _country,
       });
+      final push = await connectNewShopPush(
+        hub,
+        id: id,
+        name: v('name'),
+        country: _country,
+        url: url,
+        key: v('key'),
+      );
       if (!mounted) return;
-      _snack(context, 'انضاف «${v('name')}» ✓');
+      _snack(context, 'انضاف «${v('name')}» ✓\n${push.message}');
       widget.onDone?.call();
       Navigator.of(context).pop();
     } catch (e) {
@@ -791,7 +826,9 @@ class _NewShopState extends State<NewShopScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('محل جديد بكبسة', [
     _info(
-      'بيسجّل المحل بالقاعدة مع دفعته وعقده بخطوة وحدة. سيرفر المحل نفسه (Supabase على إيميل المحل) بينعمل لحاله.',
+      'بيسجّل المحل بالقاعدة مع دفعته وعقده بخطوة وحدة. '
+      'لازم يكون سيرفر المحل (Supabase على إيميل المحل) معمول قبل، '
+      'وقبل الحفظ بتأكد إن الرابط والمفتاح شغالين ولبعض.',
     ),
     Panel(
       child: Column(
@@ -808,8 +845,8 @@ class _NewShopState extends State<NewShopScreen> {
           ),
           _gap(10),
           _f('city', 'المدينة'),
-          _f('url', 'رابط سيرفر المحل (اختياري)'),
-          _f('key', 'المفتاح العام للسيرفر (اختياري)'),
+          _f('url', 'رابط سيرفر المحل (https://….supabase.co)'),
+          _f('key', 'المفتاح العام للسيرفر (publishable)'),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _pilot,
@@ -826,6 +863,12 @@ class _NewShopState extends State<NewShopScreen> {
         children: [
           _title('الاشتراك والعقد'),
           _gap(),
+          PillTabs(
+            labels: ['مدة محددة', 'دائم'],
+            index: _permanent ? 1 : 0,
+            onTap: (i) => setState(() => _permanent = i == 1),
+          ),
+          _gap(10),
           Row(
             children: [
               Expanded(child: _f('amount', 'المبلغ')),
@@ -833,14 +876,20 @@ class _NewShopState extends State<NewShopScreen> {
               Expanded(child: _f('currency', 'العملة')),
             ],
           ),
-          _f('due', 'أول دفعة (2026-12-31)'),
-          Row(
-            children: [
-              Expanded(child: _f('start', 'بداية العقد')),
-              SizedBox(width: 10),
-              Expanded(child: _f('end', 'نهاية العقد')),
-            ],
+          _f(
+            'due',
+            _permanent ? 'تاريخ الدفعة (2026-12-31)' : 'أول دفعة (2026-12-31)',
           ),
+          if (_permanent)
+            _f('start', 'بداية العقد (2026-12-15)')
+          else
+            Row(
+              children: [
+                Expanded(child: _f('start', 'بداية العقد')),
+                SizedBox(width: 10),
+                Expanded(child: _f('end', 'نهاية العقد')),
+              ],
+            ),
         ],
       ),
     ),
@@ -1162,10 +1211,12 @@ class _ContractsState extends State<ContractsScreen> {
     );
     if (v == null) return;
     try {
+      final keepPermanent = c?['permanent'] == true && v[1].isEmpty;
       await widget.hub!.from('contracts').upsert({
         'shop_id': s.id,
         'starts_on': v[0].isEmpty ? null : v[0],
         'ends_on': v[1].isEmpty ? null : v[1],
+        'permanent': keepPermanent,
         'remind_days': int.tryParse(v[2]) ?? 30,
         'terms': v[3],
         'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -1213,6 +1264,8 @@ class _ContractsState extends State<ContractsScreen> {
                       muted(
                         c == null
                             ? 'ما في عقد مسجّل'
+                            : c['permanent'] == true
+                            ? 'عقد دائم من ${dayOf(c['starts_on'])}'
                             : 'من ${dayOf(c['starts_on'])} لـ ${dayOf(c['ends_on'])} · تذكير قبل ${c['remind_days']} يوم',
                       ),
                       if ('${c?['terms'] ?? ''}'.isNotEmpty) ...[
@@ -2216,4 +2269,28 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter o) => o.v != v;
+}
+
+/// Checks that [url] is a live Supabase server and [key] is its public key
+/// (auth settings answer only with the right key). Null = fine, else the
+/// reason in Syrian.
+Future<String?> checkShopServer(String url, String key) async {
+  final Uri u;
+  try {
+    u = Uri.parse('$url/auth/v1/settings');
+  } catch (_) {
+    return 'الرابط مو مزبوط';
+  }
+  try {
+    final r = await http
+        .get(u, headers: {'apikey': key})
+        .timeout(const Duration(seconds: 15));
+    if (r.statusCode == 200) return null;
+    if (r.statusCode == 401 || r.statusCode == 403) {
+      return 'المفتاح مو لهالسيرفر، تأكد منو';
+    }
+    return 'السيرفر ردّ بخطأ (${r.statusCode})، تأكد من الرابط';
+  } catch (_) {
+    return 'ما قدرت وصّل للسيرفر، تأكد من الرابط والنت';
+  }
 }
