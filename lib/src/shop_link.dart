@@ -368,6 +368,23 @@ extension ShopLinkFeatures on ShopLink {
     await _log('set_feature_released', {'key': key, 'released': released});
   }
 
+  /// Most staff accounts for [shopId]; null = no limit (plan default:
+  /// basic 1, full no limit). Older servers throw (see [isMissingRpc]).
+  Future<int?> staffLimit(String shopId) async {
+    final r = await db.rpc('admin_staff_limit', params: {'p_shop': shopId});
+    return (r as num?)?.toInt();
+  }
+
+  /// [limit] null = no limit.
+  Future<void> setStaffLimit(String shopId, int? limit) async {
+    _guard();
+    await db.rpc(
+      'admin_set_staff_limit',
+      params: {'p_shop': shopId, 'p_limit': limit},
+    );
+    await _log('set_staff_limit', {'limit': limit});
+  }
+
   /// 'trial' | 'basic' | 'full' | null (old: monthly/annual/permanent).
   Future<void> setPlan(String shopId, String? plan) async {
     _guard();

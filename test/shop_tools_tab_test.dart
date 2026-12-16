@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/preview_data.dart';
+import 'package:gold_hub/src/shell/ui.dart';
 import 'package:gold_hub/src/shop_tools_tab.dart';
 import 'package:gold_hub/src/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,8 @@ void main() {
           onSetFeature: (k, s) => calls.add('$k=$s'),
           onSetPlan: (p) => calls.add('plan=$p'),
           onSetUpdate: (big) => calls.add('big=$big'),
+          staffLimit: const StaffLimit.value(previewStaffLimit),
+          onSetStaffLimit: (n) => calls.add('staff=$n'),
         ),
       ),
     );
@@ -50,6 +53,8 @@ void main() {
       'طلبات التفصيل',
       'التصليح',
       'تنبيه حركة السعر',
+      'تحديث الأسعار التلقائي',
+      'أدوات الإعدادات',
     ]) {
       expect(find.text(n), findsOneWidget);
     }
@@ -89,6 +94,161 @@ void main() {
         File('$out/hub_tools.png').writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
+  });
+
+  Widget tab({
+    Map<String, dynamic>? features,
+    StaffLimit? staff,
+    List<String>? calls,
+    String plan = 'basic',
+  }) => app(
+    ShopToolsTab(
+      features: features ?? {...previewFeatures, 'plan': plan},
+      featuresError: null,
+      minBuild: 30,
+      latestBuild: 31,
+      busy: false,
+      onSetFeature: (k, s) => calls?.add('$k=$s'),
+      onSetPlan: (_) {},
+      onSetUpdate: (_) {},
+      staffLimit: staff,
+      onSetStaffLimit: (n) => calls?.add('staff=$n'),
+    ),
+  );
+
+  testWidgets('two groups: tools (unknown keys too), prices and settings', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(430, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final f = {
+      ...previewFeatures,
+      'features': [
+        ...(previewFeatures['features'] as List),
+        {'key': 'future_tool', 'title_ar': 'أداة جاية', 'state': 'auto'},
+      ],
+    };
+    await t.pumpWidget(tab(features: f, staff: const StaffLimit.value(null)));
+    expect(find.text('البيع والشراء دايماً شغّالين'), findsOneWidget);
+    double y(String k) => t.getTopLeft(find.byKey(ValueKey(k))).dy;
+    final tools = y('group_tools'), settings = y('group_settings');
+    expect(tools, lessThan(settings));
+    for (final k in [
+      'scrap',
+      'workshop',
+      'custom_orders',
+      'repairs',
+      'price_alerts',
+      'future_tool',
+    ]) {
+      expect(y('tool_$k'), inExclusiveRange(tools, settings), reason: k);
+    }
+    expect(y('tool_auto_prices'), greaterThan(settings));
+    expect(y('tool_settings_tools'), greaterThan(y('tool_auto_prices')));
+    expect(y('staffLimit'), greaterThan(y('tool_settings_tools')));
+    // One switch per feature, none for selling and buying.
+    expect(find.byType(MiniSwitch), findsNWidgets(8));
+  });
+
+  testWidgets('plan line says what each plan gives', (t) async {
+    for (final (plan, line) in [
+      ('basic', 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة'),
+      ('full', 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد'),
+      ('trial', 'الأدوات مقفولة إلا يلي بتفتحها'),
+    ]) {
+      await t.pumpWidget(tab(plan: plan));
+      expect(find.text(line), findsOneWidget, reason: plan);
+    }
+  });
+
+  testWidgets('«مخصّص» on overridden rows and «رجّع كلشي للخطة»', (t) async {
+    t.view.physicalSize = const Size(430, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final calls = <String>[];
+    await t.pumpWidget(tab(calls: calls));
+    // workshop on, price_alerts off, settings_tools on.
+    expect(find.text('مخصّص'), findsNWidgets(3));
+    expect(find.textContaining('يدوياً'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('reset_workshop')));
+    expect(calls, ['workshop=auto']);
+    calls.clear();
+    await t.tap(find.byKey(const ValueKey('resetAll')));
+    expect(calls, [
+      'workshop=auto',
+      'price_alerts=auto',
+      'settings_tools=auto',
+    ]);
+
+    // Nothing overridden: no tag, no «رجّع كلشي للخطة».
+    final plain = {
+      ...previewFeatures,
+      'features': [
+        for (final f in previewFeatures['features'] as List)
+          {...(f as Map), 'state': 'auto'},
+      ],
+    };
+    await t.pumpWidget(tab(features: plain));
+    expect(find.text('مخصّص'), findsNothing);
+    expect(find.text('رجّع كلشي للخطة'), findsNothing);
+  });
+
+  testWidgets('staff limit: value, sheet with stepper and «بلا حد»', (t) async {
+    t.view.physicalSize = const Size(430, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final calls = <String>[];
+    await t.pumpWidget(tab(calls: calls, staff: const StaffLimit.value(1)));
+    final row = find.byKey(const ValueKey('staffLimit'));
+    expect(
+      find.descendant(of: row, matching: find.text('1 موظف')),
+      findsOneWidget,
+    );
+    await t.tap(row);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('staffLimitSheet')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('staffPlus')));
+    await t.tap(find.byKey(const ValueKey('staffPlus')));
+    await t.pump();
+    expect(find.text('3'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('staffSave')));
+    await t.pumpAndSettle();
+    expect(calls, ['staff=3']);
+
+    await t.tap(row);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('staffNoLimit')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('staffSave')));
+    await t.pumpAndSettle();
+    expect(calls, ['staff=3', 'staff=null']);
+
+    await t.pumpWidget(tab(staff: const StaffLimit.value(null)));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('staffLimit')),
+        matching: find.text('بلا حد'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('staff limit on an older shop server: muted, no action', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(430, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final calls = <String>[];
+    await t.pumpWidget(tab(calls: calls, staff: const StaffLimit.missing()));
+    expect(find.text('بدها تحديث سيرفر المحل'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('staffLimit')), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('staffLimitSheet')), findsNothing);
+    expect(calls, isEmpty);
+    // The feature switches still show.
+    expect(find.byKey(const ValueKey('switch_scrap')), findsOneWidget);
   });
 
   testWidgets('older shop server without the switches says so', (t) async {
