@@ -101,6 +101,7 @@ class _ShopScreenState extends State<ShopScreen> {
   String? _featuresError;
   int? _minBuild;
   int _latestBuild = 0;
+  StaffLimit? _staffLimit;
 
   bool get _preview => widget.hub == null;
   String get _shopId => (_lic?['shop_id'] as String?) ?? widget.shop.id;
@@ -124,6 +125,7 @@ class _ShopScreenState extends State<ShopScreen> {
       _presence = previewPresence;
       _events = previewEvents;
       _features = previewFeatures;
+      _staffLimit = const StaffLimit.value(previewStaffLimit);
       _minBuild = 30;
       _latestBuild = 31;
       _pushCount = 0;
@@ -217,6 +219,7 @@ class _ShopScreenState extends State<ShopScreen> {
       l.features(_shopId).then<Object?>((v) => v, onError: (Object e) => e),
       l.appConfig(),
       latestShopBuild(widget.shop.id),
+      ShopToolsTab.loadStaffLimit(l, _shopId),
     ]);
     if (r[0] is Map) {
       _features = (r[0] as Map).cast<String, dynamic>();
@@ -228,6 +231,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final cfg = r[1] as Map<String, dynamic>?;
     _minBuild = cfg == null ? null : (cfg['min_build'] as num?)?.toInt() ?? 0;
     _latestBuild = r[2] as int;
+    _staffLimit = r[3] as StaffLimit?;
   }
 
   Future<void> _connect() async {
@@ -499,6 +503,10 @@ class _ShopScreenState extends State<ShopScreen> {
     },
     onSetPlan: (plan) {
       _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+    },
+    staffLimit: _staffLimit,
+    onSetStaffLimit: (n) {
+      _write((k) => k.setStaffLimit(_shopId, n), 'انحفظ عدد الموظفين');
     },
     onSetUpdate: (big) async {
       if (_preview) return _previewToast();
