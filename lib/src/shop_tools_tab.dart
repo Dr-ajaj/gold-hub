@@ -83,7 +83,7 @@ class ShopToolsTab extends StatelessWidget {
 
   /// Keys of the «الأسعار والإعدادات» group, in order; every other key
   /// (unknown future ones too) goes under «الأدوات».
-  static const settingsKeys = ['auto_prices', 'settings_tools'];
+  static const settingsKeys = ['auto_prices', 'pma_prices', 'settings_tools'];
 
   /// Reads the staff limit without throwing: an older shop server without
   /// the function gives [StaffLimit.missing], any other failure null.

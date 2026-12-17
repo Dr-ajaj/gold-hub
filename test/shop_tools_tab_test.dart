@@ -145,10 +145,11 @@ void main() {
       expect(y('tool_$k'), inExclusiveRange(tools, settings), reason: k);
     }
     expect(y('tool_auto_prices'), greaterThan(settings));
-    expect(y('tool_settings_tools'), greaterThan(y('tool_auto_prices')));
+    expect(y('tool_pma_prices'), greaterThan(y('tool_auto_prices')));
+    expect(y('tool_settings_tools'), greaterThan(y('tool_pma_prices')));
     expect(y('staffLimit'), greaterThan(y('tool_settings_tools')));
     // One switch per feature, none for selling and buying.
-    expect(find.byType(MiniSwitch), findsNWidgets(8));
+    expect(find.byType(MiniSwitch), findsNWidgets(9));
   });
 
   testWidgets('plan line says what each plan gives', (t) async {

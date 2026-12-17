@@ -600,6 +600,14 @@ final previewFeatures = <String, dynamic>{
       'open': false,
     },
     {
+      'key': 'pma_prices',
+      'title_ar': 'أسعار الليرة من الهيئة',
+      'released': true,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
       'key': 'settings_tools',
       'title_ar': 'أدوات الإعدادات',
       'released': true,
