@@ -9,7 +9,7 @@ import 'shop/members_tab.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
-import 'tool_screens_2.dart' show askForm, editPaymentDue, recordPayment;
+import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
 import 'whats_new.dart';
 import 'widgets.dart';
 
@@ -612,8 +612,34 @@ class _ShopScreenState extends State<ShopScreen> {
         _ => 'رجعت حسب الخطة',
       });
     },
-    onSetPlan: (plan) {
-      _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+    onSetPlan: (plan) async {
+      if (plan != 'trial') {
+        return _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+      }
+      // «تجربة»: everything open for 7 days, then the license date locks it.
+      const n = ShopToolsTab.trialDays;
+      final now = DateTime.now();
+      final until = dayOf(
+        DateTime(now.year, now.month, now.day + n).toIso8601String(),
+      );
+      if (!await confirmDialog(
+        context,
+        'تجربة $n أيام',
+        'كلشي بيصير مفتوح لهالمحل لحد ${dmy(until)}، وبعدها بيتقفل الحفظ '
+            'لحتى يدفع. تاريخ انتهاء الترخيص رح يصير ${dmy(until)}.',
+      )) {
+        return;
+      }
+      await _write((k) async {
+        await k.setPlan(_shopId, 'trial');
+        await k.setLicense(
+          _shopId,
+          type: 'until',
+          until: until,
+          active: true,
+          note: 'تجربة $n أيام',
+        );
+      }, 'صارت تجربة $n أيام، لحد ${dmy(until)}');
     },
     staffLimit: _staffLimit,
     onSetStaffLimit: (n) {
