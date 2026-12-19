@@ -13,7 +13,9 @@ void main() {
   });
 
   testWidgets('open tab lists open errors; «انحلّت» moves one', (t) async {
-    await t.pumpWidget(MaterialApp(home: CrashReportsScreen(preview: previewCrashes())));
+    await t.pumpWidget(
+      MaterialApp(home: CrashReportsScreen(preview: previewCrashes())),
+    );
     await t.pumpAndSettle();
     expect(find.text('مفتوحة (2)'), findsOneWidget);
     expect(find.text('RangeError'), findsOneWidget);
