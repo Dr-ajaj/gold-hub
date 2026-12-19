@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'shop_themes.dart';
+
 /// Hub colours: flat, no gradients or glow.
 /// «لوحة التحكم» (2026-12-15): dark graphite palette of the approved dense
 /// admin preview (hub-simple). Dark is the default; light keeps the cream
@@ -39,7 +41,7 @@ class HubColors {
   static Color tagB = Color(0xFF5A3328);
   static Color tagS = Color(0xFF4A4436);
 
-  static void apply(bool isDark) {
+  static void apply(bool isDark, [ShopTheme? shop]) {
     dark = isDark;
     Color c(int d, int l) => Color(isDark ? d : l);
     bg = c(0xFF121417, 0xFFF4F1DE);
@@ -60,6 +62,38 @@ class HubColors {
     tagW = c(0xFF4D3F24, 0xFFD9C08A);
     tagB = c(0xFF5A3328, 0xFFD9A99A);
     tagS = c(0xFF4A4436, 0xFFB7AE98);
+    if (shop != null) _shop(isDark, shop);
+  }
+
+  /// «ثيم المحل»: the shop's own colours on top. Light = the shop app's
+  /// palette as-is; dark = the hub's dark surfaces with the shop's accent.
+  static void _shop(bool isDark, ShopTheme t) {
+    Color k(String n) => Color(t.colors[n]!);
+    Color mix(Color a, Color b, double f) => Color.lerp(a, b, f)!;
+    final p = k('primary');
+    sand = p;
+    line = p;
+    warn = k('primary_press');
+    if (isDark) {
+      onSand = k('text');
+      tagW = mix(card, p, .35);
+      return;
+    }
+    bg = k('bg');
+    card = k('card');
+    card2 = k('soft');
+    edge = k('line');
+    outline = mix(k('line'), k('label'), .35);
+    text = k('text');
+    label = k('label');
+    onSand = k('text');
+    sage = k('ok');
+    danger = k('danger');
+    tagOk = mix(card, sage, .35);
+    tagOkText = sage;
+    tagW = mix(card, p, .45);
+    tagB = mix(card, danger, .35);
+    tagS = mix(card, label, .3);
   }
 }
 

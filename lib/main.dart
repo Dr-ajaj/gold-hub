@@ -33,7 +33,9 @@ Future<void> main() async {
   // Dark is the default; «light…» previews show the light side.
   if (_pv.startsWith('dark')) HubPrefs.dark = true;
   if (_pv.startsWith('light')) HubPrefs.dark = false;
-  HubColors.apply(HubPrefs.dark);
+  final th = Uri.base.queryParameters['theme'];
+  if (previewScreen.isNotEmpty && th != null) HubPrefs.themeShop = th;
+  HubColors.apply(HubPrefs.dark, HubPrefs.shopTheme);
   HubAuth? auth;
   if (previewScreen.isEmpty) {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
@@ -57,7 +59,7 @@ class _HubAppState extends State<HubApp> {
 
   int _themeGen = 0;
   void _retheme() => setState(() {
-    HubColors.apply(HubPrefs.dark);
+    HubColors.apply(HubPrefs.dark, HubPrefs.shopTheme);
     _themeGen++;
   });
 

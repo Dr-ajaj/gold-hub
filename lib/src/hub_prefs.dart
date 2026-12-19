@@ -1,6 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'shop_themes.dart';
+
 /// App-wide switches (tools «وضع قراءة بس»، «قفل تلقائي»، «وضع ليلي»،
 /// «موظفي الدعم»). Device settings live in SharedPreferences; read-only mode
 /// and the role come from the hub server (hub_whoami, migration v004).
@@ -8,6 +10,16 @@ class HubPrefs {
   static bool dark = true;
   static bool autoLock = true;
   static int lockMinutes = 5;
+
+  /// «ثيم المحل»: '' = the hub's own colours, else a shop id from
+  /// [shopThemes] (the hub takes that shop's look).
+  static String themeShop = '';
+  static ShopTheme? get shopTheme {
+    for (final t in shopThemes) {
+      if (t.id == themeShop) return t;
+    }
+    return null;
+  }
 
   /// True when the hub refuses writes (read-only mode on, or a support login).
   static bool readOnly = false;
@@ -17,6 +29,12 @@ class HubPrefs {
     final p = await SharedPreferences.getInstance();
     dark = p.getBool('dark') ?? true;
     autoLock = p.getBool('auto_lock') ?? true;
+    themeShop = p.getString('theme_shop') ?? '';
+  }
+
+  static Future<void> setThemeShop(String id) async {
+    themeShop = id;
+    await (await SharedPreferences.getInstance()).setString('theme_shop', id);
   }
 
   static Future<void> setDark(bool v) async {

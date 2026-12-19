@@ -14,6 +14,7 @@ import 'insights.dart';
 import 'push_setup.dart';
 import 'security.dart';
 import 'shop_link.dart';
+import 'shop_themes.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
 import 'widgets.dart';
@@ -1892,6 +1893,51 @@ class _SettingsState extends State<HubSettingsScreen> {
       await HubPrefs.setDark(v);
       widget.onTheme();
     }, Icons.dark_mode_outlined),
+    // «ثيم المحل»: the hub in a shop's own colours (one chip per shop).
+    Padding(
+      padding: EdgeInsets.only(bottom: 10),
+      child: Panel(
+        padding: EdgeInsets.fromLTRB(18, 12, 18, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.palette_outlined, color: HubColors.line),
+                SizedBox(width: 12),
+                Text(
+                  'ثيم المحل',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            SizedBox(height: 4),
+            muted('القاعدة بنفس ألوان واجهة المحل'),
+            SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (id, name) in [
+                  ('', 'القاعدة'),
+                  for (final t in shopThemes) (t.id, t.nameAr),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('shopTheme_$id'),
+                    label: Text(name),
+                    selected: HubPrefs.themeShop == id,
+                    shape: StadiumBorder(),
+                    onSelected: (_) async {
+                      await HubPrefs.setThemeShop(id);
+                      widget.onTheme();
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
     _sw(
       'قفل تلقائي',
       'بعد ${HubPrefs.lockMinutes} دقايق بلا استعمال بتنقفل وبتطلب كلمة السر',

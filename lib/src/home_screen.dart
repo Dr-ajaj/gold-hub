@@ -16,6 +16,7 @@ import 'shell/sections.dart';
 import 'shell/ui.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
+import 'shop_themes.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
@@ -140,6 +141,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _setDark(bool v) async {
     if (v == HubPrefs.dark) return;
     await HubPrefs.setDark(v);
+    widget.onTheme?.call();
+  }
+
+  Future<void> _setThemeShop(String id) async {
+    if (id == HubPrefs.themeShop) return;
+    await HubPrefs.setThemeShop(id);
     widget.onTheme?.call();
   }
 
@@ -1215,6 +1222,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   options: const [('dark', 'ليلي'), ('light', 'فاتح')],
                   selected: HubPrefs.dark ? 'dark' : 'light',
                   onTap: (v) => _setDark(v == 'dark'),
+                ),
+              ),
+            ],
+          ),
+          // «ثيم المحل»: one choice per shop in shopThemes (generated from
+          // each shop's own colours), so a new shop shows up here by itself.
+          DRow(
+            title: 'ثيم المحل',
+            sub: 'القاعدة بنفس ألوان واجهة المحل',
+            end: [
+              SizedBox(
+                width: 70.0 * (shopThemes.length + 1),
+                child: SegBar(
+                  keyPrefix: 'shopTheme',
+                  height: 26,
+                  options: [
+                    ('hub', 'القاعدة'),
+                    for (final t in shopThemes) (t.id, t.nameAr),
+                  ],
+                  selected: HubPrefs.themeShop.isEmpty
+                      ? 'hub'
+                      : HubPrefs.themeShop,
+                  onTap: (v) => _setThemeShop(v == 'hub' ? '' : v),
                 ),
               ),
             ],
