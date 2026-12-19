@@ -6,6 +6,7 @@ import 'preview_data.dart';
 import 'shell/ui.dart';
 import 'shop/extra_tabs.dart';
 import 'shop/members_tab.dart';
+import 'shop/restore.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
@@ -136,6 +137,9 @@ class _ShopScreenState extends State<ShopScreen> {
             .firstOrNull,
         'kind': 'once',
       };
+      UndoStack.of(widget.shop.id).seed([
+        for (final r in previewHistory().reversed) ?UndoEntry.fromAudit(r),
+      ]);
       setState(() => _ready = _connected = true);
       return;
     }
@@ -208,6 +212,12 @@ class _ShopScreenState extends State<ShopScreen> {
     if (_connected) {
       await _reloadTools(l);
       _pushCount = (await l.pushTokens(_shopId)).length;
+      // Fills «↶ تراجع» from the hub's log once per run (REFERENCE §35).
+      if (!UndoStack.of(widget.shop.id).seeded) {
+        try {
+          await loadHistory(widget.hub!, widget.shop.id);
+        } catch (_) {}
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -352,6 +362,7 @@ class _ShopScreenState extends State<ShopScreen> {
       end: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_connected) _undoArrows(),
           if (_connected && !_preview)
             IconButton(
               tooltip: 'تحديث',
@@ -361,6 +372,68 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
           PillTag(label, color: color, filled: filled),
         ],
+      ),
+    );
+  }
+
+  // ---------- ↶ تراجع / ↷ إعادة (REFERENCE §35) ----------
+  Widget _undoArrows() => ValueListenableBuilder<int>(
+    valueListenable: UndoStack.changed,
+    builder: (context, _, _) {
+      final st = UndoStack.of(widget.shop.id);
+      Widget arrow(bool redo, bool on) => IconButton(
+        key: ValueKey(redo ? 'redoArrow' : 'undoArrow'),
+        tooltip: redo
+            ? 'إعادة${st.nextRedo == null ? '' : ': ${st.nextRedo!.label}'}'
+            : 'تراجع${st.nextUndo == null ? '' : ': ${st.nextUndo!.label}'}',
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(side: BorderSide(color: HubColors.outline)),
+        icon: Icon(
+          redo ? Icons.redo : Icons.undo,
+          size: 18,
+          color: on ? HubColors.text : HubColors.outline,
+        ),
+        onPressed: on && !_busy ? () => _undo(redo) : null,
+      );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [arrow(false, st.canUndo), arrow(true, st.canRedo)],
+      );
+    },
+  );
+
+  Future<void> _undo(bool redo) async {
+    final st = UndoStack.of(widget.shop.id);
+    if (!_preview && blockedByReadOnly(context)) return;
+    final e = redo ? st.takeRedo() : st.takeUndo();
+    if (e == null) return;
+    if (_preview) return _undoToast(e, redo);
+    setState(() => _busy = true);
+    final err = await applyUndo(_link!, e, redo: redo);
+    if (err != null) {
+      st.giveBack(e, wasUndo: !redo);
+      _toast('ما زبط: $err');
+    } else {
+      _undoToast(e, redo);
+    }
+    await _reload();
+  }
+
+  void _undoToast(UndoEntry e, bool redo) {
+    if (!mounted) return;
+    final first = e.lines.firstOrNull;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          first == null
+              ? '${redo ? 'رجع' : 'انرجع'}: ${e.label}'
+              : '${redo ? 'رجع' : 'انرجع'}: ${first.what} '
+                    '«${(redo ? first.to : first.from) ?? ''}»',
+        ),
+        action: SnackBarAction(
+          label: redo ? '↶ تراجع' : '↷ إعادة',
+          onPressed: () => _undo(!redo),
+        ),
       ),
     );
   }
@@ -827,6 +900,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 shop: widget.shop,
                 hub: widget.hub,
                 link: _link,
+                onChanged: _reload,
               ),
             ),
           ),

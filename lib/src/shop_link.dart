@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'hub_prefs.dart';
+import 'shop/restore.dart';
 
 /// A shop registered in the hub (table `shops`).
 class HubShop {
@@ -101,6 +102,55 @@ class ShopLink {
     await _save();
   }
 
+  /// True while a restore or an undo applies its changes: the setters then
+  /// neither snapshot nor log one by one (the whole step is one entry).
+  bool quiet = false;
+
+  /// Runs a change of [section] and logs it with what it was before and
+  /// after, so «↶ تراجع» can take it back (REFERENCE §35).
+  Future<void> _tracked(
+    String section,
+    Future<void> Function() op,
+    String action, [
+    Map<String, dynamic> detail = const {},
+  ]) async {
+    _guard();
+    if (quiet) return op();
+    Map<String, dynamic>? before, after;
+    try {
+      before = await shopSnapshot(this, sections: {section});
+    } catch (_) {}
+    await op();
+    if (before != null) {
+      try {
+        after = await shopSnapshot(this, sections: {section});
+      } catch (_) {}
+    }
+    if (before == null || after == null) return _log(action, detail);
+    await logChange(
+      action,
+      detail,
+      UndoEntry(
+        label: actionLabel(action),
+        sections: [section],
+        before: pickSections(before, [section]),
+        after: pickSections(after, [section]),
+      ),
+    );
+  }
+
+  /// Logs [action] with [e] (before / after) and, when [push], puts it on
+  /// this shop's «↶ تراجع» list.
+  Future<void> logChange(
+    String action,
+    Map<String, dynamic> detail,
+    UndoEntry e, {
+    bool push = true,
+  }) async {
+    if (push) UndoStack.of(shop.id).push(e);
+    await _log(action, {...detail, 'undo': e.toJson()});
+  }
+
   Future<void> _log(
     String action, [
     Map<String, dynamic> detail = const {},
@@ -192,59 +242,82 @@ class ShopLink {
     required bool active,
     required String note,
   }) async {
-    _guard();
-    await db.rpc(
-      'admin_set_license',
-      params: {
-        'p_shop': shopId,
-        'p_type': type,
-        'p_until': until,
-        'p_active': active,
-        'p_note': note,
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_license',
+          params: {
+            'p_shop': shopId,
+            'p_type': type,
+            'p_until': until,
+            'p_active': active,
+            'p_note': note,
+          },
+        );
       },
+      'set_license',
+      {'type': type, 'until': until, 'active': active, 'note': note},
     );
-    await _log('set_license', {
-      'type': type,
-      'until': until,
-      'active': active,
-      'note': note,
-    });
   }
 
   Future<void> setPaused(String shopId, bool paused) async {
-    _guard();
-    await db.rpc(
-      'admin_set_pause',
-      params: {'p_shop': shopId, 'p_paused': paused},
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_pause',
+          params: {'p_shop': shopId, 'p_paused': paused},
+        );
+      },
+      'set_pause',
+      {'paused': paused},
     );
-    await _log('set_pause', {'paused': paused});
   }
 
   Future<void> setOwnerMessage(String shopId, String message) async {
-    _guard();
-    await db.rpc(
-      'admin_set_owner_message',
-      params: {'p_shop': shopId, 'p_message': message.trim()},
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_owner_message',
+          params: {'p_shop': shopId, 'p_message': message.trim()},
+        );
+      },
+      'set_owner_message',
+      {'message': message.trim()},
     );
-    await _log('set_owner_message', {'message': message.trim()});
   }
 
   Future<void> setLockGrace(String shopId, DateTime? until) async {
-    _guard();
-    await db.rpc(
-      'admin_set_lock_grace',
-      params: {'p_shop': shopId, 'p_until': until?.toUtc().toIso8601String()},
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_lock_grace',
+          params: {
+            'p_shop': shopId,
+            'p_until': until?.toUtc().toIso8601String(),
+          },
+        );
+      },
+      'set_lock_grace',
+      {'until': until?.toIso8601String()},
     );
-    await _log('set_lock_grace', {'until': until?.toIso8601String()});
   }
 
   Future<void> setTheme(String shopId, String? theme) async {
-    _guard();
-    await db.rpc(
-      'admin_set_theme',
-      params: {'p_shop': shopId, 'p_theme': theme},
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_theme',
+          params: {'p_shop': shopId, 'p_theme': theme},
+        );
+      },
+      'set_theme',
+      {'theme': theme},
     );
-    await _log('set_theme', {'theme': theme});
   }
 
   Future<void> setBlocked(
@@ -253,16 +326,21 @@ class ShopLink {
     bool blocked,
     String reason,
   ) async {
-    _guard();
-    await db.rpc(
-      'admin_set_block',
-      params: {'p_member': memberId, 'p_blocked': blocked, 'p_reason': reason},
+    await _tracked(
+      'members',
+      () async {
+        await db.rpc(
+          'admin_set_block',
+          params: {
+            'p_member': memberId,
+            'p_blocked': blocked,
+            'p_reason': reason,
+          },
+        );
+      },
+      'set_block',
+      {'email': email, 'blocked': blocked, 'reason': reason},
     );
-    await _log('set_block', {
-      'email': email,
-      'blocked': blocked,
-      'reason': reason,
-    });
   }
 }
 
@@ -325,9 +403,14 @@ extension ShopLinkFeatures on ShopLink {
 
   /// Big update for this shop: builds below [build] lock until they update.
   Future<void> setMinBuild(int build) async {
-    _guard();
-    await db.rpc('admin_set_min_build', params: {'p_build': build});
-    await _log('set_min_build', {'build': build});
+    await _tracked(
+      'app',
+      () async {
+        await db.rpc('admin_set_min_build', params: {'p_build': build});
+      },
+      'set_min_build',
+      {'build': build},
+    );
   }
 
   // ---------- tool switches (v145) ----------
@@ -345,17 +428,22 @@ extension ShopLinkFeatures on ShopLink {
     String state, {
     String? note,
   }) async {
-    _guard();
-    await db.rpc(
-      'admin_set_feature',
-      params: {
-        'p_shop': shopId,
-        'p_key': key,
-        'p_state': state,
-        'p_note': note,
+    await _tracked(
+      'tools',
+      () async {
+        await db.rpc(
+          'admin_set_feature',
+          params: {
+            'p_shop': shopId,
+            'p_key': key,
+            'p_state': state,
+            'p_note': note,
+          },
+        );
       },
+      'set_feature',
+      {'key': key, 'state': state},
     );
-    await _log('set_feature', {'key': key, 'state': state});
   }
 
   /// Releases a tool to this server (until then it stays closed for all).
@@ -377,19 +465,32 @@ extension ShopLinkFeatures on ShopLink {
 
   /// [limit] null = no limit.
   Future<void> setStaffLimit(String shopId, int? limit) async {
-    _guard();
-    await db.rpc(
-      'admin_set_staff_limit',
-      params: {'p_shop': shopId, 'p_limit': limit},
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_staff_limit',
+          params: {'p_shop': shopId, 'p_limit': limit},
+        );
+      },
+      'set_staff_limit',
+      {'limit': limit},
     );
-    await _log('set_staff_limit', {'limit': limit});
   }
 
   /// 'trial' | 'basic' | 'full' | null (old: monthly/annual/permanent).
   Future<void> setPlan(String shopId, String? plan) async {
-    _guard();
-    await db.rpc('admin_set_plan', params: {'p_shop': shopId, 'p_plan': plan});
-    await _log('set_plan', {'plan': plan});
+    await _tracked(
+      'license',
+      () async {
+        await db.rpc(
+          'admin_set_plan',
+          params: {'p_shop': shopId, 'p_plan': plan},
+        );
+      },
+      'set_plan',
+      {'plan': plan},
+    );
   }
 }
 
@@ -495,28 +596,34 @@ extension ShopLinkMembers on ShopLink {
     required String role,
     bool active = true,
   }) async {
-    _guard();
-    await db.rpc(
-      'admin_save_member',
-      params: {
-        'p_shop': shopId,
-        'p_member': memberId,
-        'p_email': email.trim().toLowerCase(),
-        'p_role': role,
-        'p_active': active,
+    await _tracked(
+      'members',
+      () async {
+        await db.rpc(
+          'admin_save_member',
+          params: {
+            'p_shop': shopId,
+            'p_member': memberId,
+            'p_email': email.trim().toLowerCase(),
+            'p_role': role,
+            'p_active': active,
+          },
+        );
       },
+      memberId == null ? 'add_member' : 'save_member',
+      {'email': email.trim().toLowerCase(), 'role': role, 'active': active},
     );
-    await _log(memberId == null ? 'add_member' : 'save_member', {
-      'email': email.trim().toLowerCase(),
-      'role': role,
-      'active': active,
-    });
   }
 
   Future<void> removeMember(String memberId, String email) async {
-    _guard();
-    await db.rpc('admin_remove_member', params: {'p_member': memberId});
-    await _log('remove_member', {'email': email});
+    await _tracked(
+      'members',
+      () async {
+        await db.rpc('admin_remove_member', params: {'p_member': memberId});
+      },
+      'remove_member',
+      {'email': email},
+    );
   }
 
   /// New password for the account [userId]. The password goes straight to

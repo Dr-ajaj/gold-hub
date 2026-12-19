@@ -13,6 +13,7 @@ import 'hub_prefs.dart';
 import 'insights.dart';
 import 'push_setup.dart';
 import 'security.dart';
+import 'shop/restore.dart' show shopSnapshot;
 import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
@@ -911,21 +912,16 @@ class _NewShopState extends State<NewShopScreen> {
 
 // ================================================================ backups
 
-/// The shop's settings as one JSON (license, staff, app config).
-Future<Map<String, dynamic>?> shopSettingsBackup(ShopLink l) async {
+/// The shop's settings as one JSON (license, plan, staff, tools, app
+/// config; see `shop/restore.dart`). [kind]: 'auto' | 'manual' |
+/// 'before_restore'.
+Future<Map<String, dynamic>?> shopSettingsBackup(
+  ShopLink l, {
+  String kind = 'manual',
+}) async {
   if (!await l.restore()) return null;
-  final lic = await l.license();
-  final uuid = lic?['shop_id'];
-  if (uuid == null) return null;
-  Map<String, dynamic>? cfg;
-  try {
-    cfg = ((await l.db.rpc('admin_app_config')) as Map).cast();
-  } catch (_) {}
-  return {
-    'license': lic,
-    'members': await l.members('$uuid'),
-    'app_config': cfg,
-  };
+  final s = await shopSnapshot(l);
+  return s == null ? null : {...s, 'kind': kind};
 }
 
 /// Daily automatic backup (called from the home screen, quietly).
@@ -945,7 +941,7 @@ Future<void> autoBackup(SupabaseClient hub, List<HubShop> shops) async {
           ? null
           : DateTime.tryParse('${last.first['taken_at']}');
       if (at != null && DateTime.now().difference(at).inHours < 24) continue;
-      final data = await shopSettingsBackup(ShopLink(s, hub));
+      final data = await shopSettingsBackup(ShopLink(s, hub), kind: 'auto');
       if (data == null) continue;
       await hub.from('shop_backups').insert({'shop_id': s.id, 'data': data});
     } catch (_) {}
