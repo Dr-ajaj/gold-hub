@@ -358,20 +358,150 @@ final previewBackups = <Map<String, dynamic>>[
     'id': 3,
     'shop_id': 'dar_dahab',
     'taken_at': DateTime.now().toIso8601String(),
+    'kind': 'auto',
   },
   {
     'id': 2,
     'shop_id': 'test_shop',
     'taken_at': DateTime.now().toIso8601String(),
+    'kind': 'auto',
+  },
+  {
+    'id': 5,
+    'shop_id': 'dar_dahab',
+    'taken_at': DateTime.now()
+        .subtract(const Duration(days: 1, hours: 3))
+        .toIso8601String(),
+    'kind': 'manual',
   },
   {
     'id': 1,
     'shop_id': 'dar_dahab',
     'taken_at': DateTime.now()
-        .subtract(const Duration(days: 1))
+        .subtract(const Duration(days: 2))
+        .toIso8601String(),
+    'kind': 'before_restore',
+  },
+  {
+    'id': 0,
+    'shop_id': 'dar_dahab',
+    'taken_at': DateTime.now()
+        .subtract(const Duration(days: 9))
         .toIso8601String(),
   },
 ];
+
+/// The preview shop as a snapshot (see `shop/restore.dart`).
+Map<String, dynamic> previewSnapshotNow() => {
+  'license': previewLicense,
+  'plan': previewFeatures['plan'],
+  'staff_limit': previewStaffLimit,
+  'members': previewMembers,
+  'features': [
+    for (final f in previewFeatures['features'] as List)
+      {
+        'key': f['key'],
+        'title_ar': f['title_ar'],
+        'state': f['state'],
+        'note': f['note'],
+      },
+  ],
+  'app_config': {'min_build': 30},
+};
+
+/// `shop_backups.data` of the preview backups, by id.
+Map<String, dynamic> previewBackupData(Object? id) {
+  final now = previewSnapshotNow();
+  final members = [
+    for (final m in previewMembers)
+      {...m, if (m['id'] == '3') 'blocked_by_developer': false},
+  ];
+  return switch (id) {
+    5 => {
+      ...now,
+      'kind': 'manual',
+      'plan': 'full',
+      'staff_limit': null,
+      'members': members,
+      'features': [
+        for (final f in now['features'] as List)
+          {...f, if (f['key'] == 'workshop') 'state': 'auto'},
+      ],
+    },
+    1 => {
+      ...now,
+      'kind': 'before_restore',
+      'members': [
+        for (final m in previewMembers)
+          if (m['id'] != '4') m,
+      ],
+    },
+    // An older backup: license, members and app config only.
+    0 => {
+      'license': {...previewLicense, 'note': ''},
+      'members': members,
+      'app_config': {'min_build': 28},
+    },
+    _ => {...now, 'kind': 'auto'},
+  };
+}
+
+/// «سجل التغييرات» of the preview shop (`audit_log` rows, newest first).
+List<Map<String, dynamic>> previewHistory() {
+  final now = previewSnapshotNow();
+  final at = DateTime.now();
+  String ago(int m) => at.subtract(Duration(minutes: m)).toIso8601String();
+  return [
+    {
+      'at': ago(4),
+      'action': 'set_plan',
+      'detail': {
+        'plan': 'basic',
+        'undo': {
+          'sections': ['license'],
+          'before': {
+            'license': previewLicense,
+            'plan': 'full',
+            'staff_limit': previewStaffLimit,
+          },
+          'after': {
+            'license': previewLicense,
+            'plan': 'basic',
+            'staff_limit': previewStaffLimit,
+          },
+        },
+      },
+    },
+    {
+      'at': ago(9),
+      'action': 'set_feature',
+      'detail': {
+        'key': 'workshop',
+        'state': 'on',
+        'undo': {
+          'sections': ['tools'],
+          'before': {
+            'features': [
+              for (final f in now['features'] as List)
+                {...f, if (f['key'] == 'workshop') 'state': 'auto'},
+            ],
+          },
+          'after': {'features': now['features']},
+        },
+      },
+    },
+    {
+      'at': ago(60 * 16),
+      'action': 'set_password',
+      'detail': {'email': 'staff1@example.com'},
+    },
+    {
+      'at': ago(60 * 17),
+      'action': 'support_reply',
+      'detail': {'chars': 40},
+    },
+  ];
+}
 
 final previewChangelog = <Map<String, dynamic>>[
   {

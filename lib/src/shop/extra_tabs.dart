@@ -9,6 +9,7 @@ import '../shop_link.dart';
 import '../theme.dart';
 import '../tool_screens_3.dart' show shopSettingsBackup;
 import '../widgets.dart';
+import 'restore.dart';
 import 'shop_ui.dart';
 
 /// The same maintenance text the «وضع الصيانة» tool starts with.
@@ -368,7 +369,9 @@ String _devices(int n) => switch (n) {
 // ================================================================ backups
 
 /// «النسخ الاحتياطي» of this shop: the hub's `shop_backups` rows for it
-/// (license, members, app config), a backup now, and copy as JSON.
+/// (license, plan, staff, tools, app config), a backup now, copy as JSON,
+/// «رجّع» (pick what to bring back, see the difference first) and
+/// «سجل التغييرات» with «تراجع» (REFERENCE §35).
 class ShopBackupsTab extends StatefulWidget {
   const ShopBackupsTab({
     super.key,
@@ -376,6 +379,7 @@ class ShopBackupsTab extends StatefulWidget {
     required this.hub,
     required this.link,
     this.embedded = false,
+    this.onChanged,
   });
   final HubShop shop;
   final SupabaseClient? hub;
@@ -383,15 +387,39 @@ class ShopBackupsTab extends StatefulWidget {
 
   /// Inside a page that already scrolls: a plain column.
   final bool embedded;
+
+  /// After a restore or an undo changed the shop (the page reloads).
+  final VoidCallback? onChanged;
   @override
   State<ShopBackupsTab> createState() => _ShopBackupsTabState();
 }
 
 class _ShopBackupsTabState extends State<ShopBackupsTab> {
   late Future<List<Map<String, dynamic>>> _f = _load();
-  bool _taking = false;
+  late Future<List<Map<String, dynamic>>> _h = _loadHistory();
+  bool _taking = false, _working = false;
 
   bool get _preview => widget.hub == null || widget.link == null;
+
+  @override
+  void initState() {
+    super.initState();
+    UndoStack.changed.addListener(_onUndo);
+  }
+
+  @override
+  void dispose() {
+    UndoStack.changed.removeListener(_onUndo);
+    super.dispose();
+  }
+
+  // The arrows in the page head changed the shop: show the new history.
+  void _onUndo() {
+    if (!mounted || _working) return;
+    setState(() {
+      _h = _loadHistory();
+    });
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     if (widget.hub == null) {
@@ -403,11 +431,29 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
     return List<Map<String, dynamic>>.from(
       await widget.hub!
           .from('shop_backups')
-          .select('id, shop_id, taken_at')
+          .select('id, shop_id, taken_at, kind:data->>kind')
           .eq('shop_id', widget.shop.id)
           .order('taken_at', ascending: false)
           .limit(30),
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _loadHistory() async {
+    if (widget.hub == null) {
+      final rows = previewHistory();
+      UndoStack.of(widget.shop.id)
+          .seed([for (final r in rows.reversed) ?UndoEntry.fromAudit(r)]);
+      return rows;
+    }
+    return loadHistory(widget.hub!, widget.shop.id);
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() {
+      _f = _load();
+      _h = _loadHistory();
+    });
   }
 
   Future<void> _take() async {
@@ -429,12 +475,18 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
     } catch (e) {
       if (mounted) _snack(context, shopError(e));
     }
-    if (mounted) {
-      setState(() {
-        _taking = false;
-        _f = _load();
-      });
-    }
+    if (mounted) setState(() => _taking = false);
+    _refresh();
+  }
+
+  Future<Map<String, dynamic>> _data(Map<String, dynamic> b) async {
+    if (widget.hub == null) return previewBackupData(b['id']);
+    final r = await widget.hub!
+        .from('shop_backups')
+        .select('data')
+        .eq('id', b['id'])
+        .single();
+    return (r['data'] as Map).cast();
   }
 
   Future<void> _copy(Map<String, dynamic> b) async {
@@ -442,15 +494,9 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
       return _snack(context, 'هي معاينة، ما في نسخة حقيقية');
     }
     try {
-      final r = await widget.hub!
-          .from('shop_backups')
-          .select('data')
-          .eq('id', b['id'])
-          .single();
+      final data = await _data(b);
       await Clipboard.setData(
-        ClipboardData(
-          text: const JsonEncoder.withIndent('  ').convert(r['data']),
-        ),
+        ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
       );
       if (mounted) _snack(context, 'انتسخت النسخة (JSON)');
     } catch (e) {
@@ -458,8 +504,90 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
     }
   }
 
+  /// «رجّع»: shows what differs, then puts the picked parts back. A backup
+  /// of the shop as it is now («قبل ترجيع») is taken first.
+  Future<void> _restore(Map<String, dynamic> b) async {
+    if (!_preview && blockedByReadOnly(context)) return;
+    setState(() => _working = true);
+    try {
+      final target = await _data(b);
+      final now = _preview
+          ? previewSnapshotNow()
+          : await shopSnapshot(widget.link!);
+      if (now == null) {
+        if (mounted) _snack(context, 'المحل مو متصل');
+        return;
+      }
+      if (!mounted) return;
+      final pick = await showModalBottomSheet<Set<String>>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: HubColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (_) => RestoreSheet(
+          title: 'ترجيع نسخة ${fmtDate(b['taken_at'])}',
+          now: now,
+          target: target,
+        ),
+      );
+      if (pick == null || pick.isEmpty || !mounted) return;
+      if (_preview) return _snack(context, 'هي معاينة، ما تغيّر شي');
+      final hub = widget.hub!, l = widget.link!;
+      await hub.from('shop_backups').insert({
+        'shop_id': widget.shop.id,
+        'data': {...now, 'kind': 'before_restore'},
+      });
+      await applySnapshot(l, now, target, pick);
+      final after = await shopSnapshot(l, sections: pick);
+      await l.logChange(
+        'restore',
+        {'backup_id': b['id'], 'taken_at': b['taken_at']},
+        UndoEntry(
+          label: 'ترجيع نسخة',
+          sections: pick.toList(),
+          before: pickSections(now, pick),
+          after: pickSections(after ?? target, pick),
+        ),
+      );
+      if (mounted) _snack(context, 'رجعت النسخة ✓ (وفي ↶ إذا بدك ترجع)');
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) _snack(context, shopError(e));
+    } finally {
+      if (mounted) setState(() => _working = false);
+      _refresh();
+    }
+  }
+
+  /// «تراجع» on a row of «سجل التغييرات».
+  Future<void> _undoRow(UndoEntry e) async {
+    if (_preview) return _snack(context, 'هي معاينة، ما تغيّر شي');
+    if (blockedByReadOnly(context)) return;
+    setState(() => _working = true);
+    final err = await applyUndo(widget.link!, e, push: true);
+    if (mounted) {
+      setState(() => _working = false);
+      _snack(context, err == null ? 'انرجع: ${e.label} ✓' : 'ما زبط: $err');
+    }
+    if (err == null) widget.onChanged?.call();
+    _refresh();
+  }
+
+  static String _kind(Object? k) => switch (k) {
+    'auto' => 'تلقائية',
+    'manual' => 'يدوية',
+    'before_restore' => 'قبل ترجيع',
+    _ => '',
+  };
+
   @override
   Widget build(BuildContext context) => scrollOrColumn(widget.embedded, [
+    if (_working) ...[
+      LinearProgressIndicator(minHeight: 2),
+      SizedBox(height: 10),
+    ],
     Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -472,8 +600,8 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
             ),
           ),
           mutedText(
-            'الترخيص والأعضاء وحد النسخة. بتنعمل لحالها مرة باليوم لما تفتح القاعدة. '
-            'الترجيع لسا ما إلو زر: انسخ النسخة (JSON) ورجّع منها يدوي.',
+            'فيها: الترخيص والخطة، الموظفين وصلاحياتهن، الأدوات، وإعدادات التطبيق. '
+            'مافيها مبيعات ولا زباين. بتنعمل لحالها مرة باليوم لما تفتح القاعدة، وما بتنمسح.',
           ),
           SizedBox(height: 12),
           FutureBuilder<List<Map<String, dynamic>>>(
@@ -498,7 +626,28 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
                         children: [
                           Icon(Icons.backup_outlined, color: HubColors.line),
                           SizedBox(width: 10),
-                          Expanded(child: Text(fmtDate(b['taken_at']))),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                text: fmtDate(b['taken_at']),
+                                children: [
+                                  if (_kind(b['kind']).isNotEmpty)
+                                    TextSpan(
+                                      text: ' · ${_kind(b['kind'])}',
+                                      style: TextStyle(
+                                        color: HubColors.label,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ShopFillPill(
+                            'رجّع',
+                            onPressed: _working ? null : () => _restore(b),
+                          ),
+                          SizedBox(width: 6),
                           OutlinePill('انسخ', onPressed: () => _copy(b)),
                         ],
                       ),
@@ -510,7 +659,239 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
         ],
       ),
     ),
+    SizedBox(height: 12),
+    Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          cardTitle('سجل التغييرات'),
+          mutedText('أي تغيير بالغلط: «تراجع» هون، أو ↶ براس الصفحة.'),
+          SizedBox(height: 8),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _h,
+            builder: (context, snap) {
+              if (snap.hasError) return mutedText('ما قدرت جيب السجل');
+              if (!snap.hasData) {
+                return Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snap.data!.isEmpty) return mutedText('لسا ما في تغييرات');
+              return Column(
+                children: [for (final r in snap.data!) _historyRow(r)],
+              );
+            },
+          ),
+        ],
+      ),
+    ),
   ]);
+
+  Widget _historyRow(Map<String, dynamic> r) {
+    final e = UndoEntry.fromAudit(r);
+    final lines = e?.lines ?? const <DiffLine>[];
+    final dim = e == null;
+    return Opacity(
+      opacity: dim ? 0.5 : 1,
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: HubColors.edge)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    actionLabel('${r['action']}'),
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  for (final d in lines.take(3)) DiffText(d),
+                  if (lines.length > 3)
+                    mutedText('و${lines.length - 3} تغييرات كمان'),
+                  Text(
+                    fmtDate(r['at']),
+                    style: TextStyle(color: HubColors.label, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            if (e == null)
+              mutedText('ما بيرجع')
+            else
+              OutlinePill(
+                'تراجع',
+                small: true,
+                onPressed: _working ? null : () => _undoRow(e),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of a difference: «what: now ← back to» (old red, new green).
+class DiffText extends StatelessWidget {
+  const DiffText(this.d, {super.key});
+  final DiffLine d;
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      style: TextStyle(color: HubColors.label, fontSize: 12.5, height: 1.6),
+      children: [
+        TextSpan(text: d.what),
+        if (d.from != null || d.to != null) ...[
+          TextSpan(text: ': '),
+          TextSpan(
+            text: d.from!.isEmpty ? 'فاضي' : d.from,
+            style: TextStyle(color: HubColors.danger),
+          ),
+          TextSpan(text: ' ← '),
+          TextSpan(
+            text: d.to!.isEmpty ? 'فاضي' : d.to,
+            style: TextStyle(color: HubColors.sage),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// «ترجيع نسخة»: each part with what would change; pops the picked parts.
+class RestoreSheet extends StatefulWidget {
+  const RestoreSheet({
+    super.key,
+    required this.title,
+    required this.now,
+    required this.target,
+  });
+  final String title;
+  final Map<String, dynamic> now, target;
+  @override
+  State<RestoreSheet> createState() => _RestoreSheetState();
+}
+
+class _RestoreSheetState extends State<RestoreSheet> {
+  // Parts with a difference start picked.
+  late final Set<String> _pick = {
+    for (final (s, _) in restoreSections)
+      if (hasSection(widget.target, s) &&
+          diffSection(s, widget.now, widget.target).isNotEmpty)
+        s,
+  };
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, 18, 18, 18),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.title,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              SizedBox(height: 4),
+              mutedText('علّم شو بدك ترجّع. يلي ما تعلّمو بيضل متل ما هو هلق.'),
+              SizedBox(height: 8),
+              for (final (s, name) in restoreSections) _part(s, name),
+              Container(
+                margin: EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: HubColors.card2,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: mutedText(
+                  'قبل ما يرجّع، بياخد نسخة من الوضع الحالي («قبل ترجيع»)، '
+                  'فإذا غيّرت رأيك بترجعلها، أو بتكبس ↶. كلمات السر ما بتتغيّر.',
+                ),
+              ),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  key: ValueKey('restorePicked'),
+                  onPressed: _pick.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, _pick),
+                  style: FilledButton.styleFrom(shape: StadiumBorder()),
+                  child: Text(
+                    _pick.isEmpty
+                        ? 'ما في شي تختارو'
+                        : 'رجّع المختار (${_pick.length})',
+                  ),
+                ),
+              ),
+              SizedBox(height: 8),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    shape: StadiumBorder(),
+                    foregroundColor: HubColors.text,
+                  ),
+                  child: Text('إلغاء'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _part(String s, String name) {
+    final has = hasSection(widget.target, s);
+    final lines = has ? diffSection(s, widget.now, widget.target) : const [];
+    final can = has && lines.isNotEmpty;
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: HubColors.edge)),
+      ),
+      child: Opacity(
+        opacity: can ? 1 : 0.5,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Checkbox(
+              key: ValueKey('restore_$s'),
+              value: _pick.contains(s),
+              onChanged: can
+                  ? (v) => setState(
+                      () => v == true ? _pick.add(s) : _pick.remove(s),
+                    )
+                  : null,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: TextStyle(fontWeight: FontWeight.w600)),
+                  if (!has)
+                    mutedText('مو بهالنسخة (نسخة قديمة)')
+                  else if (lines.isEmpty)
+                    mutedText('متل ما هو هلق')
+                  else
+                    for (final d in lines) DiffText(d),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ================================================================ notes
