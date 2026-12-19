@@ -10,7 +10,7 @@ import 'shop/restore.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
-import 'tool_screens_2.dart' show askForm, editPaymentDue, recordPayment;
+import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
 import 'whats_new.dart';
 import 'widgets.dart';
 
@@ -44,6 +44,36 @@ const shopMoreSections = [
   7 => (2, 5),
   _ => (0, null),
 };
+
+/// (price, paid, remaining, currency) of the current period: «دفعة وحدة»
+/// counts every payment, «اشتراك سنوي» the year that ends at the next
+/// due date (or the last 365 days). Only payments in the price currency.
+(double?, double, double?, String) paidSummary(
+  Map<String, dynamic>? bill,
+  List<Map<String, dynamic>> payments,
+  DateTime now,
+) {
+  final cur = '${bill?['currency'] ?? 'USD'}';
+  final price = (bill?['amount'] as num?)?.toDouble();
+  DateTime? from;
+  if (bill?['kind'] == 'yearly') {
+    final due = DateTime.tryParse('${bill?['next_due'] ?? ''}');
+    final end = due ?? now;
+    from = DateTime(end.year - 1, end.month, end.day);
+  }
+  var paid = 0.0;
+  for (final p in payments) {
+    if ('${p['currency'] ?? 'USD'}' != cur) continue;
+    final d = DateTime.tryParse('${p['paid_on'] ?? ''}');
+    if (from != null && (d == null || !d.isAfter(from))) continue;
+    paid += (p['amount'] as num?)?.toDouble() ?? 0;
+  }
+  final left = price == null ? null : (price - paid).clamp(0, price);
+  return (price, paid, left?.toDouble(), cur);
+}
+
+String money(double v, String cur) =>
+    '${v == v.roundToDouble() ? v.toInt() : v.toStringAsFixed(2)} $cur';
 
 /// One shop: connect to its server as the developer, then three tabs:
 /// الاشتراك (plan, license and payment, tools), الموظفين, أكتر (activity,
@@ -95,6 +125,9 @@ class _ShopScreenState extends State<ShopScreen> {
       _presence = const [],
       _events = const [];
   Map<String, dynamic>? _bill;
+
+  /// Hub `payments` rows of this shop, newest first.
+  List<Map<String, dynamic>> _payments = const [];
   int? _pushCount;
 
   // Plan, tool switches (v145) and update type.
@@ -136,7 +169,15 @@ class _ShopScreenState extends State<ShopScreen> {
             .where((b) => b['shop_id'] == widget.shop.id)
             .firstOrNull,
         'kind': 'once',
+        'amount': 500,
+        'owner_name': 'صاحب المحل (مثال)',
+        'owner_phone': '0900 000 000',
+        'shop_info': 'سوق الصاغة، محل رقم 12 (مثال)',
       };
+      _payments = [
+        for (final p in previewBilling.$2)
+          if (p['shop_id'] == widget.shop.id) {...p, 'paid_via': 'كاش'},
+      ];
       UndoStack.of(widget.shop.id).seed([
         for (final r in previewHistory().reversed) ?UndoEntry.fromAudit(r),
       ]);
@@ -160,17 +201,87 @@ class _ShopScreenState extends State<ShopScreen> {
           .maybeSingle();
       if (mounted) setState(() => _bill = r);
     } catch (_) {}
+    try {
+      final p = await widget.hub!
+          .from('payments')
+          .select()
+          .eq('shop_id', widget.shop.id)
+          .order('paid_on', ascending: false);
+      if (mounted) {
+        setState(() => _payments = List<Map<String, dynamic>>.from(p));
+      }
+    } catch (_) {}
   }
 
-  /// Payment type of the shop (hub `billing.kind`, v009).
-  static const payKinds = [
-    ('once', 'دفعة وحدة'),
-    ('monthly', 'اشتراك شهري'),
-    ('yearly', 'اشتراك سنوي'),
-  ];
+  /// Payment type of the shop (hub `billing.kind`, v009). Only two are
+  /// offered (2026-12-19); an older «monthly» still shows its name.
+  static const payKinds = [('once', 'دفعة وحدة'), ('yearly', 'اشتراك سنوي')];
 
-  static String? payKindName(Object? k) =>
-      payKinds.where((e) => e.$1 == k).map((e) => e.$2).firstOrNull;
+  static String? payKindName(Object? k) => k == 'monthly'
+      ? 'اشتراك شهري'
+      : payKinds.where((e) => e.$1 == k).map((e) => e.$2).firstOrNull;
+
+  /// Saves part of this shop's hub `billing` row (other columns kept).
+  Future<void> _saveBill(Map<String, dynamic> values, String done) async {
+    if (blockedByReadOnly(context)) return;
+    if (_preview) {
+      setState(() => _bill = {...?_bill, ...values});
+      return _previewToast();
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.hub!.from('billing').upsert({
+        'shop_id': widget.shop.id,
+        ...values,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'shop_id');
+      await _loadBill();
+      _toast(done);
+    } catch (e) {
+      _toast(
+        '$e'.contains('owner_') || '$e'.contains('shop_info')
+            ? 'لازم ينطبق تحديث السيرفر v010 أول'
+            : 'ما زبط: $e',
+      );
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _editPrice() async {
+    final v = await askForm(
+      context,
+      _bill?['kind'] == 'yearly' ? 'سعر السنة' : 'المبلغ الكامل',
+      ['المبلغ', 'العملة'],
+      initial: ['${_bill?['amount'] ?? ''}', '${_bill?['currency'] ?? 'USD'}'],
+    );
+    if (v == null) return;
+    final a = double.tryParse(v[0].trim());
+    if (a == null) return _toast('اكتب المبلغ رقم');
+    await _saveBill({
+      'amount': a,
+      'currency': v[1].trim().isEmpty ? 'USD' : v[1].trim().toUpperCase(),
+    }, 'انحفظ المبلغ');
+  }
+
+  Future<void> _editOwner() async {
+    final v = await askForm(
+      context,
+      'صاحب المحل · ${widget.shop.name}',
+      ['الاسم', 'رقم الجوال', 'نص: معلومات المحل (العنوان، السجل…)'],
+      initial: [
+        '${_bill?['owner_name'] ?? ''}',
+        '${_bill?['owner_phone'] ?? ''}',
+        '${_bill?['shop_info'] ?? ''}',
+      ],
+    );
+    if (v == null) return;
+    String? t(String x) => x.trim().isEmpty ? null : x.trim();
+    await _saveBill({
+      'owner_name': t(v[0]),
+      'owner_phone': t(v[1]),
+      'shop_info': t(v[2]),
+    }, 'انحفظت معلومات صاحب المحل');
+  }
 
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
   /// blocks it like the other hub writes here; a preview only shows it.
@@ -574,8 +685,34 @@ class _ShopScreenState extends State<ShopScreen> {
         _ => 'رجعت حسب الخطة',
       });
     },
-    onSetPlan: (plan) {
-      _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+    onSetPlan: (plan) async {
+      if (plan != 'trial') {
+        return _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+      }
+      // «تجربة»: everything open for 7 days, then the license date locks it.
+      const n = ShopToolsTab.trialDays;
+      final now = DateTime.now();
+      final until = dayOf(
+        DateTime(now.year, now.month, now.day + n).toIso8601String(),
+      );
+      if (!await confirmDialog(
+        context,
+        'تجربة $n أيام',
+        'كلشي بيصير مفتوح لهالمحل لحد ${dmy(until)}، وبعدها بيتقفل الحفظ '
+            'لحتى يدفع. تاريخ انتهاء الترخيص رح يصير ${dmy(until)}.',
+      )) {
+        return;
+      }
+      await _write((k) async {
+        await k.setPlan(_shopId, 'trial');
+        await k.setLicense(
+          _shopId,
+          type: 'until',
+          until: until,
+          active: true,
+          note: 'تجربة $n أيام',
+        );
+      }, 'صارت تجربة $n أيام، لحد ${dmy(until)}');
     },
     staffLimit: _staffLimit,
     onSetStaffLimit: (n) {
@@ -613,6 +750,13 @@ class _ShopScreenState extends State<ShopScreen> {
     final left = type == 'until' ? daysTo(until) : null;
     final due = daysTo(_bill?['next_due']);
     final push = _pushCount;
+    final (price, paid, rest, cur) = paidSummary(_bill, _payments, today);
+    final lastPay = _payments.firstOrNull;
+    String own(String k) {
+      final v = '${_bill?[k] ?? ''}'.trim();
+      return v.isEmpty ? '—' : v;
+    }
+
     return [
       _tools({ShopToolsPart.plan}),
       Sec(
@@ -638,8 +782,48 @@ class _ShopScreenState extends State<ShopScreen> {
                   enabled: !_busy,
                   onTap: _setPayKind,
                 ),
+                if (_bill?['kind'] == 'monthly')
+                  Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'محفوظ قديم: اشتراك شهري · اختار وحدة من التنتين',
+                      style: mutedStyle.copyWith(color: HubColors.warn),
+                    ),
+                  ),
               ],
             ),
+          ),
+          DRow(
+            key: ValueKey('priceRow'),
+            title: _bill?['kind'] == 'yearly' ? 'سعر السنة' : 'المبلغ الكامل',
+            sub: price == null ? 'ما انكتب · اكبس لتكتبه' : money(price, cur),
+            onTap: _busy ? null : _editPrice,
+            end: [ActText('تعديل', onTap: _busy ? null : _editPrice)],
+          ),
+          DRow(
+            key: ValueKey('paidRow'),
+            title: 'المدفوع',
+            sub: [
+              money(paid, cur),
+              if (lastPay != null)
+                'آخر دفعة ${dmy(lastPay['paid_on'])}'
+                    '${'${lastPay['paid_via'] ?? ''}'.isEmpty ? '' : ' · ${lastPay['paid_via']}'}',
+            ].join(' · '),
+            end: [ActText('سجّل دفعة', onTap: _recordPayment)],
+          ),
+          DRow(
+            key: ValueKey('leftRow'),
+            title: 'الباقي',
+            sub: rest == null
+                ? '—'
+                : rest == 0
+                ? 'خالص، ما عليه شي'
+                : money(rest, cur),
+            subColor: rest == null
+                ? null
+                : rest == 0
+                ? HubColors.sage
+                : HubColors.warn,
           ),
           DRow(
             title: type == 'until' && until != null
@@ -705,6 +889,24 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ],
       ),
+      Sec(
+        key: ValueKey('ownerCard'),
+        title: 'صاحب المحل',
+        end: ActText('تعديل', onTap: _busy ? null : _editOwner),
+        children: [
+          DRow(title: 'الاسم', end: [EndNote(own('owner_name'))]),
+          DRow(
+            title: 'رقم الجوال',
+            end: [
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: EndNote(own('owner_phone')),
+              ),
+            ],
+          ),
+          DRow(title: 'معلومات المحل', sub: own('shop_info')),
+        ],
+      ),
       _tools({ShopToolsPart.tools}),
     ];
   }
@@ -712,6 +914,7 @@ class _ShopScreenState extends State<ShopScreen> {
   Future<void> _recordPayment() async {
     if (_preview) return _previewToast();
     if (await recordPayment(context, widget.hub, widget.shop, _bill)) {
+      await _loadBill();
       _toast('انسجلت الدفعة');
     }
   }
@@ -836,6 +1039,7 @@ class _ShopScreenState extends State<ShopScreen> {
     link: _preview ? null : _link,
     shopId: _shopId,
     members: _members,
+    presence: _presence,
     busy: _busy,
     onChanged: _reload,
   );

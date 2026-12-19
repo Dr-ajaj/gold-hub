@@ -156,7 +156,7 @@ void main() {
     for (final (plan, line) in [
       ('basic', 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة'),
       ('full', 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد'),
-      ('trial', 'الأدوات مقفولة إلا يلي بتفتحها'),
+      ('trial', 'كلشي مفتوح 7 أيام، وبعدها بيتقفل الحفظ لحتى يدفع'),
     ]) {
       await t.pumpWidget(tab(plan: plan));
       expect(find.text(line), findsOneWidget, reason: plan);

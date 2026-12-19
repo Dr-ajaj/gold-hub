@@ -562,6 +562,188 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
+  /// Tapping a home tile: 0 shops working, 1 who is online, 2 payments due
+  /// this month, 3 support waiting.
+  void _kpiDetails(int i, List<HubShop> shops) {
+    final o = _overview;
+    if (o == null) return _toast('لسا عم نقرا المحلات');
+    final now = DateTime.now();
+    void open(HubShop s, [int tab = 0]) {
+      Navigator.pop(context);
+      _openShop(s, tab);
+    }
+
+    switch (i) {
+      case 0:
+        detailSheet(
+          context,
+          title: 'المحلات',
+          sub: shopsCountAr(shops.length),
+          rows: [
+            if (shops.isEmpty) DRow(title: 'لسا ما في محلات'),
+            for (final s in shops)
+              () {
+                final snap = o.snap(s);
+                final (ends, _) = _ends(snap, now);
+                return DRow(
+                  key: ValueKey('kd_shop_${s.id}'),
+                  dot: _stateColor(shopState(snap, now)),
+                  title: s.name,
+                  sub: [
+                    shopStateLabel(snap, now),
+                    'خطة ${_plan(s)}',
+                    if (ends != '—')
+                      ends == 'دائم' ? 'دائم' : 'ينتهي بعد $ends',
+                  ].join(' · '),
+                  onTap: () => open(s),
+                  end: [ActText('افتح', onTap: () => open(s))],
+                );
+              }(),
+          ],
+        );
+      case 1:
+        final rows = <Widget>[];
+        for (final s in shops) {
+          final snap = o.snap(s);
+          if (snap == null || !snap.connected) {
+            rows.add(
+              DRow(
+                key: ValueKey('kd_online_${s.id}'),
+                title: s.name,
+                sub: 'مو متصل بالقاعدة',
+                titleStyle: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            );
+            continue;
+          }
+          final devices = [...snap.presence]
+            ..sort((a, b) {
+              final x = a['online'] == true ? 0 : 1;
+              final y = b['online'] == true ? 0 : 1;
+              if (x != y) return x.compareTo(y);
+              return '${b['last_seen']}'.compareTo('${a['last_seen']}');
+            });
+          rows.add(
+            DRow(
+              key: ValueKey('kd_online_${s.id}'),
+              title: s.name,
+              sub:
+                  '${onlineCount(snap)} متصل هلق ${_devicesAr(devices.length)}',
+              titleStyle: TextStyle(fontWeight: FontWeight.w600),
+              onTap: () => open(s, 3),
+              end: [ActText('النشاط', onTap: () => open(s, 3))],
+            ),
+          );
+          for (final p in devices) {
+            final on = p['online'] == true;
+            rows.add(
+              DRow(
+                dot: on ? HubColors.sage : HubColors.outline,
+                title: '${p['email'] ?? '—'}',
+                ltrTitle: true,
+                sub: [
+                  '${p['platform'] ?? '—'}',
+                  'نسخة ${p['build'] ?? '—'}',
+                  on ? 'متصل هلق' : 'آخر ظهور ${seenAt(p['last_seen'], now)}',
+                ].join(' · '),
+              ),
+            );
+          }
+        }
+        detailSheet(
+          context,
+          title: 'مين متصل هلق',
+          sub: 'كل محل والأجهزة يلي فيه، المتصلين أول شي',
+          rows: rows.isEmpty ? [DRow(title: 'لسا ما في محلات')] : rows,
+        );
+      case 2:
+        final today = DateTime(now.year, now.month, now.day);
+        final end = DateTime(now.year, now.month + 1);
+        final due = [
+          for (final b in o.bills)
+            if (DateTime.tryParse('${b['next_due'] ?? ''}') case final d?
+                when d.isBefore(end))
+              (b, d),
+        ]..sort((a, b) => a.$2.compareTo(b.$2));
+        detailSheet(
+          context,
+          title: 'مستحق هالشهر',
+          sub: 'الدفعات يلي موعدها قبل آخر الشهر، والمتأخرة معها',
+          rows: [
+            if (due.isEmpty) DRow(title: 'ما في دفعات مستحقة هالشهر'),
+            for (final (b, d) in due)
+              () {
+                final s = shops.where((x) => x.id == b['shop_id']).firstOrNull;
+                final left = d.difference(today).inDays;
+                return DRow(
+                  key: ValueKey('kd_due_${b['shop_id']}'),
+                  dot: left < 0 ? HubColors.danger : HubColors.warn,
+                  title: s?.name ?? '${b['shop_id']}',
+                  sub: left < 0
+                      ? '${dmy(b['next_due'])} · متأخرة ${-left} يوم'
+                      : left == 0
+                      ? '${dmy(b['next_due'])} · اليوم'
+                      : '${dmy(b['next_due'])} · باقي $left يوم',
+                  subColor: left < 0 ? HubColors.danger : null,
+                  end: [
+                    ActText(
+                      'سجّل دفعة',
+                      onTap: () {
+                        Navigator.pop(context);
+                        _payFor(s);
+                      },
+                    ),
+                  ],
+                );
+              }(),
+          ],
+        );
+      case 3:
+        final rows = <Widget>[];
+        for (final srv in o.support) {
+          final byShop = <String, List<Map<String, dynamic>>>{};
+          for (final m in srv.rows) {
+            byShop.putIfAbsent('${m['shop_id']}', () => []).add(m);
+          }
+          for (final msgs in byShop.values) {
+            final unread = [
+              for (final m in msgs)
+                if (m['from_developer'] != true && m['read_at'] == null) m,
+            ];
+            if (unread.isEmpty) continue;
+            final last = unread.last;
+            rows.add(
+              DRow(
+                dot: HubColors.warn,
+                title:
+                    '${msgs.first['shop_name'] ?? srv.shop.name} · ${unread.length} ناطرة',
+                sub: '«${last['body']}» · ${seenAt(last['created_at'], now)}',
+                onTap: () {
+                  Navigator.pop(context);
+                  _go(pageMessages);
+                },
+                end: [
+                  ActText(
+                    'ردّ',
+                    onTap: () {
+                      Navigator.pop(context);
+                      _go(pageMessages);
+                    },
+                  ),
+                ],
+              ),
+            );
+          }
+        }
+        detailSheet(
+          context,
+          title: 'رسائل دعم ناطرة',
+          sub: 'الرسائل يلي ما انقرت لسا',
+          rows: rows.isEmpty ? [DRow(title: 'ما في رسائل ناطرة')] : rows,
+        );
+    }
+  }
+
   /// One «بدها إجراء» line: (level, title, sub, action, onAction).
   List<(AlertLevel, String, String, String, VoidCallback)> _actions(
     List<HubShop> shops,
@@ -709,7 +891,7 @@ class _HomeScreenState extends State<HomeScreen> {
         at == null ? 'عم نقرا المحلات…' : 'آخر تحديث ${hm(at)}',
       ].join(' · '),
     );
-    final kpis = KpiGrid(_kpis(shops));
+    final kpis = KpiGrid(_kpis(shops), onTap: (i) => _kpiDetails(i, shops));
     return _pageList(
       wide,
       key: ValueKey('page_home'),

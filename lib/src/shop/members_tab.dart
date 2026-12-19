@@ -4,6 +4,7 @@ import '../preview_data.dart';
 import '../shop_link.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../shell/overview.dart' show agoAr;
 import '../shell/ui.dart';
 import 'shop_ui.dart';
 
@@ -21,7 +22,11 @@ class ShopMembersTab extends StatefulWidget {
     required this.onChanged,
     this.busy = false,
     this.embedded = false,
+    this.presence = const [],
   });
+
+  /// Devices of the shop (`admin_presence`): online + last_seen per email.
+  final List<Map<String, dynamic>> presence;
 
   /// Inside a page that already scrolls: a plain column.
   final bool embedded;
@@ -284,11 +289,37 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
     if (_unconfirmed.isNotEmpty) _unconfirmedCard(),
   ]);
 
+  /// (online now, last seen) of a member from the shop's devices; falls
+  /// back to the last sign-in when no device of theirs is known.
+  (bool, Object?) _seen(Map<String, dynamic> m) {
+    final email = '${m['email']}'.toLowerCase();
+    var online = false;
+    DateTime? last;
+    for (final p in widget.presence) {
+      if ('${p['email']}'.toLowerCase() != email) continue;
+      if (p['online'] == true) online = true;
+      final d = DateTime.tryParse('${p['last_seen'] ?? ''}');
+      if (d != null && (last == null || d.isAfter(last))) last = d;
+    }
+    final login = DateTime.tryParse('${m['last_login_at'] ?? ''}');
+    if (login != null && (last == null || login.isAfter(last))) last = login;
+    return (online, last?.toIso8601String());
+  }
+
+  /// Red = blocked, green = online now, grey = not online (or disabled).
   Color? _memberDot(Map<String, dynamic> m) => m['blocked_by_developer'] == true
       ? HubColors.danger
-      : m['active'] == false
-      ? HubColors.outline
-      : HubColors.sage;
+      : m['active'] != false && _seen(m).$1
+      ? HubColors.sage
+      : HubColors.outline;
+
+  String _seenLine(Map<String, dynamic> m) {
+    final (online, last) = _seen(m);
+    if (online) return 'متصل هلق';
+    if (last == null) return 'ما دخل لسا';
+    final ago = agoAr(DateTime.tryParse(last.toString()), DateTime.now());
+    return 'آخر ظهور ${seenAt(last)}${ago == 'هلق' ? '' : ' · $ago'}';
+  }
 
   Widget _membersCard() => Sec(
     key: ValueKey('membersCard'),
@@ -306,9 +337,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             roleLabel(m['role']),
             if (m['active'] == false) 'معطّل',
             if (m['blocked_by_developer'] == true) 'محظور',
-            m['last_login_at'] == null
-                ? 'ما دخل لسا'
-                : 'آخر دخول ${fmtDate(m['last_login_at'])}',
+            _seenLine(m),
           ].join(' · '),
           onTap: () => _openMember(m),
           end: [ActText('إدارة', onTap: () => _openMember(m))],

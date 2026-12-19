@@ -74,14 +74,15 @@ void main() {
     expect(find.byKey(const ValueKey('readOnlyBanner')), findsNothing);
   });
 
-  testWidgets('payment type: three segments, header shows the pick', (t) async {
+  testWidgets('payment type: two segments, header shows the pick', (t) async {
     await phone(t);
     await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 0)));
     await t.pump();
     expect(find.byKey(const ValueKey('payKindRow')), findsOneWidget);
-    for (final k in ['once', 'monthly', 'yearly']) {
+    for (final k in ['once', 'yearly']) {
       expect(find.byKey(ValueKey('payKind_$k')), findsOneWidget);
     }
+    expect(find.byKey(const ValueKey('payKind_monthly')), findsNothing);
     // Sample shop: «دفعة وحدة».
     expect(find.textContaining('دفعة وحدة'), findsNWidgets(2));
     await t.tap(find.byKey(const ValueKey('payKind_yearly')));
@@ -90,9 +91,53 @@ void main() {
 
     // Read-only mode blocks the change.
     HubPrefs.readOnly = true;
-    await t.tap(find.byKey(const ValueKey('payKind_monthly')));
+    await t.tap(find.byKey(const ValueKey('payKind_once')));
     await t.pump();
-    expect(find.textContaining('· اشتراك شهري'), findsNothing);
+    expect(find.textContaining('· دفعة وحدة'), findsNothing);
     expect(find.textContaining('· اشتراك سنوي'), findsOneWidget);
+    HubPrefs.readOnly = false;
+  });
+
+  testWidgets('license card: price, paid, remaining and owner', (t) async {
+    await phone(t);
+    await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 0)));
+    await t.pump();
+    for (final k in ['priceRow', 'paidRow', 'leftRow', 'ownerCard']) {
+      await t.scrollUntilVisible(
+        find.byKey(ValueKey(k)),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(ValueKey(k)), findsOneWidget);
+    }
+    expect(find.text('رقم الجوال'), findsOneWidget);
+  });
+
+  test('paidSummary: once counts all, yearly only the current year', () {
+    final now = DateTime(2026, 12, 19);
+    final pays = [
+      {'amount': 100, 'currency': 'USD', 'paid_on': '2026-12-01'},
+      {'amount': 200, 'currency': 'USD', 'paid_on': '2025-06-01'},
+      {'amount': 50, 'currency': 'SAR', 'paid_on': '2026-12-02'},
+    ];
+    final once = paidSummary(
+      {'kind': 'once', 'amount': 500, 'currency': 'USD'},
+      pays,
+      now,
+    );
+    expect(once.$2, 300);
+    expect(once.$3, 200);
+    final yearly = paidSummary(
+      {
+        'kind': 'yearly',
+        'amount': 100,
+        'currency': 'USD',
+        'next_due': '2027-03-01',
+      },
+      pays,
+      now,
+    );
+    expect(yearly.$2, 100);
+    expect(yearly.$3, 0);
   });
 }
