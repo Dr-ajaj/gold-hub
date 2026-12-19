@@ -401,6 +401,23 @@ extension ShopLinkFeatures on ShopLink {
     }
   }
 
+  /// «ثيم شاشة الأسعار» now on the shop's TV screen (v154: screen_prices
+  /// returns `screen_theme`); null = not chosen yet (the default theme).
+  Future<String?> screenTheme() async {
+    final r = await db.rpc('screen_prices');
+    final s = (r is Map ? r['settings'] : null);
+    final t = s is Map ? s['screen_theme'] : null;
+    return t is String ? t : null;
+  }
+
+  /// Picks the TV screen theme (v154 admin_screen_theme); the screen follows
+  /// within a minute.
+  Future<void> setScreenTheme(String theme) async {
+    _guard();
+    await db.rpc('admin_screen_theme', params: {'p_theme': theme});
+    await _log('set_screen_theme', {'theme': theme});
+  }
+
   /// Big update for this shop: builds below [build] lock until they update.
   Future<void> setMinBuild(int build) async {
     await _tracked(

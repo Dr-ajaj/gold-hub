@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'alerts.dart' show latestShopBuild;
 import 'preview_data.dart';
 import 'shell/ui.dart';
+import 'shop/screen_theme_row.dart';
 import 'shop/extra_tabs.dart';
 import 'shop/members_tab.dart';
 import 'shop/restore.dart';
@@ -1170,19 +1171,30 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
           fold(
             7,
-            DRow(
-              title: theme == null ? 'ثيم الشتوي' : 'ثيم $theme',
-              sub: theme == null ? 'مطفي' : 'شغّال',
-              end: [
-                MiniSwitch(
-                  label: 'الثيم',
-                  value: theme != null,
-                  onChanged: _busy
-                      ? null
-                      : (v) => _write(
-                          (k) => k.setTheme(_shopId, v ? 'winter' : null),
-                          v ? 'اشتغل الثيم' : 'انطفى الثيم',
-                        ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DRow(
+                  title: theme == null ? 'ثيم الشتوي' : 'ثيم $theme',
+                  sub: theme == null ? 'مطفي' : 'شغّال',
+                  end: [
+                    MiniSwitch(
+                      label: 'الثيم',
+                      value: theme != null,
+                      onChanged: _busy
+                          ? null
+                          : (v) => _write(
+                              (k) => k.setTheme(_shopId, v ? 'winter' : null),
+                              v ? 'اشتغل الثيم' : 'انطفى الثيم',
+                            ),
+                    ),
+                  ],
+                ),
+                // TV screen theme (shops with a screen only, from shop.json).
+                ScreenThemeRow(
+                  shopId: widget.shop.id,
+                  link: _preview ? null : _link,
+                  onDone: _toast,
                 ),
               ],
             ),
