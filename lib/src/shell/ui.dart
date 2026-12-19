@@ -260,11 +260,14 @@ class EndNote extends StatelessWidget {
 
 /// 2×2 (or 4×1) grid of figures inside one panel (the preview's `.kpi`).
 class KpiGrid extends StatelessWidget {
-  const KpiGrid(this.items, {super.key, this.cols = 2});
+  const KpiGrid(this.items, {super.key, this.cols = 2, this.onTap});
 
   /// (label, value, note, note colour).
   final List<(String, String, String, Color?)> items;
   final int cols;
+
+  /// Tapping tile i opens its details (null = tiles are not tappable).
+  final void Function(int i)? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -277,19 +280,28 @@ class KpiGrid extends StatelessWidget {
             children: [
               for (var i = r; i < r + cols; i++)
                 Expanded(
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                    decoration: BoxDecoration(
-                      border: BorderDirectional(
-                        top: r == 0
-                            ? BorderSide.none
-                            : BorderSide(color: HubColors.edge),
-                        end: i == r + cols - 1
-                            ? BorderSide.none
-                            : BorderSide(color: HubColors.edge),
+                  child: InkWell(
+                    key: ValueKey('kpi_$i'),
+                    onTap: onTap == null || i >= items.length
+                        ? null
+                        : () => onTap!(i),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
                       ),
+                      decoration: BoxDecoration(
+                        border: BorderDirectional(
+                          top: r == 0
+                              ? BorderSide.none
+                              : BorderSide(color: HubColors.edge),
+                          end: i == r + cols - 1
+                              ? BorderSide.none
+                              : BorderSide(color: HubColors.edge),
+                        ),
+                      ),
+                      child: i < items.length ? _cell(items[i]) : null,
                     ),
-                    child: i < items.length ? _cell(items[i]) : null,
                   ),
                 ),
             ],
@@ -299,12 +311,16 @@ class KpiGrid extends StatelessWidget {
     }
     return Container(
       margin: EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: HubColors.card,
         border: Border.all(color: HubColors.edge),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(children: rows),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: rows),
+      ),
     );
   }
 
@@ -749,3 +765,77 @@ String hm(DateTime d) {
   final l = d.toLocal();
   return '${two(l.hour)}:${two(l.minute)}';
 }
+
+/// «اليوم 14:05»، «مبارح 22:10»، «17-12-2026 13:41» (24 ساعة، دايماً مع
+/// الساعة والدقيقة). «—» إذا ما في وقت.
+String seenAt(Object? v, [DateTime? now]) {
+  final d = DateTime.tryParse('${v ?? ''}')?.toLocal();
+  if (d == null) return '—';
+  final n = now ?? DateTime.now();
+  final days = DateTime(
+    n.year,
+    n.month,
+    n.day,
+  ).difference(DateTime(d.year, d.month, d.day)).inDays;
+  if (days == 0) return 'اليوم ${hm(d)}';
+  if (days == 1) return 'مبارح ${hm(d)}';
+  return '${dmy(d.toIso8601String())} ${hm(d)}';
+}
+
+/// Bottom sheet that shows details (a tapped home tile): title, a muted
+/// line, then [rows] inside one bordered card; scrolls when long.
+Future<void> detailSheet(
+  BuildContext context, {
+  required String title,
+  String sub = '',
+  required List<Widget> rows,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: HubColors.card,
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    side: BorderSide(color: HubColors.edge),
+  ),
+  builder: (c) => SafeArea(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(c).size.height * 0.8,
+      ),
+      child: ListView(
+        key: ValueKey('detailSheet'),
+        shrinkWrap: true,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
+        children: [
+          Text(
+            title,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          if (sub.isNotEmpty) Text(sub, style: mutedStyle),
+          SizedBox(height: 10),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              border: Border.all(color: HubColors.edge),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < rows.length; i++)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: i == 0
+                          ? null
+                          : Border(top: BorderSide(color: HubColors.edge)),
+                    ),
+                    child: rows[i],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);

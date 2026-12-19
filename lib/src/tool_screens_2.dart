@@ -111,17 +111,36 @@ Future<bool> recordPayment(
   final v = await askForm(
     context,
     'دفعة جديدة · ${s.name}',
-    ['المبلغ', 'العملة', 'ملاحظة (مثلاً: اشتراك كانون الثاني)'],
+    [
+      'المبلغ',
+      'العملة',
+      'وين دفع (كاش، تحويل، حوالة…)',
+      'ملاحظة (مثلاً: اشتراك 2027)',
+    ],
     initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
   );
   final amount = double.tryParse(v?[0] ?? '');
   if (v == null || amount == null || hub == null) return false;
-  await hub.from('payments').insert({
+  final row = {
     'shop_id': s.id,
     'amount': amount,
     'currency': v[1].isEmpty ? 'USD' : v[1].toUpperCase(),
-    'period_note': v[2],
-  });
+    'period_note': v[3],
+  };
+  final via = v[2].trim();
+  try {
+    await hub.from('payments').insert({
+      ...row,
+      if (via.isNotEmpty) 'paid_via': via,
+    });
+  } on PostgrestException catch (e) {
+    // Server without v010 (no paid_via column): keep the place in the note.
+    if (via.isEmpty || !e.message.contains('paid_via')) rethrow;
+    await hub.from('payments').insert({
+      ...row,
+      'period_note': [via, v[3]].where((x) => x.isNotEmpty).join(' · '),
+    });
+  }
   await hub.from('audit_log').insert({
     'action': 'payment',
     'shop_id': s.id,
