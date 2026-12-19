@@ -95,10 +95,14 @@ class ShopToolsTab extends StatelessWidget {
     }
   }
 
+  /// Length of «تجربة» (decision 2026-12-19): full for this many days.
+  static const trialDays = 7;
+
   /// What each plan gives (trial keeps the older line).
   static String planSummary(String? plan) => switch (plan) {
     'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة',
     'full' => 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد',
+    'trial' => 'كلشي مفتوح $trialDays أيام، وبعدها بيتقفل الحفظ لحتى يدفع',
     _ => 'الأدوات مقفولة إلا يلي بتفتحها',
   };
 
