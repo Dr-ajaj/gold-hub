@@ -1463,7 +1463,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
           child: Column(
             children: [
               Text(
-                '\$${v.toStringAsFixed(0)}',
+                inDisplayCurrency(v, m, decimals: 0),
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
               ),
               muted(k),

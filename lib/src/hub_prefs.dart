@@ -13,9 +13,19 @@ class HubPrefs {
   static bool readOnly = false;
   static bool admin = true;
 
+  /// «العملة» من الإعدادات: عملة عرض مجاميع الدفعات (الأساس دولار، والتحويل
+  /// من جدول أسعار الصرف fx_rates). بلا سعر صرف للعملة، المجموع بيضل بالدولار.
+  static String currency = 'USD';
+
+  static Future<void> setCurrency(String c) async {
+    currency = c;
+    await (await SharedPreferences.getInstance()).setString('currency', c);
+  }
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     dark = p.getBool('dark') ?? true;
+    currency = p.getString('currency') ?? 'USD';
     autoLock = p.getBool('auto_lock') ?? true;
   }
 
@@ -60,4 +70,27 @@ class HubPrefs {
 class ReadOnlyError implements Exception {
   @override
   String toString() => 'وضع قراءة بس شغّال: ما في تعديل';
+}
+
+/// العملات بخانة «العملة» بالإعدادات: (الرمز، الاسم، الإشارة).
+const hubCurrencies = <(String, String, String)>[
+  ('USD', 'الدولار الأمريكي', '\$'),
+  ('SYP', 'الليرة السورية', 'ل.س'),
+  ('SAR', 'الريال السعودي', 'ر.س'),
+  ('KWD', 'الدينار الكويتي', 'د.ك'),
+  ('QAR', 'الريال القطري', 'ر.ق'),
+  ('AED', 'الدرهم الإماراتي', 'د.إ'),
+  ('JOD', 'الدينار الأردني', 'د.أ'),
+];
+
+String hubCurrencyName(String c) =>
+    hubCurrencies.where((x) => x.$1 == c).map((x) => x.$2).firstOrNull ?? c;
+
+/// مبلغ بالدولار معروض بعملة الإعدادات (عبر usdPerUnit). بلا سعر: بالدولار.
+String inDisplayCurrency(double usd, Map<String, double> usdPerUnit, {int decimals = 2}) {
+  final c = HubPrefs.currency;
+  final rate = usdPerUnit[c] ?? 0;
+  if (c == 'USD' || rate <= 0) return '\$${usd.toStringAsFixed(decimals)}';
+  final sym = hubCurrencies.where((x) => x.$1 == c).map((x) => x.$3).firstOrNull ?? c;
+  return '${(usd / rate).toStringAsFixed(decimals)} $sym';
 }
