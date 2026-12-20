@@ -8,10 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme.dart';
+import 'web_passkey.dart';
 
 /// «بصمة و PIN» + «تأكيد بالبصمة» (2026-12-10).
 /// PIN: 4–6 digits, kept on this device only as a salted SHA-256.
-/// Biometric: the device's own fingerprint / face (not on the web).
+/// Biometric: the device's own fingerprint / face (on the web: a local passkey).
 class HubSecurity {
   static const _kHash = 'pin_hash', _kSalt = 'pin_salt', _kBio = 'bio_on';
   static const _kConfirm = 'secure_confirm';
@@ -53,7 +54,7 @@ class HubSecurity {
   }
 
   static Future<bool> bioAvailable() async {
-    if (kIsWeb) return false;
+    if (kIsWeb) return webBioAvailable();
     try {
       final a = LocalAuthentication();
       return await a.isDeviceSupported() && await a.canCheckBiometrics;
@@ -73,7 +74,8 @@ class HubSecurity {
   }
 
   static Future<bool> bio(String reason) async {
-    if (!bioOn || kIsWeb) return false;
+    if (!bioOn) return false;
+    if (kIsWeb) return webBio();
     try {
       return await LocalAuthentication().authenticate(localizedReason: reason);
     } catch (_) {
