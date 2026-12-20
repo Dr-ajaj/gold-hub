@@ -137,6 +137,30 @@ class _HomeScreenState extends State<HomeScreen> {
     _shopTab = tab;
   });
 
+  void _pickCurrency() => showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final c in hubCurrencies)
+            ListTile(
+              leading: Icon(
+                c.$1 == HubPrefs.currency ? Icons.radio_button_checked : Icons.radio_button_off,
+              ),
+              title: Text(c.$2),
+              trailing: Text(c.$3),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await HubPrefs.setCurrency(c.$1);
+                if (mounted) setState(() {});
+              },
+            ),
+        ],
+      ),
+    ),
+  );
+
   Future<void> _setDark(bool v) async {
     if (v == HubPrefs.dark) return;
     await HubPrefs.setDark(v);
@@ -1204,6 +1228,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+          DRow(
+            key: ValueKey('currencyRow'),
+            title: 'العملة',
+            sub: 'لعرض مجاميع الدفعات (حسب أسعار الصرف)',
+            onTap: _pickCurrency,
+            end: [ActText(hubCurrencyName(HubPrefs.currency), onTap: _pickCurrency)],
+          ),
           DRow(
             title: 'الشكل',
             end: [

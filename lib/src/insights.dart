@@ -1,4 +1,5 @@
 import 'alerts.dart';
+import 'hub_prefs.dart';
 
 /// «تقييم صحة المحل» (0–100): 100 minus the weight of its alerts and of a
 /// nearly full database. Null when the shop is not connected (unknown).
@@ -131,7 +132,7 @@ String weeklyReport({
     ..writeln('${_day(from)} ← ${_day(now)}')
     ..writeln()
     ..writeln(
-      'الدفعات: ${pays.length} · المجموع ${usd.toStringAsFixed(2)} \$'
+      'الدفعات: ${pays.length} · المجموع ${inDisplayCurrency(usd, usdPerUnit)}'
       '${missing.isEmpty ? '' : ' (بلا سعر صرف: ${missing.join('، ')})'}',
     )
     ..writeln('عملياتي باللوحة: ${audit.where((a) => inWeek(a['at'])).length}')
