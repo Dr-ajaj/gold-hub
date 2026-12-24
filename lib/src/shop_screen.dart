@@ -692,6 +692,7 @@ class _ShopScreenState extends State<ShopScreen> {
   ShopToolsTab _tools(Set<ShopToolsPart> parts) => ShopToolsTab(
     parts: parts,
     embedded: true,
+    country: widget.shop.country,
     features: _features,
     featuresError: _featuresError,
     minBuild: _minBuild,

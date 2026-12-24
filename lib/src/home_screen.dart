@@ -70,6 +70,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Shop open on the shops page (phone) or selected beside the list.
   HubShop? _shop;
 
+  /// Country shown on the shops page (null = all of them).
+  String? _country;
+
   /// Older 8-tab index to open the shop page on (see `shopTabFor`).
   int _shopTab = 0;
 
@@ -977,7 +980,13 @@ class _HomeScreenState extends State<HomeScreen> {
     'محل جديد',
     key: ValueKey('newShop'),
     small: true,
-    onPressed: () => _open(NewShopScreen(hub: widget.hub, onDone: _reload)),
+    onPressed: () => _open(
+      NewShopScreen(
+        hub: widget.hub,
+        onDone: _reload,
+        country: _country ?? 'SA',
+      ),
+    ),
   );
 
   /// «ملف التسليم» beside «محل جديد» (owner's pick, 2026-12-15).
@@ -995,6 +1004,24 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
   );
 
+  /// «الكل، السعودية، سوريا» with the number of shops in each.
+  Widget _countryBar(List<HubShop> shops) {
+    int n(String c) => shops.where((s) => s.country == c).length;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 14),
+      child: SegBar(
+        keyPrefix: 'country',
+        options: [
+          ('', 'الكل ${shops.length}'),
+          ('SA', 'السعودية ${n('SA')}'),
+          ('SY', 'سوريا ${n('SY')}'),
+        ],
+        selected: _country ?? '',
+        onTap: (c) => setState(() => _country = c.isEmpty ? null : c),
+      ),
+    );
+  }
+
   ShopScreen _shopPage(HubShop s, {required bool wide}) => ShopScreen(
     key: ValueKey('shop_${s.id}_$_shopTab'),
     shop: s,
@@ -1009,12 +1036,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }),
   );
 
-  Widget _shopsPage(List<HubShop> shops, bool wide) {
+  Widget _shopsPage(List<HubShop> all, bool wide) {
+    final shops = [
+      for (final s in all)
+        if (_country == null || s.country == _country) s,
+    ];
     if (!wide) {
       final s = _shop;
       if (s != null) return _shopPage(s, wide: false);
       return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
-        PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(shops)),
+        PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(all)),
+        _countryBar(all),
         Sec(children: [_shopTable(shops)]),
       ]);
     }
@@ -1036,8 +1068,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   PageHead(
                     'المحلات',
                     meta: _shopsMeta(shops),
-                    end: _shopsHeadEnd(shops),
+                    end: _shopsHeadEnd(all),
                   ),
+                  _countryBar(all),
                   Sec(
                     children: [_shopTable(shops, compact: true, selected: sel)],
                   ),

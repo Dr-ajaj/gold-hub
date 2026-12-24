@@ -32,7 +32,11 @@ class ShopToolsTab extends StatelessWidget {
     this.embedded = false,
     this.staffLimit,
     this.onSetStaffLimit,
+    this.country,
   });
+
+  /// Country of the shop (`SA`, `SY`): Saudi shops get their own group.
+  final String? country;
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
   final Map<String, dynamic>? features;
@@ -85,6 +89,13 @@ class ShopToolsTab extends StatelessWidget {
   /// (unknown future ones too) goes under «الأدوات».
   static const settingsKeys = ['auto_prices', 'pma_prices', 'settings_tools'];
 
+  /// Keys of the «أدوات السعودية» group (shop server v160): shown for Saudi
+  /// shops, and elsewhere only when the developer already changed them.
+  static const saudiKeys = ['display_pieces', 'sale_drafts'];
+
+  /// Keys that mean nothing in Saudi Arabia (prices of the Syrian pound).
+  static const syrianKeys = ['pma_prices'];
+
   /// Reads the staff limit without throwing: an older shop server without
   /// the function gives [StaffLimit.missing], any other failure null.
   static Future<StaffLimit?> loadStaffLimit(ShopLink l, String shopId) async {
@@ -125,17 +136,29 @@ class ShopToolsTab extends StatelessWidget {
   bool _byPlan(Map<String, dynamic> f) =>
       features?['full'] == true && f['full_plan'] != false;
 
+  /// Whether a tool is listed for this shop's country.
+  bool _shown(Map<String, dynamic> f) {
+    if (((f['state'] as String?) ?? 'auto') != 'auto') return true;
+    return !(country == 'SA' ? syrianKeys : saudiKeys).contains(f['key']);
+  }
+
   Widget _toolsPanel(BuildContext context) {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
-        (f as Map).cast<String, dynamic>(),
+        if (_shown((f as Map).cast<String, dynamic>())) f.cast<String, dynamic>(),
     ];
     final open = list.where(_effective).length;
     final custom = [
       for (final f in list)
         if (((f['state'] as String?) ?? 'auto') != 'auto') f['key'] as String,
     ];
-    final tools = list.where((f) => !settingsKeys.contains(f['key'])).toList();
+    final tools = list
+        .where(
+          (f) =>
+              !settingsKeys.contains(f['key']) && !saudiKeys.contains(f['key']),
+        )
+        .toList();
+    final saudi = list.where((f) => saudiKeys.contains(f['key'])).toList();
     final settings = [
       for (final k in settingsKeys) ...list.where((f) => f['key'] == k),
     ];
@@ -184,6 +207,10 @@ class ShopToolsTab extends StatelessWidget {
         else if (tools.isNotEmpty) ...[
           _groupHead('group_tools', 'الأدوات'),
           for (final f in tools) _toolRow(f),
+        ],
+        if (featuresError == null && saudi.isNotEmpty) ...[
+          _groupHead('group_saudi', 'أدوات السعودية'),
+          for (final f in saudi) _toolRow(f),
         ],
         if (features != null && featuresError == null && settings.isNotEmpty ||
             staff != null) ...[

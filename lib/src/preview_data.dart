@@ -802,6 +802,22 @@ final previewFeatures = <String, dynamic>{
       'state': 'on',
       'open': true,
     },
+    {
+      'key': 'display_pieces',
+      'title_ar': 'المعروضات',
+      'released': true,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
+    {
+      'key': 'sale_drafts',
+      'title_ar': 'المسودات',
+      'released': true,
+      'full_plan': true,
+      'state': 'auto',
+      'open': false,
+    },
   ],
 };
 
