@@ -2,6 +2,7 @@
 import 'alerts.dart';
 import 'handoff.dart';
 import 'insights.dart';
+import 'shop_devices.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
@@ -604,34 +605,90 @@ List<ServerRows> previewSupport() => [
   ),
 ];
 
-List<ServerRows> previewDevices() => [
-  ServerRows(_pvDar, [
-    {
-      'device_id': 'a1',
-      'label': '',
-      'platform': 'android',
-      'email': 'owner@example.com',
-      'last_seen': _ago(Duration(minutes: 12)),
-      'blocked': false,
-    },
-    {
-      'device_id': 'a2',
-      'label': 'DESKTOP-SHOP',
-      'platform': 'windows',
-      'email': 'staff1@example.com',
-      'last_seen': _ago(Duration(hours: 3)),
-      'blocked': false,
-    },
-    {
-      'device_id': 'a3',
-      'label': '',
-      'platform': 'ios',
-      'email': 'old.staff@example.com',
-      'last_seen': _ago(Duration(days: 9)),
-      'blocked': true,
-      'blocked_reason': 'موظف قديم',
-    },
-  ]),
+Map<String, dynamic> _pvDevice(
+  String id,
+  String email,
+  String platform,
+  String label,
+  String status,
+  Duration seen,
+) => {
+  'id': id,
+  'email': email,
+  'platform': platform,
+  'label': label,
+  'status': status,
+  'last_seen': _ago(seen),
+};
+
+List<ShopDevicesData> previewDevices() => [
+  ShopDevicesData(
+    _pvTest,
+    shopId: 'u2',
+    rules: DeviceRules(
+      enabled: true,
+      shop: 5,
+      owner: 3,
+      staff: 1,
+      devices: [
+        _pvDevice(
+          '1',
+          'staff2@example.com',
+          'web',
+          '',
+          'pending',
+          Duration(minutes: 4),
+        ),
+        _pvDevice(
+          '2',
+          'owner@example.com',
+          'android',
+          'SM-S918B',
+          'approved',
+          Duration(minutes: 12),
+        ),
+        _pvDevice(
+          '3',
+          'staff1@example.com',
+          'windows',
+          'DESKTOP-SHOP',
+          'approved',
+          Duration(hours: 3),
+        ),
+        _pvDevice(
+          '4',
+          'old.staff@example.com',
+          'ios',
+          '',
+          'blocked',
+          Duration(days: 9),
+        ),
+      ],
+    ),
+  ),
+  ShopDevicesData(
+    _pvDar,
+    shopId: 'u1',
+    rules: const DeviceRules(),
+    plain: [
+      {
+        'device_id': 'a1',
+        'label': '',
+        'platform': 'android',
+        'email': 'owner@example.com',
+        'last_seen': _ago(Duration(minutes: 12)),
+        'blocked': false,
+      },
+      {
+        'device_id': 'a2',
+        'label': 'DESKTOP-SHOP',
+        'platform': 'windows',
+        'email': 'staff1@example.com',
+        'last_seen': _ago(Duration(hours: 3)),
+        'blocked': false,
+      },
+    ],
+  ),
 ];
 
 // ---------- «تقارير الأعطال» ----------

@@ -384,20 +384,24 @@ String staffLimitText(int? limit) => limit == null ? 'بلا حد' : '$limit م�
 
 /// Tiny sheet: a number stepper and «بلا حد». Returns the new limit as a
 /// record (null inside = no limit), or null when cancelled.
-Future<(int?,)?> staffLimitSheet(BuildContext context, int? current) =>
-    showModalBottomSheet<(int?,)>(
-      context: context,
-      backgroundColor: HubColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: HubColors.edge),
-      ),
-      builder: (_) => _StaffLimitSheet(current),
-    );
+Future<(int?,)?> staffLimitSheet(
+  BuildContext context,
+  int? current, {
+  String title = 'عدد الموظفين',
+}) => showModalBottomSheet<(int?,)>(
+  context: context,
+  backgroundColor: HubColors.card,
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    side: BorderSide(color: HubColors.edge),
+  ),
+  builder: (_) => _StaffLimitSheet(current, title),
+);
 
 class _StaffLimitSheet extends StatefulWidget {
-  const _StaffLimitSheet(this.current);
+  const _StaffLimitSheet(this.current, this.title);
   final int? current;
+  final String title;
   @override
   State<_StaffLimitSheet> createState() => _StaffLimitSheetState();
 }
@@ -437,7 +441,7 @@ class _StaffLimitSheetState extends State<_StaffLimitSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'عدد الموظفين',
+              widget.title,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 10),
