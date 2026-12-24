@@ -13,12 +13,27 @@ class ToolLimits {
   final String? version;
   final Map<String, int?> values;
 
+  /// From a row of `admin_features`; null when the tool has no limits here
+  /// (or the shop server is older than v162). No numbers saved = no limit.
+  static ToolLimits? of(Map<String, dynamic> f) {
+    final fields = limitFields[f['key']];
+    final keys = f['limit_keys'];
+    if (fields == null || keys is! List || keys.isEmpty) return null;
+    final saved = f['limits'] as Map?;
+    final values = saved?['values'] as Map? ?? const {};
+    return ToolLimits(saved?['version'] as String?, {
+      for (final (key, _, _) in fields) key: (values[key] as num?)?.toInt(),
+    });
+  }
+
   /// «الأساسية · 5 تصنيفات · 1000 قطعة».
-  String line(String tool) => [
-    limitVersions[tool]?[version]?.$1 ?? 'مخصّصة',
-    for (final (key, _, unit) in limitFields[tool] ?? const [])
-      values[key] == null ? '$unit بلا حد' : '${values[key]} $unit',
-  ].join(' · ');
+  String line(String tool) => values.values.every((v) => v == null)
+      ? 'بلا حد'
+      : [
+          limitVersions[tool]?[version]?.$1 ?? 'مخصّصة',
+          for (final (key, _, unit) in limitFields[tool] ?? const [])
+            values[key] == null ? '$unit بلا حد' : '${values[key]} $unit',
+        ].join(' · ');
 }
 
 /// Fields of each tool that has limits: (key, title, unit in the line).
@@ -151,6 +166,8 @@ class _LimitsSheetState extends State<_LimitsSheet> {
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(6),
+                              // 0 is not a limit: the switch closes a tool.
+                              FilteringTextInputFormatter.deny(RegExp('^0')),
                             ],
                             style: TextStyle(
                               fontSize: 14,
@@ -161,9 +178,7 @@ class _LimitsSheetState extends State<_LimitsSheet> {
                               hintText: 'بلا حد',
                               hintStyle: mutedStyle,
                               isDense: true,
-                              contentPadding: EdgeInsets.symmetric(
-                                vertical: 9,
-                              ),
+                              contentPadding: EdgeInsets.symmetric(vertical: 9),
                               border: _edge(HubColors.edge),
                               enabledBorder: _edge(HubColors.edge),
                               focusedBorder: _edge(HubColors.sand),

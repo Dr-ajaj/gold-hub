@@ -34,15 +34,13 @@ class ShopToolsTab extends StatelessWidget {
     this.staffLimit,
     this.onSetStaffLimit,
     this.country,
-    this.limits,
     this.onSetLimits,
   });
 
   /// Country of the shop (`SA`, `SY`): Saudi shops get their own group.
   final String? country;
 
-  /// Limits by tool key; null = the shop server has none (rows as before).
-  final Map<String, ToolLimits>? limits;
+  /// Saves the limits of a tool (shop servers from v162).
   final void Function(String key, ToolLimits limits)? onSetLimits;
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
@@ -265,9 +263,9 @@ class ShopToolsTab extends StatelessWidget {
   /// The numbers of an open tool that has limits; a tap changes them.
   Widget? _limitsRow(BuildContext context, Map<String, dynamic> f) {
     final key = f['key'] as String;
-    final l = limits?[key];
+    final l = ToolLimits.of(f);
     final set = onSetLimits;
-    if (l == null || !limitFields.containsKey(key) || !_effective(f)) {
+    if (l == null || !_effective(f)) {
       return null;
     }
     Future<void> open() async {

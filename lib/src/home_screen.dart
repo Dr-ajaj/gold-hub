@@ -231,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
     'add_shop' => 'محل جديد',
     'backup' => 'نسخة احتياطية',
     'set_contract' => 'عقد',
+    'set_feature_limits' => 'حدود أداة',
     'set_pilot' => 'محل تجربة',
     'set_maintenance' => 'صيانة',
     'set_read_only' => 'وضع القراءة فقط',

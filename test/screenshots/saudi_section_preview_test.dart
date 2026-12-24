@@ -28,17 +28,37 @@ void main() {
 
   setUpAll(() async {
     Directory(out).createSync(recursive: true);
-    final sdk = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
+    final sdk = File(Platform.resolvedExecutable)
+        .parent
+        .parent
+        .parent
+        .parent
+        .parent
+        .parent
+        .path;
     const plex = ['Regular', 'Medium', 'Bold'];
-    for (final fam in ['IBM Plex Sans Arabic', 'Roboto', 'FlutterTest', 'Ahem']) {
+    for (final fam in [
+      'IBM Plex Sans Arabic',
+      'Roboto',
+      'FlutterTest',
+      'Ahem',
+    ]) {
       final l = FontLoader(fam);
       for (final w in plex) {
-        l.addFont(File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytes().then(ByteData.sublistView));
+        l.addFont(
+          File('assets/fonts/IBMPlexSansArabic-$w.ttf')
+              .readAsBytes()
+              .then(ByteData.sublistView),
+        );
       }
       await l.load();
     }
     final i = FontLoader('MaterialIcons')
-      ..addFont(File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf').readAsBytes().then(ByteData.sublistView));
+      ..addFont(
+        File(
+          '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        ).readAsBytes().then(ByteData.sublistView),
+      );
     await i.load();
   });
 
@@ -70,7 +90,12 @@ void main() {
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: HomeScreen(hub: null, preview: _shops, onSignOut: () {}, initialSection: 1),
+          home: HomeScreen(
+            hub: null,
+            preview: _shops,
+            onSignOut: () {},
+            initialSection: 1,
+          ),
         ),
       ),
     );
@@ -86,7 +111,11 @@ void main() {
     await t.tap(find.text('الاشتراك').first);
     await t.pumpAndSettle();
     final last = find.byKey(const ValueKey('staffLimit'));
-    await t.dragUntilVisible(last, find.byType(ListView).last, const Offset(0, -120));
+    await t.dragUntilVisible(
+      last,
+      find.byType(ListView).last,
+      const Offset(0, -120),
+    );
     await t.drag(find.byType(ListView).last, const Offset(0, -90));
     await save(t, '3_tools');
     await t.tap(find.byKey(const ValueKey('limits_display_pieces')));

@@ -77,6 +77,27 @@ void main() {
     expect(find.byKey(const ValueKey('tool_pma_prices')), findsOneWidget);
   });
 
+  test('limits come from the shop server, an older one has none', () {
+    Map<String, dynamic> row(Object? keys, Object? limits) => {
+      'key': 'display_pieces',
+      'limit_keys': ?keys,
+      'limits': limits,
+    };
+    const keys = ['categories', 'pieces', 'designs'];
+    expect(ToolLimits.of(row(null, null)), isNull);
+    expect(ToolLimits.of(row(<String>[], null)), isNull);
+    expect(ToolLimits.of(row(keys, null))!.line('display_pieces'), 'بلا حد');
+    expect(
+      ToolLimits.of(
+        row(keys, {
+          'version': 'basic',
+          'values': {'categories': 5, 'pieces': 1000, 'designs': 1000},
+        }),
+      )!.line('display_pieces'),
+      'الأساسية · 5 تصنيفات · 1000 قطعة · 1000 شكل',
+    );
+  });
+
   testWidgets('limits: a typed number makes the version the shop\'s own', (
     t,
   ) async {
@@ -90,7 +111,10 @@ void main() {
                 c,
                 'display_pieces',
                 'x',
-                previewLimits['display_pieces']!,
+                ToolLimits(
+                  'basic',
+                  limitVersions['display_pieces']!['basic']!.$2,
+                ),
               ),
               child: const Text('go'),
             ),
