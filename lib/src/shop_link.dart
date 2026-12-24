@@ -230,6 +230,23 @@ class ShopLink {
     }
   }
 
+  /// Deletes one row of the shop's activity log (developer only, v159).
+  Future<void> deleteActivity(String shopUuid, String id) async {
+    _guard();
+    await db.rpc('admin_activity_delete', params: {'p_shop': shopUuid, 'p_id': id});
+    await _log('activity_delete');
+  }
+
+  /// Deletes the log rows written before [before].
+  Future<void> clearActivity(String shopUuid, DateTime before) async {
+    _guard();
+    await db.rpc(
+      'admin_activity_clear',
+      params: {'p_shop': shopUuid, 'p_before': before.toUtc().toIso8601String()},
+    );
+    await _log('activity_clear', {'before': before.toIso8601String()});
+  }
+
   void _guard() {
     if (HubPrefs.readOnly) throw ReadOnlyError();
   }

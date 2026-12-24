@@ -876,3 +876,10 @@ MemoryHandoffStore previewHandoffStore() {
       .setNote('dev_email', 'بانتظار صاحب المحل يأكد الإيميل', at);
   return MemoryHandoffStore({'dar_dahab': dd, 'gold_riyadh': demo});
 }
+
+/// Sample rows of a shop's «سجل النشاط» for the preview.
+List<Map<String, dynamic>> previewActivity() => [
+  {'id': '1', 'email': 'owner@example.com', 'action': 'add', 'entity': 'sale_payments', 'at': '2026-11-05T12:01:00', 'details': {'new': {'amount': 500, 'currency': 'USD'}}},
+  {'id': '2', 'email': 'owner@example.com', 'action': 'delete', 'entity': 'sale_payments', 'at': '2026-11-05T12:02:00', 'details': {'old': {'amount': 500, 'currency': 'USD'}}},
+  {'id': '3', 'email': 'owner@example.com', 'action': 'edit', 'entity': 'shop_settings', 'at': '2026-11-05T12:04:00', 'details': {}},
+];
