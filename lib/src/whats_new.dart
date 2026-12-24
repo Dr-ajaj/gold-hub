@@ -15,13 +15,13 @@ import 'widgets.dart';
 // show switch per update, and a per-shop override (shop_whats_new).
 
 /// The per-shop choices: auto follows the update's global switch.
-const wnStates = [('auto', 'تلقائي'), ('on', 'شغّال'), ('off', 'مطفي')];
+const wnStates = [('auto', 'تلقائي'), ('on', 'يعمل'), ('off', 'متوقف')];
 
 /// Who sees an update (whats_new.audience).
 const wnAudiences = [('admins', 'المالك والمدير'), ('all', 'الكل')];
 
-const wnNeedsUpdate = 'تطبيق المحل بدو تحديث';
-const wnEmpty = 'ما في تحديثات بعد';
+const wnNeedsUpdate = 'تطبيق المحل يحتاج إلى تحديث';
+const wnEmpty = 'لا توجد تحديثات بعد';
 
 String wnAudience(Object? a) => a == 'all' ? 'للكل' : 'للمالك والمدير';
 
@@ -29,7 +29,7 @@ String wnAudience(Object? a) => a == 'all' ? 'للكل' : 'للمالك والم
 final wnVersionPattern = RegExp(r'^[0-9]+(\.[0-9]+){1,3}$');
 
 /// Shown in «إضافة تحديث» when no published version is left to add.
-const wnNoNewVersion = 'ما في نسخة منشورة جديدة';
+const wnNoNewVersion = 'لا يوجد إصدار منشور جديد';
 
 /// Published shop app (its latest.json lists what is really out).
 const wnLatestJson = 'https://dr-ajaj.github.io/dardahab/latest.json';
@@ -147,7 +147,7 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
 
   Future<void> _set(String version, String state) async {
     if (widget.preview != null) {
-      return _toast(context, 'هي معاينة، ما في سيرفر');
+      return _toast(context, 'هذه معاينة، لا يوجد خادم');
     }
     final l = widget.link;
     if (l == null || blockedByReadOnly(context)) return;
@@ -159,7 +159,7 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
         _items = r;
         _busy = false;
       });
-      _toast(context, 'انحفظ');
+      _toast(context, 'حُفظ');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -173,7 +173,7 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
       return DRow(
         key: ValueKey('wnNeedsUpdate'),
         title: wnNeedsUpdate,
-        sub: 'سيرفر هالمحل لسا ما عليه «شو الجديد»',
+        sub: 'خادم هذا المحل لا يدعم «ما الجديد» بعد',
         dot: HubColors.warn,
       );
     }
@@ -240,8 +240,8 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
                     Text(
                       [
                         version,
-                        on ? 'ظاهر بهالمحل' : 'مخفي بهالمحل',
-                        'العام ${show ? 'شغّال' : 'مطفي'}',
+                        on ? 'ظاهر في هذا المحل' : 'مخفي في هذا المحل',
+                        'العام ${show ? 'يعمل' : 'متوقف'}',
                       ].join(' · '),
                       style: mutedStyle.copyWith(height: 1.35),
                     ),
@@ -305,7 +305,7 @@ Future<List<WnServer>> loadWhatsNew(
       () async {
         final l = ShopLink(group.first, hub);
         if (!await l.restore()) {
-          return WnServer(group, note: 'مو متصل بسيرفر هالمحل');
+          return WnServer(group, note: 'غير متصل بخادم هذا المحل');
         }
         try {
           final uuid = (await l.license())?['shop_id'] ?? group.first.id;
@@ -358,7 +358,7 @@ List<WnMerged> mergeWhatsNew(List<WnServer> servers) {
 /// «2 من 3 · ما زبط: دار دهب» or null when every server took it.
 String? wnFailures(int total, List<String> failed) => failed.isEmpty
     ? null
-    : 'زبط على ${total - failed.length} من $total · ما زبط: ${failed.join('، ')}';
+    : 'نجح في ${total - failed.length} من $total · تعذّر: ${failed.join('، ')}';
 
 /// الإعدادات → الإصدارات → «شو الجديد»: the global switch of each update
 /// (set on every connected shop server) and «إضافة تحديث».
@@ -406,9 +406,9 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
     Future<void> Function(ShopLink l) f,
     String done,
   ) async {
-    if (_isPreview) return _toast(context, 'هي معاينة، ما في سيرفر');
+    if (_isPreview) return _toast(context, 'هذه معاينة، لا يوجد خادم');
     if (blockedByReadOnly(context)) return;
-    if (targets.isEmpty) return _toast(context, 'ما في محل متصل');
+    if (targets.isEmpty) return _toast(context, 'لا يوجد محل متصل');
     setState(() => _busy = true);
     final failed = <String>[];
     await Future.wait([
@@ -430,7 +430,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
   Future<void> _toggle(WnMerged w, bool v) => _onAll(
     w.show.keys.toList(),
     (l) => l.setWhatsNewShow(w.version, v),
-    v ? 'اشتغل «${w.version}»' : 'انطفى «${w.version}»',
+    v ? 'اشتغل «${w.version}»' : 'أُوقف «${w.version}»',
   );
 
   Future<void> _add() async {
@@ -459,7 +459,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
         titleAr: r.$3,
         audience: r.$4,
       ),
-      'انضاف «${r.$1}»، ومطفي لحد ما تشغّلو',
+      'أُضيف «${r.$1}»، وهو متوقف حتى تشغّله',
     );
   }
 
@@ -476,10 +476,10 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
             padding: EdgeInsets.fromLTRB(16, 18, 16, 28),
             children: [
               PageHead(
-                'شو الجديد',
+                'ما الجديد',
                 meta: (_servers ?? const []).where((s) => s.ok).length > 1
-                    ? 'المفتاح بيتطبّق على كل المحلات المتصلة'
-                    : 'تحديثات بتطلع لأصحاب المحلات بالتطبيق',
+                    ? 'يُطبَّق المفتاح على جميع المحلات المتصلة'
+                    : 'تحديثات تظهر لأصحاب المحلات في التطبيق',
                 leading: BackCircle(
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
@@ -511,9 +511,9 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
           children: [
             DRow(
               key: ValueKey('wnNeedsUpdate'),
-              title: missing ? wnNeedsUpdate : 'ما في محل متصل',
+              title: missing ? wnNeedsUpdate : 'لا يوجد محل متصل',
               sub: missing
-                  ? 'سيرفرات المحلات لسا ما عليها «شو الجديد»'
+                  ? 'خوادم المحلات لا تدعم «ما الجديد» بعد'
                   : 'اتصل بسيرفر محل من صفحتو أول',
               dot: HubColors.warn,
             ),
@@ -545,7 +545,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
               sub: [
                 w.version,
                 wnAudience(w.audience),
-                if (w.mixed) 'شغّال ببعض المحلات',
+                if (w.mixed) 'مفعّل في بعض المحلات',
                 if (w.show.length < ok.length)
                   'موجود على ${w.show.length} من ${ok.length}',
               ].join(' · '),
@@ -624,7 +624,7 @@ class _WnAddSheetState extends State<WnAddSheet> {
   void _save() {
     final p = _picked, t = _title.text.trim();
     final err = p == null
-        ? 'اختار النسخة'
+        ? 'اختر النسخة'
         : t.isEmpty
         ? 'اكتب العنوان'
         : null;
@@ -710,7 +710,7 @@ class _WnAddSheetState extends State<WnAddSheet> {
               'إضافة تحديث',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
-            Text('بيبلّش مطفي، وبتشغّلو من المفتاح', style: mutedStyle),
+            Text('يبدأ متوقفاً، وتشغّله من المفتاح', style: mutedStyle),
             _label('النسخة'),
             if (list == null)
               Padding(
@@ -735,9 +735,9 @@ class _WnAddSheetState extends State<WnAddSheet> {
               TextField(
                 key: ValueKey('wnTitle'),
                 controller: _title,
-                decoration: ovalInput('شو في جديد بهالنسخة'),
+                decoration: ovalInput('ما الجديد في هذا الإصدار'),
               ),
-              _label('مين بيشوفو'),
+              _label('من يراه'),
               SegBar(
                 keyPrefix: 'wnAud',
                 height: 30,

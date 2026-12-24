@@ -14,11 +14,11 @@ class HubPush {
   /// Returns null on success, else an Arabic reason.
   static Future<String?> enable(SupabaseClient hub, {bool ask = true}) async {
     if (!supported) {
-      return 'هالجهاز ما بيدعم الإشعارات. بتشتغل على تطبيق الأندرويد، أو نسخة الويب (الآيفون: ضيفها عالشاشة الرئيسية أول).';
+      return 'هذا الجهاز لا يدعم الإشعارات. تعمل على تطبيق الأندرويد أو نسخة الويب (الآيفون: أضفها إلى الشاشة الرئيسية أولاً).';
     }
     try {
       final token = await webPushToken(ask: ask);
-      if (token.isEmpty) return 'لسا ما فعّلت الإشعارات';
+      if (token.isEmpty) return 'لم تُفعّل الإشعارات بعد';
       await hub.from('push_devices').upsert({
         'token': token,
         'platform': kIsWeb ? 'web' : 'android',
@@ -27,8 +27,8 @@ class HubPush {
       return null;
     } catch (e) {
       return '$e'.contains('denied')
-          ? 'الإشعارات مسكّرة من إعدادات المتصفح'
-          : 'ما زبط التفعيل، جرّب كمان مرة';
+          ? 'الإشعارات مغلقة من إعدادات المتصفح'
+          : 'تعذّر التفعيل، حاول مرة أخرى';
     }
   }
 

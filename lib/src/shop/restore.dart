@@ -125,7 +125,7 @@ String _s(Object? v) => v == null ? '' : '$v';
 
 String _date(Object? v) {
   final d = DateTime.tryParse(_s(v));
-  if (d == null) return 'ما في';
+  if (d == null) return 'لا يوجد';
   final l = d.toLocal();
   return '${l.year}-${l.month.toString().padLeft(2, '0')}-'
       '${l.day.toString().padLeft(2, '0')}';
@@ -135,12 +135,12 @@ String _licType(Object? t) => switch (t) {
   'permanent' => 'دائم',
   'until' => 'لحد تاريخ',
   'trial' => 'تجربة',
-  _ => _s(t).isEmpty ? 'ما في' : _s(t),
+  _ => _s(t).isEmpty ? 'لا يوجد' : _s(t),
 };
 
 String _state(Object? s) => switch (s) {
   'on' => 'مفتوح',
-  'off' => 'مسكّر',
+  'off' => 'متوقف',
   _ => 'حسب الخطة',
 };
 
@@ -170,8 +170,8 @@ List<DiffLine> diffSection(
       );
       line(
         'الإيقاف',
-        a['paused'] == true ? 'موقوف' : 'شغّال',
-        b['paused'] == true ? 'موقوف' : 'شغّال',
+        a['paused'] == true ? 'موقوف' : 'يعمل',
+        b['paused'] == true ? 'موقوف' : 'يعمل',
       );
       line('ملاحظة', _s(a['note']), _s(b['note']));
       line('رسالة لصاحب المحل', _s(a['owner_message']), _s(b['owner_message']));
@@ -188,8 +188,8 @@ List<DiffLine> diffSection(
       if (target.containsKey('plan')) {
         line(
           'الخطة',
-          ShopToolsTab.planName(now['plan'] as String?) ?? 'ما في',
-          ShopToolsTab.planName(target['plan'] as String?) ?? 'ما في',
+          ShopToolsTab.planName(now['plan'] as String?) ?? 'لا يوجد',
+          ShopToolsTab.planName(target['plan'] as String?) ?? 'لا يوجد',
         );
       }
       if (target.containsKey('staff_limit')) {
@@ -211,7 +211,7 @@ List<DiffLine> diffSection(
         final cur = _match(a, m);
         final who = _s(m['email']);
         if (cur == null) {
-          out.add(DiffLine(section, 'رح يرجع: $who (${roleLabel(m['role'])})'));
+          out.add(DiffLine(section, 'سيعود: $who (${roleLabel(m['role'])})'));
           continue;
         }
         line('صلاحية $who', roleLabel(cur['role']), roleLabel(m['role']));
@@ -222,13 +222,13 @@ List<DiffLine> diffSection(
         );
         line(
           'حظر $who',
-          cur['blocked_by_developer'] == true ? 'محظور' : 'مو محظور',
-          m['blocked_by_developer'] == true ? 'محظور' : 'مو محظور',
+          cur['blocked_by_developer'] == true ? 'محظور' : 'غير محظور',
+          m['blocked_by_developer'] == true ? 'محظور' : 'غير محظور',
         );
       }
       for (final m in a) {
         if (_match(b, m) == null) {
-          out.add(DiffLine(section, 'رح ينشال: ${_s(m['email'])}'));
+          out.add(DiffLine(section, 'سيُزال: ${_s(m['email'])}'));
         }
       }
     case 'tools':
@@ -526,7 +526,7 @@ Future<String?> applyUndo(
 }) async {
   final secs = e.sections.toSet();
   final now = await shopSnapshot(l, sections: secs);
-  if (now == null) return 'المحل مو متصل';
+  if (now == null) return 'المحل غير متصل';
   try {
     await applySnapshot(l, now, redo ? e.after : e.before, secs);
     await l.logChange(
@@ -564,7 +564,7 @@ String actionLabel(String a) => switch (a) {
   'set_plan' => 'الخطة',
   'add_member' => 'إضافة موظف',
   'save_member' => 'تعديل موظف',
-  'remove_member' => 'شيل موظف',
+  'remove_member' => 'إزالة موظف',
   'restore' => 'ترجيع نسخة',
   'undo' => 'تراجع',
   'redo' => 'إعادة',

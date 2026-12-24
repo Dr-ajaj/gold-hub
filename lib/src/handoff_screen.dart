@@ -53,7 +53,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
         _err = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _err = 'ما زبط التحميل: $e');
+      if (mounted) setState(() => _err = 'تعذّر التحميل: $e');
     }
   }
 
@@ -70,7 +70,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
       if (!mounted) return;
       setState(() {
         _f = old;
-        _err = 'ما انحفظ: $e';
+        _err = 'لم يُحفظ: $e';
       });
     }
   }
@@ -79,7 +79,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
     final r = await askForm(
       context,
       w.title,
-      ['ملاحظة (شو ناقص، مين لازم يعمله…)'],
+      ['ملاحظة (ما الناقص، ومن يجب أن ينفّذه…)'],
       initial: [_f!.of(w.id).note],
     );
     if (r == null) return;
@@ -91,15 +91,15 @@ class _HandoffScreenState extends State<HandoffScreen> {
     final f = _f;
     return ToolFrame2('ملف تسليم محل جديد', [
       muted(
-        'لكل محل جديد: نفس التطبيق + أسلاكه (§23). كبسة على السلك بتعلّمه خلص أو ناقص، والقلم لملاحظة.',
+        'لكل محل جديد: التطبيق نفسه + أسلاكه (§23). الضغط على السلك يعلّمه منجزاً أو ناقصاً، والقلم لإضافة ملاحظة.',
       ),
       if (_demo) ...[
         SizedBox(height: 6),
-        muted('وضع تجريبي: العلامات ما بتنحفظ عالسيرفر.'),
+        muted('وضع تجريبي: لا تُحفظ العلامات على الخادم.'),
       ],
       SizedBox(height: 14),
       if (widget.shops.isEmpty)
-        Panel(child: muted('لسا ما في محلات'))
+        Panel(child: muted('لا توجد محلات بعد'))
       else ...[
         PillTabs(
           labels: [for (final s in widget.shops) s.name],
@@ -157,7 +157,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
         SizedBox(height: 10),
         muted(
           f.next == null
-              ? 'كل الأسلاك خلصت، المحل جاهز للتسليم ✓'
+              ? 'اكتملت جميع الأسلاك، المحل جاهز للتسليم ✓'
               : 'الخطوة الجاية: ${f.next!.title}',
         ),
       ],
@@ -210,7 +210,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
                 ),
                 SizedBox(width: 8),
                 PillTag(
-                  s.done ? 'خلص' : 'ناقص',
+                  s.done ? 'تم' : 'ناقص',
                   color: s.done ? HubColors.line : HubColors.outline,
                   filled: s.done,
                 ),

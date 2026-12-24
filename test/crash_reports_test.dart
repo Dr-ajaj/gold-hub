@@ -20,9 +20,9 @@ void main() {
     expect(find.text('مفتوحة (2)'), findsOneWidget);
     expect(find.text('RangeError'), findsOneWidget);
     expect(find.text('FormatException'), findsNothing);
-    await t.tap(find.text('انحلّت').first);
+    await t.tap(find.text('حُلّت').first);
     await t.pumpAndSettle();
     expect(find.text('مفتوحة (1)'), findsOneWidget);
-    expect(find.text('انحلّت (2)'), findsOneWidget);
+    expect(find.text('حُلّت (2)'), findsOneWidget);
   });
 }

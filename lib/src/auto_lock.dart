@@ -115,7 +115,7 @@ class _AutoLockState extends State<AutoLock> {
                         ),
                         SizedBox(height: 12),
                         Text(
-                          'القاعدة مقفولة',
+                          'القاعدة مقفلة',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,

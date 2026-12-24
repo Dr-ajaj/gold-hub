@@ -1,7 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// App-wide switches (tools «وضع قراءة بس»، «قفل تلقائي»، «وضع ليلي»،
+/// App-wide switches (tools «وضع القراءة فقط»، «قفل تلقائي»، «وضع ليلي»،
 /// «موظفي الدعم»). Device settings live in SharedPreferences; read-only mode
 /// and the role come from the hub server (hub_whoami, migration v004).
 class HubPrefs {
@@ -69,7 +69,7 @@ class HubPrefs {
 /// Thrown before any write to a shop server while the hub is read-only.
 class ReadOnlyError implements Exception {
   @override
-  String toString() => 'وضع قراءة بس شغّال: ما في تعديل';
+  String toString() => 'وضع القراءة فقط مفعّل: لا يمكن التعديل';
 }
 
 /// العملات بخانة «العملة» بالإعدادات: (الرمز، الاسم، الإشارة).

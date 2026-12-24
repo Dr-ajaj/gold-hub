@@ -45,7 +45,7 @@ void main() {
     expect(f.complete, isTrue);
     expect(f.next, isNull);
     expect(f.missing, isEmpty);
-    expect(f.summary, 'خلص');
+    expect(f.summary, 'تم');
   });
 
   test('missing keeps order even if done out of order', () {

@@ -14,7 +14,7 @@ import 'shop_ui.dart';
 
 /// The same maintenance text the «وضع الصيانة» tool starts with.
 const maintenanceDefault =
-    'التطبيق بالصيانة هلق، رح يرجع بعد شوي. شكراً لصبركم.';
+    'التطبيق في الصيانة الآن، وسيعود بعد قليل. شكراً لصبركم.';
 
 void _snack(BuildContext context, String t) => ScaffoldMessenger.of(context)
     .showSnackBar(SnackBar(backgroundColor: HubColors.line, content: Text(t)));
@@ -102,7 +102,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
 
   bool _refuse() {
     if (_preview) {
-      _snack(context, 'هي معاينة، ما في سيرفر');
+      _snack(context, 'هذه معاينة، لا يوجد خادم');
       return true;
     }
     return blockedByReadOnly(context);
@@ -126,8 +126,8 @@ class _ShopDevTabState extends State<ShopDevTab> {
       context,
       v ? 'صيانة لـ ${s.name}؟' : 'إنهاء الصيانة لـ ${s.name}؟',
       v
-          ? 'المحل بيتوقف مؤقتاً وبتطلعله رسالة الصيانة.'
-          : 'المحل بيرجع يشتغل وبتنشال الرسالة.',
+          ? 'يتوقف المحل مؤقتاً وتظهر له رسالة الصيانة.'
+          : 'يعود المحل للعمل وتُزال الرسالة.',
     )) {
       return;
     }
@@ -139,7 +139,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
       await _audit(widget.hub!, 'set_maintenance', s.id, {'on': v});
       setState(() => _maintenance = v);
       await widget.onChanged();
-      if (mounted) _snack(context, v ? 'صار المحل بالصيانة' : 'خلصت الصيانة');
+      if (mounted) _snack(context, v ? 'أصبح المحل في الصيانة' : 'انتهت الصيانة');
     });
   }
 
@@ -150,7 +150,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
       await widget.hub!.from('shops').update({'pilot': v}).eq('id', s.id);
       await _audit(widget.hub!, 'set_pilot', s.id, {'pilot': v});
       setState(() => _pilot = v);
-      if (mounted) _snack(context, v ? 'صار محل تجربة' : 'رجع محل عادي');
+      if (mounted) _snack(context, v ? 'أصبح محل تجربة' : 'رجع محل عادي');
     });
   }
 
@@ -165,14 +165,14 @@ class _ShopDevTabState extends State<ShopDevTab> {
         !await confirmDialog(
           context,
           'الحد الأدنى $n',
-          'أي جهاز بهالمحل نسختو أقدم من $n بيتسكّر لحد ما يحدّث.',
+          'يُقفل أي جهاز في هذا المحل إصداره أقدم من $n حتى يُحدَّث.',
         )) {
       return;
     }
     await _guarded(() async {
       await widget.link!.setMinBuild(n);
       await widget.onChanged();
-      if (mounted) _snack(context, 'انحفظ الحد الأدنى: $n');
+      if (mounted) _snack(context, 'حُفظ الحد الأدنى: $n');
     });
   }
 
@@ -196,7 +196,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    mutedText('بيوقّف المحل مؤقتاً مع رسالة الصيانة لصاحبه'),
+                    mutedText('يوقف المحل مؤقتاً مع رسالة الصيانة لصاحبه'),
                   ],
                 ),
               ),
@@ -237,7 +237,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    mutedText('بتوصلو التغييرات أول، قبل باقي المحلات'),
+                    mutedText('تصله التغييرات أولاً، قبل باقي المحلات'),
                   ],
                 ),
               ),
@@ -268,8 +268,8 @@ class _ShopDevTabState extends State<ShopDevTab> {
           cardTitle('الحد الأدنى للنسخة'),
           mutedText(
             widget.minBuild == null
-                ? 'سيرفر هالمحل ما عم يرجّع الحد الأدنى.'
-                : 'أي جهاز أقدم بينطلب منه يحدّث قبل ما يكمّل. صفر = بلا حد.'
+                ? 'خادم هذا المحل لا يُرجع الحد الأدنى.'
+                : 'يُطلب من أي جهاز أقدم التحديث قبل المتابعة. صفر = بلا حد.'
                       '${widget.latestBuild > 0 ? ' آخر نسخة منشورة: ${widget.latestBuild}' : ''}',
           ),
           SizedBox(height: 12),
@@ -295,7 +295,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
           ),
           SizedBox(height: 18),
           cardTitle('النسخ على أجهزة المحل'),
-          if (groups.isEmpty) mutedText('ما في أجهزة مسجّلة'),
+          if (groups.isEmpty) mutedText('لا توجد أجهزة مسجّلة'),
           for (final e in groups.entries)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
@@ -457,20 +457,20 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
   }
 
   Future<void> _take() async {
-    if (_preview) return _snack(context, 'هي معاينة، ما في سيرفر');
+    if (_preview) return _snack(context, 'هذه معاينة، لا يوجد خادم');
     if (blockedByReadOnly(context)) return;
     setState(() => _taking = true);
     try {
       final data = await shopSettingsBackup(widget.link!);
       if (data == null) {
-        if (mounted) _snack(context, 'المحل مو متصل، ما انعملت نسخة');
+        if (mounted) _snack(context, 'المحل غير متصل، لم تُنشأ نسخة');
       } else {
         await widget.hub!.from('shop_backups').insert({
           'shop_id': widget.shop.id,
           'data': data,
         });
         await _audit(widget.hub!, 'backup', widget.shop.id);
-        if (mounted) _snack(context, 'انحفظت نسخة');
+        if (mounted) _snack(context, 'حُفظت نسخة');
       }
     } catch (e) {
       if (mounted) _snack(context, shopError(e));
@@ -491,16 +491,16 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
 
   Future<void> _copy(Map<String, dynamic> b) async {
     if (widget.hub == null) {
-      return _snack(context, 'هي معاينة، ما في نسخة حقيقية');
+      return _snack(context, 'هذه معاينة، لا توجد نسخة حقيقية');
     }
     try {
       final data = await _data(b);
       await Clipboard.setData(
         ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
       );
-      if (mounted) _snack(context, 'انتسخت النسخة (JSON)');
+      if (mounted) _snack(context, 'نُسخت النسخة (JSON)');
     } catch (e) {
-      if (mounted) _snack(context, 'ما زبط النسخ: $e');
+      if (mounted) _snack(context, 'تعذّر النسخ: $e');
     }
   }
 
@@ -515,7 +515,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
           ? previewSnapshotNow()
           : await shopSnapshot(widget.link!);
       if (now == null) {
-        if (mounted) _snack(context, 'المحل مو متصل');
+        if (mounted) _snack(context, 'المحل غير متصل');
         return;
       }
       if (!mounted) return;
@@ -533,7 +533,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
         ),
       );
       if (pick == null || pick.isEmpty || !mounted) return;
-      if (_preview) return _snack(context, 'هي معاينة، ما تغيّر شي');
+      if (_preview) return _snack(context, 'هذه معاينة، لم يتغير شيء');
       final hub = widget.hub!, l = widget.link!;
       await hub.from('shop_backups').insert({
         'shop_id': widget.shop.id,
@@ -551,7 +551,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
           after: pickSections(after ?? target, pick),
         ),
       );
-      if (mounted) _snack(context, 'رجعت النسخة ✓ (وفي ↶ إذا بدك ترجع)');
+      if (mounted) _snack(context, 'استُعيدت النسخة ✓ (ويمكنك التراجع من ↶)');
       widget.onChanged?.call();
     } catch (e) {
       if (mounted) _snack(context, shopError(e));
@@ -563,13 +563,13 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
 
   /// «تراجع» on a row of «سجل التغييرات».
   Future<void> _undoRow(UndoEntry e) async {
-    if (_preview) return _snack(context, 'هي معاينة، ما تغيّر شي');
+    if (_preview) return _snack(context, 'هذه معاينة، لم يتغير شيء');
     if (blockedByReadOnly(context)) return;
     setState(() => _working = true);
     final err = await applyUndo(widget.link!, e, push: true);
     if (mounted) {
       setState(() => _working = false);
-      _snack(context, err == null ? 'انرجع: ${e.label} ✓' : 'ما زبط: $err');
+      _snack(context, err == null ? 'استُعيد: ${e.label} ✓' : 'تعذّر: $err');
     }
     if (err == null) widget.onChanged?.call();
     _refresh();
@@ -595,20 +595,20 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
           cardTitle(
             'نسخ إعدادات ${widget.shop.name}',
             trailing: ShopFillPill(
-              _taking ? 'عم ياخد…' : 'خدلي نسخة هلق',
+              _taking ? 'جارٍ الأخذ…' : 'خذ نسخة الآن',
               onPressed: _taking ? null : _take,
             ),
           ),
           mutedText(
             'فيها: الترخيص والخطة، الموظفين وصلاحياتهن، الأدوات، وإعدادات التطبيق. '
-            'مافيها مبيعات ولا زباين. بتنعمل لحالها مرة باليوم لما تفتح القاعدة، وما بتنمسح.',
+            'لا تضم المبيعات ولا الزبائن. تُنشأ تلقائياً مرة يومياً عند فتح القاعدة، ولا تُمسح.',
           ),
           SizedBox(height: 12),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _f,
             builder: (context, snap) {
               if (snap.hasError) {
-                return mutedText('ما قدرت جيب النسخ من القاعدة');
+                return mutedText('تعذّر جلب النسخ من القاعدة');
               }
               if (!snap.hasData) {
                 return Padding(
@@ -616,7 +616,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              if (snap.data!.isEmpty) return mutedText('لسا ما في نسخ');
+              if (snap.data!.isEmpty) return mutedText('لا توجد نسخ بعد');
               return Column(
                 children: [
                   for (final b in snap.data!)
@@ -644,7 +644,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
                             ),
                           ),
                           ShopFillPill(
-                            'رجّع',
+                            'استعادة',
                             onPressed: _working ? null : () => _restore(b),
                           ),
                           SizedBox(width: 6),
@@ -665,19 +665,19 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           cardTitle('سجل التغييرات'),
-          mutedText('أي تغيير بالغلط: «تراجع» هون، أو ↶ براس الصفحة.'),
+          mutedText('لأي تغيير بالخطأ: «تراجع» هنا، أو ↶ أعلى الصفحة.'),
           SizedBox(height: 8),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _h,
             builder: (context, snap) {
-              if (snap.hasError) return mutedText('ما قدرت جيب السجل');
+              if (snap.hasError) return mutedText('تعذّر جلب السجل');
               if (!snap.hasData) {
                 return Padding(
                   padding: EdgeInsets.all(16),
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              if (snap.data!.isEmpty) return mutedText('لسا ما في تغييرات');
+              if (snap.data!.isEmpty) return mutedText('لا توجد تغييرات بعد');
               return Column(
                 children: [for (final r in snap.data!) _historyRow(r)],
               );
@@ -712,7 +712,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
                   ),
                   for (final d in lines.take(3)) DiffText(d),
                   if (lines.length > 3)
-                    mutedText('و${lines.length - 3} تغييرات كمان'),
+                    mutedText('و${lines.length - 3} تغييرات أخرى'),
                   Text(
                     fmtDate(r['at']),
                     style: TextStyle(color: HubColors.label, fontSize: 11.5),
@@ -721,7 +721,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
               ),
             ),
             if (e == null)
-              mutedText('ما بيرجع')
+              mutedText('لا يمكن استعادته')
             else
               OutlinePill(
                 'تراجع',
@@ -801,7 +801,7 @@ class _RestoreSheetState extends State<RestoreSheet> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               SizedBox(height: 4),
-              mutedText('علّم شو بدك ترجّع. يلي ما تعلّمو بيضل متل ما هو هلق.'),
+              mutedText('حدّد ما تريد استعادته. ما لم تحدده يبقى كما هو الآن.'),
               SizedBox(height: 8),
               for (final (s, name) in restoreSections) _part(s, name),
               Container(
@@ -812,8 +812,8 @@ class _RestoreSheetState extends State<RestoreSheet> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: mutedText(
-                  'قبل ما يرجّع، بياخد نسخة من الوضع الحالي («قبل ترجيع»)، '
-                  'فإذا غيّرت رأيك بترجعلها، أو بتكبس ↶. كلمات السر ما بتتغيّر.',
+                  'قبل الاستعادة تُؤخذ نسخة من الوضع الحالي («قبل ترجيع»)، '
+                  'فإذا غيّرت رأيك استعدتها، أو اضغط ↶. كلمات السر لا تتغير.',
                 ),
               ),
               SizedBox(
@@ -826,8 +826,8 @@ class _RestoreSheetState extends State<RestoreSheet> {
                   style: FilledButton.styleFrom(shape: StadiumBorder()),
                   child: Text(
                     _pick.isEmpty
-                        ? 'ما في شي تختارو'
-                        : 'رجّع المختار (${_pick.length})',
+                        ? 'لا يوجد ما تختاره'
+                        : 'استعادة المحدد (${_pick.length})',
                   ),
                 ),
               ),
@@ -879,9 +879,9 @@ class _RestoreSheetState extends State<RestoreSheet> {
                 children: [
                   Text(name, style: TextStyle(fontWeight: FontWeight.w600)),
                   if (!has)
-                    mutedText('مو بهالنسخة (نسخة قديمة)')
+                    mutedText('غير موجود في هذه النسخة (نسخة قديمة)')
                   else if (lines.isEmpty)
-                    mutedText('متل ما هو هلق')
+                    mutedText('كما هو الآن')
                   else
                     for (final d in lines) DiffText(d),
                 ],
@@ -930,7 +930,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
   }
 
   Future<void> _add() async {
-    if (widget.hub == null) return _snack(context, 'هي معاينة، ما في سيرفر');
+    if (widget.hub == null) return _snack(context, 'هذه معاينة، لا يوجد خادم');
     if (blockedByReadOnly(context)) return;
     final t = _c.text.trim();
     if (t.isEmpty) return;
@@ -940,9 +940,9 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
         'body': t,
       });
       _c.clear();
-      if (mounted) _snack(context, 'انضافت الملاحظة');
+      if (mounted) _snack(context, 'أُضيفت الملاحظة');
     } catch (e) {
-      if (mounted) _snack(context, 'ما انحفظت: $e');
+      if (mounted) _snack(context, 'لم تُحفظ: $e');
     }
     if (mounted) setState(() => _f = _load());
   }
@@ -960,13 +960,13 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           cardTitle('ملاحظات الدعم'),
-          mutedText('بتشوفها إنت بس، ما بتوصل للمحل'),
+          mutedText('تراها أنت فقط، ولا تصل إلى المحل'),
           SizedBox(height: 8),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _f,
             builder: (context, snap) {
               if (snap.hasError) {
-                return mutedText('ما قدرت جيب الملاحظات من القاعدة');
+                return mutedText('تعذّر جلب الملاحظات من القاعدة');
               }
               if (!snap.hasData) {
                 return Padding(
@@ -974,7 +974,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              if (snap.data!.isEmpty) return mutedText('لسا ما في ملاحظات');
+              if (snap.data!.isEmpty) return mutedText('لا توجد ملاحظات بعد');
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1001,7 +1001,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
             controller: _c,
             minLines: 2,
             maxLines: 4,
-            decoration: ovalInput('ضيف ملاحظة').copyWith(
+            decoration: ovalInput('أضف ملاحظة').copyWith(
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(22),
                 borderSide: BorderSide(color: HubColors.outline, width: 1.4),
@@ -1015,7 +1015,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
           SizedBox(height: 10),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: ShopFillPill('ضيف', onPressed: _add),
+            child: ShopFillPill('أضف', onPressed: _add),
           ),
         ],
       ),

@@ -6,7 +6,7 @@ import 'package:gold_hub/src/whats_new.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// «شو الجديد» (shop server v147).
+/// «ما الجديد» (shop server v147).
 void main() {
   Widget app(Widget child) => MaterialApp(
     theme: hubTheme(),
@@ -41,7 +41,7 @@ void main() {
     expect(w18.allOn, isFalse);
     expect(list[2].allOn, isTrue);
     expect(wnFailures(3, []), isNull);
-    expect(wnFailures(3, ['دار دهب']), 'زبط على 2 من 3 · ما زبط: دار دهب');
+    expect(wnFailures(3, ['دار دهب']), 'نجح في 2 من 3 · تعذّر: دار دهب');
   });
 
   testWidgets('shop panel: one row per update with its three choices', (
@@ -56,8 +56,8 @@ void main() {
       expect(find.byKey(ValueKey('wn_$v')), findsOneWidget);
     }
     expect(find.text('تلقائي'), findsNWidgets(3));
-    expect(find.text('شغّال'), findsNWidgets(3));
-    expect(find.text('مطفي'), findsNWidgets(3));
+    expect(find.text('يعمل'), findsNWidgets(3));
+    expect(find.text('متوقف'), findsNWidgets(3));
   });
 
   testWidgets('shop panel: empty state', (t) async {
@@ -84,7 +84,7 @@ void main() {
     );
     await t.pump();
     expect(find.byKey(const ValueKey('wnShow_1.3.19')), findsOneWidget);
-    expect(find.textContaining('شغّال ببعض المحلات'), findsOneWidget);
+    expect(find.textContaining('مفعّل في بعض المحلات'), findsOneWidget);
     expect(find.text(wnNeedsUpdate), findsOneWidget);
 
     // «إضافة تحديث» is hidden: notes come with each shop server update.

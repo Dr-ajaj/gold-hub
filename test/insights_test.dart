@@ -55,6 +55,6 @@ void main() {
       {'s': 'S'},
       now,
     );
-    expect([for (final x in a) x.title], ['العقد قرّب يخلص', 'العقد خلص']);
+    expect([for (final x in a) x.title], ['العقد يقترب من الانتهاء', 'انتهى العقد']);
   });
 }

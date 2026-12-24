@@ -46,7 +46,7 @@ final previewMembers = <Map<String, dynamic>>[
     'role': 'sales',
     'active': true,
     'blocked_by_developer': true,
-    'blocked_reason': 'ترك الشغل',
+    'blocked_reason': 'ترك العمل',
   },
   {
     'id': '4',
@@ -254,7 +254,7 @@ final previewBilling = (
 );
 final previewNotes = <Map<String, dynamic>>[
   {
-    'body': 'اتصل صاحب المحل، بدو يضيف موظف تالت الشهر الجاي.',
+    'body': 'اتصل صاحب المحل، يريد إضافة موظف ثالث الشهر القادم.',
     'created_at': '2026-12-09T14:20:00Z',
   },
   {
@@ -266,12 +266,12 @@ final previewTemplates = <Map<String, dynamic>>[
   {
     'id': 1,
     'title': 'تذكير الاشتراك',
-    'body': 'تذكير: اشتراكك بيخلص قريباً، تواصل معنا للتجديد.',
+    'body': 'تذكير: ينتهي اشتراكك قريباً، تواصل معنا للتجديد.',
   },
   {
     'id': 2,
     'title': 'صيانة',
-    'body': 'في صيانة الليلة من 2 لـ 3، ممكن يتأخر الحفظ شوي.',
+    'body': 'توجد صيانة الليلة من 2 إلى 3، وقد يتأخر الحفظ قليلاً.',
   },
 ];
 
@@ -515,7 +515,7 @@ final previewChangelog = <Map<String, dynamic>>[
     'app': 'dar_dahab',
     'version': '1.3.12',
     'released_on': '2026-12-09',
-    'notes': 'قفل قراءة بس إذا انشال المطوّر + مهلة 10 أيام أوفلاين + المساحة.',
+    'notes': 'قفل القراءة فقط عند إزالة المطوّر + مهلة 10 أيام دون اتصال + المساحة.',
   },
 ];
 
@@ -577,7 +577,7 @@ List<ServerRows> previewSupport() => [
       'shop_id': 'u1',
       'shop_name': 'دار دهب',
       'email': 'owner@example.com',
-      'body': 'مرحبا، سعر الأونصة ما عم يتحدث من الصبح',
+      'body': 'مرحباً، سعر الأونصة لا يتحدّث منذ الصباح',
       'from_developer': false,
       'created_at': _ago(Duration(hours: 5)),
       'read_at': _ago(Duration(hours: 4)),
@@ -585,7 +585,7 @@ List<ServerRows> previewSupport() => [
     {
       'shop_id': 'u1',
       'shop_name': 'دار دهب',
-      'body': 'أهلين، صلّحتو. جرّب تحدّث هلق',
+      'body': 'أهلاً، أصلحته. جرّب التحديث الآن',
       'from_developer': true,
       'created_at': _ago(Duration(hours: 4)),
     },
@@ -593,7 +593,7 @@ List<ServerRows> previewSupport() => [
       'shop_id': 'u1',
       'shop_name': 'دار دهب',
       'email': 'owner@example.com',
-      'body': 'تمام زبط، شكراً. وبدي اسأل عن إضافة موظف جديد',
+      'body': 'تم الأمر، شكراً. وأريد السؤال عن إضافة موظف جديد',
       'from_developer': false,
       'created_at': _ago(Duration(minutes: 20)),
     },
@@ -601,7 +601,7 @@ List<ServerRows> previewSupport() => [
   ServerRows(
     _pvTest,
     const [],
-    note: 'سيرفر هالمحل لسّا ما عليه التحديث (v142)',
+    note: 'خادم هذا المحل لم يُطبَّق عليه التحديث بعد (v142)',
   ),
 ];
 

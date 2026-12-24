@@ -29,7 +29,7 @@ const shopMoreSections = [
   'ملاحظات الدعم',
   'ملاحظة داخلية',
   'الثيم',
-  'شو الجديد',
+  'ما الجديد',
 ];
 
 /// The tab (and the open «أكتر» section) for an index of the older 8-tab
@@ -217,7 +217,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   /// Payment type of the shop (hub `billing.kind`, v009). Only two are
   /// offered (2026-12-19); an older «monthly» still shows its name.
-  static const payKinds = [('once', 'دفعة وحدة'), ('yearly', 'اشتراك سنوي')];
+  static const payKinds = [('once', 'دفعة واحدة'), ('yearly', 'اشتراك سنوي')];
 
   static String? payKindName(Object? k) => k == 'monthly'
       ? 'اشتراك شهري'
@@ -242,8 +242,8 @@ class _ShopScreenState extends State<ShopScreen> {
     } catch (e) {
       _toast(
         '$e'.contains('owner_') || '$e'.contains('shop_info')
-            ? 'لازم ينطبق تحديث السيرفر v010 أول'
-            : 'ما زبط: $e',
+            ? 'يجب تطبيق تحديث الخادم v010 أولاً'
+            : 'تعذّر: $e',
       );
     }
     if (mounted) setState(() => _busy = false);
@@ -262,7 +262,7 @@ class _ShopScreenState extends State<ShopScreen> {
     await _saveBill({
       'amount': a,
       'currency': v[1].trim().isEmpty ? 'USD' : v[1].trim().toUpperCase(),
-    }, 'انحفظ المبلغ');
+    }, 'حُفظ المبلغ');
   }
 
   Future<void> _editOwner() async {
@@ -282,7 +282,7 @@ class _ShopScreenState extends State<ShopScreen> {
       'owner_name': t(v[0]),
       'owner_phone': t(v[1]),
       'shop_info': t(v[2]),
-    }, 'انحفظت معلومات صاحب المحل');
+    }, 'حُفظت معلومات صاحب المحل');
   }
 
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
@@ -301,9 +301,9 @@ class _ShopScreenState extends State<ShopScreen> {
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'shop_id');
       await _loadBill();
-      _toast('انحفظت طريقة الدفع');
+      _toast('حُفظت طريقة الدفع');
     } catch (e) {
-      _toast('ما زبط: $e');
+      _toast('تعذّر: $e');
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -349,7 +349,7 @@ class _ShopScreenState extends State<ShopScreen> {
       _featuresError = null;
     } else {
       _features = null;
-      _featuresError = 'مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.';
+      _featuresError = 'مفاتيح الأدوات غير مركّبة على خادم هذا المحل بعد.';
     }
     final cfg = r[1] as Map<String, dynamic>?;
     _minBuild = cfg == null ? null : (cfg['min_build'] as num?)?.toInt() ?? 0;
@@ -397,7 +397,7 @@ class _ShopScreenState extends State<ShopScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
-  void _previewToast() => _toast('هي معاينة، ما في سيرفر');
+  void _previewToast() => _toast('هذه معاينة، لا يوجد خادم');
 
   void _back() {
     if (widget.onBack != null) return widget.onBack!();
@@ -437,15 +437,15 @@ class _ShopScreenState extends State<ShopScreen> {
   // ---------- header ----------
   /// (label, color, filled) of the shop's license state.
   (String, Color, bool) _status() {
-    if (!_connected) return ('مو متصل', HubColors.outline, false);
+    if (!_connected) return ('غير متصل', HubColors.outline, false);
     final l = _lic ?? const {};
     if (l['active'] == false) return ('ملغى', HubColors.danger, true);
     if (l['paused'] == true) return ('موقوف', HubColors.danger, true);
     final until = DateTime.tryParse('${l['until'] ?? ''}');
     if (l['type'] == 'until' && until != null) {
       final days = until.difference(DateTime.now()).inDays;
-      if (days < 0) return ('خلص', HubColors.danger, true);
-      if (days <= 14) return ('قرّب يخلص', HubColors.warn, false);
+      if (days < 0) return ('تم', HubColors.danger, true);
+      if (days <= 14) return ('ينتهي قريباً', HubColors.warn, false);
     }
     return ('فعّال', HubColors.sage, true);
   }
@@ -525,7 +525,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final err = await applyUndo(_link!, e, redo: redo);
     if (err != null) {
       st.giveBack(e, wasUndo: !redo);
-      _toast('ما زبط: $err');
+      _toast('تعذّر: $err');
     } else {
       _undoToast(e, redo);
     }
@@ -563,7 +563,7 @@ class _ShopScreenState extends State<ShopScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'بإيميل المطوّر نفسه. اكتب كلمة سرك بهالمحل.',
+                  'بإيميل المطوّر نفسه. اكتب كلمة سرك في هذا المحل.',
                   style: mutedStyle,
                 ),
                 SizedBox(height: 10),
@@ -603,7 +603,7 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           DRow(
             title: 'احذف المحل من القاعدة',
-            sub: 'سيرفر المحل وبياناته ما بيتأثروا',
+            sub: 'لا يتأثر خادم المحل وبياناته',
             end: [
               OutlinePill(
                 'حذف',
@@ -628,13 +628,13 @@ class _ShopScreenState extends State<ShopScreen> {
     ]);
     if (v == null || !mounted) return;
     if (v[0].trim() != s.id) {
-      setState(() => _error = 'الاسم مو مطابق، ما انحذف شي');
+      setState(() => _error = 'الاسم غير مطابق، لم يُحذف شيء');
       return;
     }
     final ok = await confirmDialog(
       context,
       'حذف «${s.name}»',
-      'بينشال المحل وكل سجلاته من القاعدة بس. سيرفر المحل وبياناته ما بيتأثروا.',
+      'يُزال المحل وجميع سجلاته من القاعدة فقط. لا يتأثر خادم المحل وبياناته.',
     );
     if (!ok || widget.hub == null) return;
     setState(() => _busy = true);
@@ -682,14 +682,14 @@ class _ShopScreenState extends State<ShopScreen> {
     busy: _busy,
     onSetFeature: (key, state) {
       _write((k) => k.setFeature(_shopId, key, state), switch (state) {
-        'on' => 'انفتحت لهالمحل',
-        'off' => 'انقفلت لهالمحل',
+        'on' => 'فُتحت لهذا المحل',
+        'off' => 'أُقفلت لهذا المحل',
         _ => 'رجعت حسب الخطة',
       });
     },
     onSetPlan: (plan) async {
       if (plan != 'trial') {
-        return _write((k) => k.setPlan(_shopId, plan), 'انحفظت الخطة');
+        return _write((k) => k.setPlan(_shopId, plan), 'حُفظت الخطة');
       }
       // «تجربة»: everything open for 7 days, then the license date locks it.
       const n = ShopToolsTab.trialDays;
@@ -700,8 +700,8 @@ class _ShopScreenState extends State<ShopScreen> {
       if (!await confirmDialog(
         context,
         'تجربة $n أيام',
-        'كلشي بيصير مفتوح لهالمحل لحد ${dmy(until)}، وبعدها بيتقفل الحفظ '
-            'لحتى يدفع. تاريخ انتهاء الترخيص رح يصير ${dmy(until)}.',
+        'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
+            'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
       )) {
         return;
       }
@@ -714,11 +714,11 @@ class _ShopScreenState extends State<ShopScreen> {
           active: true,
           note: 'تجربة $n أيام',
         );
-      }, 'صارت تجربة $n أيام، لحد ${dmy(until)}');
+      }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
     },
     staffLimit: _staffLimit,
     onSetStaffLimit: (n) {
-      _write((k) => k.setStaffLimit(_shopId, n), 'انحفظ عدد الموظفين');
+      _write((k) => k.setStaffLimit(_shopId, n), 'حُفظ عدد الموظفين');
     },
     onSetUpdate: (big) async {
       if (_preview) return _previewToast();
@@ -726,13 +726,13 @@ class _ShopScreenState extends State<ShopScreen> {
           !await confirmDialog(
             context,
             'تحديث كبير',
-            'النسخ الأقدم من $_latestBuild بهالمحل رح تتسكّر لحد ما تحدّث.',
+            'تُقفل الإصدارات الأقدم من $_latestBuild في هذا المحل حتى يُحدَّث.',
           )) {
         return;
       }
       await _write(
         (k) => k.setMinBuild(big ? _latestBuild : 0),
-        big ? 'صار التحديث كبير' : 'صار التحديث صغير',
+        big ? 'أصبح التحديث كبيراً' : 'أصبح التحديث صغيراً',
       );
     },
   );
@@ -788,7 +788,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
-                      'محفوظ قديم: اشتراك شهري · اختار وحدة من التنتين',
+                      'محفوظ قديم: اشتراك شهري · اختر أحد الخيارين',
                       style: mutedStyle.copyWith(color: HubColors.warn),
                     ),
                   ),
@@ -798,7 +798,7 @@ class _ShopScreenState extends State<ShopScreen> {
           DRow(
             key: ValueKey('priceRow'),
             title: _bill?['kind'] == 'yearly' ? 'سعر السنة' : 'المبلغ الكامل',
-            sub: price == null ? 'ما انكتب · اكبس لتكتبه' : money(price, cur),
+            sub: price == null ? 'لم يُكتب · اضغط لكتابته' : money(price, cur),
             onTap: _busy ? null : _editPrice,
             end: [ActText('تعديل', onTap: _busy ? null : _editPrice)],
           ),
@@ -819,7 +819,7 @@ class _ShopScreenState extends State<ShopScreen> {
             sub: rest == null
                 ? '—'
                 : rest == 0
-                ? 'خالص، ما عليه شي'
+                ? 'مسدّد، لا يوجد مستحق'
                 : money(rest, cur),
             subColor: rest == null
                 ? null
@@ -834,7 +834,7 @@ class _ShopScreenState extends State<ShopScreen> {
             sub: left == null
                 ? 'بلا نهاية'
                 : left < 0
-                ? 'خلص من ${-left} يوم'
+                ? 'انتهى منذ ${-left} يوم'
                 : 'باقي $left يوم',
             subColor: left != null && left < 0 ? HubColors.danger : null,
             end: [
@@ -850,7 +850,7 @@ class _ShopScreenState extends State<ShopScreen> {
             key: ValueKey('paymentRow'),
             title: 'الدفعة الجاية',
             sub: _bill == null || due == null
-                ? 'ما في موعد محدد · اكبس لتحدده'
+                ? 'لا يوجد موعد محدد · اضغط لتحديده'
                 : due < 0
                 ? '${dmy(_bill!['next_due'])} · متأخرة ${-due} يوم'
                 : '${dmy(_bill!['next_due'])} · باقي $due يوم',
@@ -862,16 +862,16 @@ class _ShopScreenState extends State<ShopScreen> {
             key: ValueKey('pushRow'),
             title: 'أجهزة الإشعارات',
             sub: push == null
-                ? 'ما انقرت'
+                ? 'لم تُقرأ'
                 : push == 0
-                ? '0 مفعّلة · ما رح يوصلهن إشعار'
+                ? '0 مفعّلة · لن يصلهم إشعار'
                 : '$push مفعّلة',
             subColor: push == 0 ? HubColors.warn : null,
             end: [if (push == 0) EndNote('تنبيه', color: HubColors.warn)],
           ),
           DRow(
             title: 'مهلة قبل القفل',
-            sub: grace == null ? 'ما في مهلة' : 'لحد ${fmtDate(grace)}',
+            sub: grace == null ? 'لا توجد مهلة' : 'لحد ${fmtDate(grace)}',
             end: [
               ActText(
                 grace == null ? 'مهلة ٣ أيام' : 'شيلها',
@@ -884,7 +884,7 @@ class _ShopScreenState extends State<ShopScreen> {
                               ? DateTime.now().add(Duration(days: 3))
                               : null,
                         ),
-                        grace == null ? 'انعطت مهلة ٣ أيام' : 'انشالت المهلة',
+                        grace == null ? 'مُنحت مهلة ٣ أيام' : 'أُزيلت المهلة',
                       ),
               ),
             ],
@@ -917,7 +917,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (_preview) return _previewToast();
     if (await recordPayment(context, widget.hub, widget.shop, _bill)) {
       await _loadBill();
-      _toast('انسجلت الدفعة');
+      _toast('سُجّلت الدفعة');
     }
   }
 
@@ -925,7 +925,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (_preview) return _previewToast();
     if (await editPaymentDue(context, widget.hub, widget.shop, _bill)) {
       await _loadBill();
-      _toast('انحفظ موعد الدفعة');
+      _toast('حُفظ موعد الدفعة');
     }
   }
 
@@ -940,11 +940,11 @@ class _ShopScreenState extends State<ShopScreen> {
     final pick = await pickSheet(
       context,
       title: 'تمديد الترخيص',
-      sub: until == null ? 'الترخيص هلق دائم' : 'ينتهي هلق ${dmy(until)}',
+      sub: until == null ? 'الترخيص دائم حالياً' : 'ينتهي حالياً ${dmy(until)}',
       options: [
         ('month', 'شهر', 'لحد ${plus(30)}'),
         ('year', 'سنة', 'لحد ${plus(365)}'),
-        ('date', 'لتاريخ…', 'بتختارو'),
+        ('date', 'لتاريخ…', 'تختاره'),
         ('permanent', 'دائم', 'بلا نهاية'),
       ],
     );
@@ -964,7 +964,7 @@ class _ShopScreenState extends State<ShopScreen> {
             active: true,
             note: (_lic?['note'] as String?) ?? '',
           ),
-          'صار الترخيص دائم',
+          'أصبح الترخيص دائماً',
         );
     }
   }
@@ -1113,8 +1113,8 @@ class _ShopScreenState extends State<ShopScreen> {
           fold(
             4,
             DRow(
-              title: msg.isEmpty ? 'ما في رسالة' : msg,
-              sub: msg.isEmpty ? 'بتطلع لصاحب المحل بالتطبيق' : 'ظاهرة هلق',
+              title: msg.isEmpty ? 'لا توجد رسالة' : msg,
+              sub: msg.isEmpty ? 'تظهر لصاحب المحل في التطبيق' : 'ظاهرة الآن',
               end: [
                 ActText(
                   'عدّل',
@@ -1125,7 +1125,7 @@ class _ShopScreenState extends State<ShopScreen> {
                           msg,
                           (t) => _write(
                             (k) => k.setOwnerMessage(_shopId, t),
-                            'انحفظت الرسالة',
+                            'حُفظت الرسالة',
                           ),
                         ),
                 ),
@@ -1145,8 +1145,8 @@ class _ShopScreenState extends State<ShopScreen> {
           fold(
             6,
             DRow(
-              title: note.isEmpty ? 'ما في ملاحظة' : note,
-              sub: 'بتشوفها إنت بس',
+              title: note.isEmpty ? 'لا توجد ملاحظة' : note,
+              sub: 'تراها أنت فقط',
               end: [
                 ActText(
                   'عدّل',
@@ -1163,7 +1163,7 @@ class _ShopScreenState extends State<ShopScreen> {
                               active: active,
                               note: t,
                             ),
-                            'انحفظت الملاحظة',
+                            'حُفظت الملاحظة',
                           ),
                         ),
                 ),
@@ -1177,7 +1177,7 @@ class _ShopScreenState extends State<ShopScreen> {
               children: [
                 DRow(
                   title: theme == null ? 'ثيم الشتوي' : 'ثيم $theme',
-                  sub: theme == null ? 'مطفي' : 'شغّال',
+                  sub: theme == null ? 'متوقف' : 'يعمل',
                   end: [
                     MiniSwitch(
                       label: 'الثيم',
@@ -1186,7 +1186,7 @@ class _ShopScreenState extends State<ShopScreen> {
                           ? null
                           : (v) => _write(
                               (k) => k.setTheme(_shopId, v ? 'winter' : null),
-                              v ? 'اشتغل الثيم' : 'انطفى الثيم',
+                              v ? 'اشتغل الثيم' : 'أُوقف الثيم',
                             ),
                     ),
                   ],
@@ -1199,7 +1199,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 ),
               ],
             ),
-            note: theme == null ? 'مطفي' : 'شغّال',
+            note: theme == null ? 'متوقف' : 'يعمل',
           ),
           fold(
             8,
@@ -1217,7 +1217,7 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           DRow(
             title: paused ? 'المحل موقوف مؤقتاً' : 'إيقاف مؤقت',
-            sub: paused ? 'رجّعو يشتغل بكبسة' : 'بيرجع بكبسة',
+            sub: paused ? 'أعد تشغيله بضغطة' : 'يُستعاد بضغطة',
             end: [
               OutlinePill(
                 paused ? 'شغّل' : 'إيقاف',
@@ -1230,13 +1230,13 @@ class _ShopScreenState extends State<ShopScreen> {
                             !await confirmDialog(
                               context,
                               'إيقاف المحل',
-                              'رح يوقف التطبيق عند كل موظفي المحل.',
+                              'سيتوقف التطبيق لدى جميع موظفي المحل.',
                             )) {
                           return;
                         }
                         await _write(
                           (k) => k.setPaused(_shopId, !paused),
-                          paused ? 'رجع المحل يشتغل' : 'انوقف المحل',
+                          paused ? 'رجع المحل يشتغل' : 'أُوقف المحل',
                         );
                       },
               ),
@@ -1244,7 +1244,7 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
           DRow(
             title: active ? 'إلغاء الترخيص' : 'الترخيص ملغى',
-            sub: active ? 'بيسكّر التطبيق عندن' : 'فعّلو ليرجع يشتغل',
+            sub: active ? 'يغلق التطبيق لديهم' : 'فعّلو ليرجع يشتغل',
             end: [
               OutlinePill(
                 active ? 'إلغاء' : 'تفعيل',
@@ -1257,7 +1257,7 @@ class _ShopScreenState extends State<ShopScreen> {
                             !await confirmDialog(
                               context,
                               'إلغاء الترخيص',
-                              'المحل رح ينقفل لحتى ترجع تفعّله.',
+                              'سيُقفل المحل حتى تعيد تفعيله.',
                             )) {
                           return;
                         }
@@ -1269,7 +1269,7 @@ class _ShopScreenState extends State<ShopScreen> {
                             active: !active,
                             note: note,
                           ),
-                          active ? 'انلغى الترخيص' : 'انفعّل الترخيص',
+                          active ? 'أُلغي الترخيص' : 'فُعّل الترخيص',
                         );
                       },
               ),
@@ -1278,7 +1278,7 @@ class _ShopScreenState extends State<ShopScreen> {
           if (!_preview)
             DRow(
               title: 'قطع الاتصال بسيرفر المحل',
-              sub: 'بترجع توصل بكلمة سرك',
+              sub: 'تعود للوصول بكلمة سرك',
               end: [
                 OutlinePill(
                   'قطع',
@@ -1316,7 +1316,7 @@ class _ShopScreenState extends State<ShopScreen> {
       children: [
         DRow(
           title:
-              '$online متصلين هلق · ${today.length} دخلوا اليوم · ${_presence.length} أجهزة',
+              '$online متصلين الآن · ${today.length} دخلوا اليوم · ${_presence.length} أجهزة',
           titleStyle: mutedStyle.copyWith(fontSize: 12.5),
         ),
         _divided(
@@ -1327,7 +1327,7 @@ class _ShopScreenState extends State<ShopScreen> {
             onTap: _openLog,
           ),
         ),
-        if (_presence.isEmpty) _divided(DRow(title: 'ما في أجهزة')),
+        if (_presence.isEmpty) _divided(DRow(title: 'لا توجد أجهزة')),
         for (final p in _presence)
           _divided(
             DRow(
@@ -1336,7 +1336,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ltrTitle: true,
               sub:
                   '${p['platform'] ?? '—'} · نسخة ${p['build'] ?? '—'} · ${fmtDate(p['last_seen'])}',
-              end: [EndNote(p['online'] == true ? 'متصل' : 'مو متصل')],
+              end: [EndNote(p['online'] == true ? 'متصل' : 'غير متصل')],
             ),
           ),
       ],
@@ -1412,7 +1412,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   String _outcome(Object? o) => switch (o) {
     'success' => 'دخول ناجح',
-    'denied_not_member' => 'مرفوض: مو موظف',
+    'denied_not_member' => 'مرفوض: ليس موظفاً',
     'denied_blocked' => 'مرفوض: محظور',
     'denied_license' => 'مرفوض: الترخيص',
     _ => '$o',

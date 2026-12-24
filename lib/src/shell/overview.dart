@@ -34,16 +34,16 @@ ShopState shopState(ShopSnapshot? s, DateTime now) {
 String shopStateLabel(ShopSnapshot? s, DateTime now) {
   final st = shopState(s, now);
   return switch (st) {
-    ShopState.loading => 'عم يتحمّل',
-    ShopState.offline => 'مو متصل',
+    ShopState.loading => 'جارٍ التحميل',
+    ShopState.offline => 'غير متصل',
     ShopState.active => 'فعّال',
-    ShopState.ending => 'قرّب يخلص',
+    ShopState.ending => 'ينتهي قريباً',
     ShopState.stopped =>
       s!.license?['active'] == false
           ? 'موقوف'
           : s.license?['paused'] == true
           ? 'موقّف مؤقتاً'
-          : 'خلص الترخيص',
+          : 'انتهى الترخيص',
   };
 }
 
@@ -76,7 +76,7 @@ DateTime? lastSeen(ShopSnapshot? s) {
 String agoAr(DateTime? t, DateTime now) {
   if (t == null) return '—';
   final d = now.difference(t.toLocal());
-  if (d.inMinutes < 2) return 'هلق';
+  if (d.inMinutes < 2) return 'الآن';
   if (d.inMinutes < 60) return 'قبل ${d.inMinutes} دقيقة';
   if (d.inHours < 24) {
     return d.inHours == 1 ? 'قبل ساعة' : 'قبل ${d.inHours} ساعات';
@@ -87,8 +87,8 @@ String agoAr(DateTime? t, DateTime now) {
 
 const _weekdays = [
   'الاثنين',
-  'التلاتا',
-  'الأربعا',
+  'الثلاثاء',
+  'الأربعاء',
   'الخميس',
   'الجمعة',
   'السبت',
@@ -115,7 +115,7 @@ String dayAr(DateTime d) =>
 
 /// «محل واحد»، «محلين»، «6 محلات»، «12 محل».
 String shopsCountAr(int n) => n == 0
-    ? 'ما في محلات'
+    ? 'لا توجد محلات'
     : n == 1
     ? 'محل واحد'
     : n == 2

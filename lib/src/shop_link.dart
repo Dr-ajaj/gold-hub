@@ -89,9 +89,9 @@ class ShopLink {
     } on AuthException catch (e) {
       return e.message.toLowerCase().contains('invalid login')
           ? 'كلمة السر غلط'
-          : 'ما زبط الاتصال: ${e.message}';
+          : 'تعذّر الاتصال: ${e.message}';
     } catch (_) {
-      return 'ما في اتصال بسيرفر المحل';
+      return 'لا يوجد اتصال بخادم المحل';
     }
   }
 
@@ -766,15 +766,15 @@ String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
   if (e is PostgrestException) {
     if (e.code == '42501') {
-      if (e.message.contains('reserved')) return 'هالإيميل للمطوّر';
-      return 'السيرفر رفض: هالحساب مو مطوّر بهالمحل';
+      if (e.message.contains('reserved')) return 'هذا البريد خاص بالمطوّر';
+      return 'رفض الخادم: هذا الحساب ليس مطوّراً في هذا المحل';
     }
-    if (e.code == '23505') return 'هالإيميل مضاف من قبل';
+    if (e.code == '23505') return 'هذا البريد مضاف من قبل';
     if (e.code == '22023' && e.message.contains('weak_password')) {
-      return 'كلمة السر لازم تكون $adminMinPasswordLength أحرف على الأقل';
+      return 'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف';
     }
-    if (e.code == 'P0002') return 'ما لقيتو عالسيرفر، يمكن انشال';
+    if (e.code == 'P0002') return 'لم أجده على الخادم، ربما أُزيل';
     return 'خطأ من السيرفر: ${e.message}';
   }
-  return 'ما في اتصال بسيرفر المحل';
+  return 'لا يوجد اتصال بخادم المحل';
 }

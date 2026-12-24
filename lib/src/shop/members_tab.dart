@@ -89,7 +89,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           : const [];
       _listsError = r[0] is List && r[1] is List
           ? null
-          : 'ما قدرت جيب الطلبات من السيرفر';
+          : 'تعذّر جلب الطلبات من الخادم';
     });
   }
 
@@ -104,7 +104,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
   /// and says how it went. True when it went through.
   Future<bool> _run(Future<void> Function(ShopLink l) f, String done) async {
     if (_preview) {
-      _toast('هي معاينة، ما في سيرفر');
+      _toast('هذه معاينة، لا يوجد خادم');
       return false;
     }
     if (blockedByReadOnly(context)) return false;
@@ -137,7 +137,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       _isOwnerInCharge(m) && widget.members.where(_isOwnerInCharge).length <= 1;
 
   static const lastOwnerNote =
-      'هاد آخر مالك شغّال بالمحل. ضيف مالك تاني أول، وبعدين فيك تغيّرو.';
+      'هذا آخر مالك فعّال في المحل. أضف مالكاً آخر أولاً، ثم يمكنك تغييره.';
 
   // ---------- actions ----------
   Future<void> _approve(Map<String, dynamic> p) async {
@@ -152,7 +152,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              mutedText('بأي دور بيدخل عالمحل؟'),
+              mutedText('بأي دور يدخل المحل؟'),
               SizedBox(height: 10),
               HubSeg(
                 keyPrefix: 'approveRole',
@@ -175,22 +175,22 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
     if (ok != true) return;
     await _run(
       (l) => l.approveUser('${p['id']}', '${p['email']}', widget.shopId, role),
-      'انقبل ${p['email']} كـ${roleLabel(role)}',
+      'قُبل ${p['email']} كـ${roleLabel(role)}',
     );
   }
 
   Future<void> _reject(Map<String, dynamic> p) async {
-    if (_preview) return _toast('هي معاينة، ما في سيرفر');
+    if (_preview) return _toast('هذه معاينة، لا يوجد خادم');
     if (!await confirmDialog(
       context,
       'رفض ${p['email']}؟',
-      'بينشال من قائمة الانتظار وما بياخد دخول عالمحل.',
+      'يُزال من قائمة الانتظار ولا يحصل على دخول للمحل.',
     )) {
       return;
     }
     await _run(
       (l) => l.rejectUser('${p['id']}', '${p['email']}'),
-      'انرفض الطلب',
+      'رُفض الطلب',
     );
   }
 
@@ -205,13 +205,13 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         !await confirmDialog(
           context,
           'مالك جديد؟',
-          '$e رح ياخد كل صلاحيات المالك بالمحل.',
+          'سيحصل $e على جميع صلاحيات المالك في المحل.',
         )) {
       return;
     }
     final ok = await _run(
       (l) => l.saveMember(shopId: widget.shopId, email: e, role: _addRole),
-      'انضاف $e',
+      'أُضيف $e',
     );
     if (ok) _email.clear();
   }
@@ -242,7 +242,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             role: role,
             active: m['active'] != false,
           ),
-          'صار ${roleLabel(role)}',
+          'أصبح ${roleLabel(role)}',
         );
       case _SetActive(:final active):
         await _run(
@@ -253,12 +253,12 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             role: '${m['role']}',
             active: active,
           ),
-          active ? 'رجع فعّال' : 'انعطّل',
+          active ? 'رجع فعّال' : 'عُطّل',
         );
       case _SetBlock(:final blocked, :final reason):
         await _run(
           (l) => l.setBlocked(id, email, blocked, reason),
-          blocked ? 'انحظر $email' : 'انفك الحظر',
+          blocked ? 'حُظر $email' : 'انفك الحظر',
         );
       case _SetPassword(:final password, :final confirm):
         await _run(
@@ -271,7 +271,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           confirm ? 'تغيّرت كلمة السر وتأكد الإيميل' : 'تغيّرت كلمة السر',
         );
       case _Remove():
-        await _run((l) => l.removeMember(id, email), 'انشال $email من المحل');
+        await _run((l) => l.removeMember(id, email), 'أُزيل $email من المحل');
     }
   }
 
@@ -315,10 +315,10 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
 
   String _seenLine(Map<String, dynamic> m) {
     final (online, last) = _seen(m);
-    if (online) return 'متصل هلق';
-    if (last == null) return 'ما دخل لسا';
+    if (online) return 'متصل الآن';
+    if (last == null) return 'لم يدخل بعد';
     final ago = agoAr(DateTime.tryParse(last.toString()), DateTime.now());
-    return 'آخر ظهور ${seenAt(last)}${ago == 'هلق' ? '' : ' · $ago'}';
+    return 'آخر ظهور ${seenAt(last)}${ago == 'الآن' ? '' : ' · $ago'}';
   }
 
   Widget _membersCard() => Sec(
@@ -326,7 +326,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
     title: 'الموظفين',
     note: '${widget.members.length}',
     children: [
-      if (widget.members.isEmpty) DRow(title: 'ما في موظفين'),
+      if (widget.members.isEmpty) DRow(title: 'لا يوجد موظفون'),
       for (final m in widget.members)
         DRow(
           key: ValueKey('member_${m['id']}'),
@@ -366,7 +366,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       if (_listsError != null) DRow(title: _listsError!),
       if (_pending.isEmpty && _listsError == null)
         DRow(
-          title: 'ما في حدا ناطر',
+          title: 'لا أحد بالانتظار',
           titleStyle: mutedStyle.copyWith(fontSize: 13),
         ),
       for (final p in _pending)
@@ -443,7 +443,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         SizedBox(height: 10),
         Row(
           children: [
-            FillPill('ضيف', small: true, onPressed: _locked ? null : _add),
+            FillPill('أضف', small: true, onPressed: _locked ? null : _add),
             SizedBox(width: 8),
             OutlinePill(
               'إلغاء',
@@ -553,14 +553,14 @@ class _MemberSheetState extends State<_MemberSheet> {
     if (pw.length < adminMinPasswordLength) {
       setState(
         () => _note =
-            'كلمة السر لازم تكون $adminMinPasswordLength أحرف على الأقل',
+            'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
       );
       return;
     }
     _pass.clear();
     if (!await _ask(
       'كلمة سر جديدة؟',
-      'كلمة السر القديمة لـ $_email بتبطل، وبيطلع من كل أجهزتو.',
+      'تبطل كلمة السر القديمة لـ $_email، ويخرج من جميع أجهزته.',
     )) {
       return;
     }
@@ -571,7 +571,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     if (_ownerGuard()) return;
     if (!await _ask(
       'تشيل $_email من المحل؟',
-      'بيطلع من المحل وما بيقدر يدخل. فيك ترجع تضيفو بعدين.',
+      'يخرج من المحل ولا يستطيع الدخول. يمكنك إضافته لاحقاً.',
     )) {
       return;
     }
@@ -583,7 +583,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     if (_ownerGuard()) return;
     if (!await _ask(
       'تحظر $_email؟',
-      'ما بيقدر يفتح التطبيق لحد ما تفك الحظر.',
+      'لا يستطيع فتح التطبيق حتى ترفع الحظر.',
     )) {
       return;
     }
@@ -595,7 +595,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     if (_ownerGuard()) return;
     if (!await _ask(
       'تعطّل $_email؟',
-      'بيضل بالقائمة بس ما بيقدر يدخل لحد ما تفعّلو.',
+      'يبقى في القائمة لكنه لا يستطيع الدخول حتى تفعّله.',
     )) {
       return;
     }
@@ -646,7 +646,7 @@ class _MemberSheetState extends State<_MemberSheet> {
                           if (!_active) 'معطّل',
                           if (_blocked) 'محظور',
                           m['last_login_at'] == null
-                              ? 'ما دخل لسا'
+                              ? 'لم يدخل بعد'
                               : 'آخر دخول ${fmtDate(m['last_login_at'])}',
                         ].join(' · '),
                       ),
@@ -675,7 +675,7 @@ class _MemberSheetState extends State<_MemberSheet> {
             ],
             _label('كلمة سر جديدة'),
             if (m['user_id'] == null)
-              mutedText('لسا ما عمل حساب بالتطبيق، فما في كلمة سر لتتغيّر.')
+              mutedText('لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.')
             else ...[
               TextField(
                 key: ValueKey('newPassword'),
@@ -689,7 +689,7 @@ class _MemberSheetState extends State<_MemberSheet> {
               SizedBox(height: 6),
               Row(
                 children: [
-                  Expanded(child: Text('أكّد إيميلو كمان')),
+                  Expanded(child: Text('أكّد بريده أيضاً')),
                   Switch(
                     key: ValueKey('confirmMail'),
                     value: _confirmMail,
@@ -707,7 +707,7 @@ class _MemberSheetState extends State<_MemberSheet> {
             TextField(
               controller: _reason,
               enabled: !_blocked,
-              decoration: ovalInput('مثلاً: ترك الشغل'),
+              decoration: ovalInput('مثلاً: ترك العمل'),
             ),
             SizedBox(height: 18),
             Wrap(
@@ -724,7 +724,7 @@ class _MemberSheetState extends State<_MemberSheet> {
                   onPressed: _toggleActive,
                 ),
                 OutlinePill('شيلو من المحل', danger: true, onPressed: _remove),
-                OutlinePill('سكّر', onPressed: () => Navigator.pop(context)),
+                OutlinePill('أغلق', onPressed: () => Navigator.pop(context)),
               ],
             ),
           ],

@@ -58,7 +58,7 @@ void main() {
     final pw = find.byKey(const ValueKey('newPassword'));
     expect(pw, findsOneWidget);
     expect(t.widget<TextField>(pw).obscureText, isTrue);
-    expect(find.text('أكّد إيميلو كمان'), findsOneWidget);
+    expect(find.text('أكّد بريده أيضاً'), findsOneWidget);
     expect(find.text('شيلو من المحل'), findsOneWidget);
 
     // A short password is refused in the sheet before anything is sent.
@@ -66,7 +66,7 @@ void main() {
     await t.ensureVisible(find.text('غيّر كلمة السر'));
     await t.tap(find.text('غيّر كلمة السر'));
     await t.pump();
-    expect(find.textContaining('6 أحرف على الأقل'), findsWidgets);
+    expect(find.textContaining('6 أحرف'), findsWidgets);
 
     // Preview refuses writes.
     await t.tap(find.byKey(const ValueKey('memberRole_viewer')));
@@ -74,7 +74,7 @@ void main() {
     await t.tap(find.text('احفظ الدور'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('memberSheet')), findsNothing);
-    expect(find.text('هي معاينة، ما في سيرفر'), findsOneWidget);
+    expect(find.text('هذه معاينة، لا يوجد خادم'), findsOneWidget);
   });
 
   testWidgets('the last owner cannot be removed', (t) async {

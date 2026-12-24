@@ -259,7 +259,7 @@ Future<bool> confirmDialog(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: HubColors.danger,
-        content: Text('ما تأكّد، ما انعمل شي'),
+        content: Text('لم يتم التأكيد، ولم يُنفَّذ شيء'),
       ),
     );
   }
@@ -295,8 +295,8 @@ bool blockedByReadOnly(BuildContext context) {
       backgroundColor: HubColors.line,
       content: Text(
         HubPrefs.admin
-            ? 'وضع قراءة بس شغّال: طفّيه من «وضع قراءة بس» لتعدّل'
-            : 'حساب دعم: قراءة بس',
+            ? 'وضع القراءة فقط مفعّل: أوقفه من «وضع القراءة فقط» لتتمكن من التعديل'
+            : 'حساب دعم: قراءة فقط',
       ),
     ),
   );

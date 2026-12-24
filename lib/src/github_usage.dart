@@ -80,12 +80,12 @@ Future<ActionsUsage> fetchActionsUsage(String token, DateTime now) async {
         (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast(),
       );
     }
-    if (r.statusCode == 401) throw 'التوكن غلط أو خلصت صلاحيته';
+    if (r.statusCode == 401) throw 'الرمز خاطئ أو انتهت صلاحيته';
     if (r.statusCode == 403) {
-      throw 'التوكن ما إله صلاحية يقرأ الفوترة (شوف الخطوات تحت)';
+      throw 'ليست للرمز صلاحية قراءة الفوترة (راجع الخطوات أدناه)';
     }
   }
-  throw 'GitHub ما رجّع بيانات الاستهلاك';
+  throw 'لم يُرجع GitHub بيانات الاستهلاك';
 }
 
 class GithubMinutesScreen extends StatefulWidget {
@@ -130,7 +130,7 @@ class _GithubMinutesState extends State<GithubMinutesScreen> {
   }
 
   Future<void> _setToken() async {
-    final v = await askForm(context, 'توكن GitHub', ['الصق التوكن هون']);
+    final v = await askForm(context, 'توكن GitHub', ['الصق الرمز هنا']);
     if (v == null || v[0].isEmpty) return;
     await (await SharedPreferences.getInstance()).setString(_k, v[0]);
     setState(() => _token = v[0]);
@@ -151,16 +151,16 @@ class _GithubMinutesState extends State<GithubMinutesScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'كيف توصّلها (مرة وحدة)',
+          'طريقة الوصل (مرة واحدة)',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         SizedBox(height: 8),
         Text(
           '1. افتح GitHub ← صورتك ← Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token.\n'
-          '2. Resource owner: اختار Dr-ajaj. المدة: سنة.\n'
-          '3. Organization permissions ← Administration: Read-only. (ما بدها أي صلاحية تانية.)\n'
-          '4. Generate، انسخ التوكن، ورجاع لهون وكبوس «حط التوكن».\n\n'
-          'التوكن بينحفظ على هالجهاز بس، ما بيروح عالسيرفر. لا تبعته بالشات.',
+          '2. Resource owner: اختر Dr-ajaj. المدة: سنة.\n'
+          '3. Organization permissions ← Administration: Read-only. (لا يلزم أي صلاحية أخرى.)\n'
+          '4. Generate، انسخ الرمز، ثم عُد إلى هنا واضغط «ضع الرمز».\n\n'
+          'يُحفظ الرمز على هذا الجهاز فقط ولا يُرسل إلى الخادم. لا ترسله في المحادثة.',
           style: TextStyle(height: 1.7),
         ),
         SizedBox(height: 12),
@@ -186,7 +186,7 @@ class _GithubMinutesState extends State<GithubMinutesScreen> {
     String n(double v) => v.toStringAsFixed(0);
     return ToolFrame2('دقايق البناء', [
       muted(
-        'دقايق GitHub Actions لحساب Dr-ajaj هالشهر، من الـ2000 المجانية. الماك بينحسب ×10 والويندوز ×2. بترجع أول كل شهر.',
+        'دقائق GitHub Actions لحساب Dr-ajaj هذا الشهر، من أصل 2000 مجانية. يُحتسب الماك ×10 والويندوز ×2. تتجدد أول كل شهر.',
       ),
       SizedBox(height: 14),
       if (u != null) ...[
@@ -272,7 +272,7 @@ class _GithubMinutesState extends State<GithubMinutesScreen> {
               height: 52,
               child: FilledButton(
                 onPressed: _busy ? null : (_token == null ? _setToken : _load),
-                child: Text(_token == null ? 'حط التوكن' : 'حدّث'),
+                child: Text(_token == null ? 'ضع الرمز' : 'حدّث'),
               ),
             ),
           ),

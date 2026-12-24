@@ -45,7 +45,7 @@ class _ScreenThemeRowState extends State<ScreenThemeRow> {
         if (mounted) setState(() => _theme = t);
       },
       onError: (_) {
-        if (mounted) setState(() => _err = 'ما قدرت إقرا الثيم (بدها v154)');
+        if (mounted) setState(() => _err = 'تعذّرت قراءة الثيم (يحتاج v154)');
       },
     );
   }
@@ -62,12 +62,12 @@ class _ScreenThemeRowState extends State<ScreenThemeRow> {
         _busy = false;
         _err = null;
       });
-      widget.onDone?.call('انختار الثيم، والشاشة بتتغيّر خلال دقيقة');
+      widget.onDone?.call('اختير الثيم، وتتغير الشاشة خلال دقيقة');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
       widget.onDone?.call(
-        '$e'.contains('admin_screen_theme') ? 'السيرفر بدو v154' : '$e',
+        '$e'.contains('admin_screen_theme') ? 'الخادم يحتاج v154' : '$e',
       );
     }
   }
@@ -79,7 +79,7 @@ class _ScreenThemeRowState extends State<ScreenThemeRow> {
     return DRow(
       key: const ValueKey('screenThemeRow'),
       title: 'ثيم شاشة الأسعار',
-      sub: _err ?? 'الشاشة يلي بالمحل',
+      sub: _err ?? 'الشاشة التي في المحل',
       end: [
         SizedBox(
           width: 78.0 * ts.length,

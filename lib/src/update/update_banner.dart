@@ -44,7 +44,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
         if (mounted) setState(() => _progress = p);
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'ما زبط التنزيل، جرّب كمان مرة');
+      if (mounted) setState(() => _error = 'تعذّر التنزيل، حاول مرة أخرى');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -95,7 +95,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
                       minimumSize: const Size.fromHeight(44),
                     ),
                     onPressed: _busy ? null : _install,
-                    child: Text(_busy ? 'عم ينزل…' : 'حدّث'),
+                    child: Text(_busy ? 'جارٍ التنزيل…' : 'حدّث'),
                   ),
                 ),
               ],

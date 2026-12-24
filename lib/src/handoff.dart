@@ -46,17 +46,17 @@ const handoffWires = <HandoffWire>[
   HandoffWire(
     'android_key',
     'مفتاح توقيع أندرويد',
-    'مفتاح خاص بالمحل محفوظ كسر (مو بالكود)، ونفسه لكل نسخة',
+    'مفتاح خاص بالمحل محفوظ كسر (لا في الكود)، وهو نفسه لكل إصدار',
   ),
   HandoffWire(
     'first_release',
     'أول نسخة للمحل',
-    'التطبيق انبنى ونزل عند صاحب المحل وفتح معه',
+    'بُني التطبيق ونُزّل عند صاحب المحل وفُتح معه',
   ),
   HandoffWire(
     'ownership',
     'تسليم ملكية السيرفر',
-    'مشروع Supabase صار باسم صاحب المحل، والمطوّر بيدخل بإيميله بس',
+    'أصبح مشروع Supabase باسم صاحب المحل، ويدخل المطوّر ببريده فقط',
   ),
 ];
 
@@ -103,12 +103,12 @@ class HandoffFile {
 
   /// Short status: «خلص» / «ناقص ٢ من ٥».
   String get summary => complete
-      ? 'خلص'
+      ? 'تم'
       : 'ناقص ${arabicDigits(total - doneCount)} من ${arabicDigits(total)}';
 
   HandoffFile withWire(String wireId, WireState s) {
     if (!handoffWires.any((w) => w.id == wireId)) {
-      throw ArgumentError('سلك مو معروف: $wireId');
+      throw ArgumentError('سلك غير معروف: $wireId');
     }
     return HandoffFile(shopId, {...states, wireId: s});
   }

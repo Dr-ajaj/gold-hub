@@ -27,7 +27,7 @@ Future<List<ServerRows>> _loadAll(
     () async {
       final l = ShopLink(s, hub);
       if (!await l.restore()) {
-        return ServerRows(s, const [], note: 'مو متصل بسيرفر هالمحل');
+        return ServerRows(s, const [], note: 'غير متصل بخادم هذا المحل');
       }
       try {
         return ServerRows(s, await read(l));
@@ -37,7 +37,7 @@ Future<List<ServerRows>> _loadAll(
           s,
           const [],
           note: e.code == 'PGRST202'
-              ? 'سيرفر هالمحل لسّا ما عليه التحديث (v142)'
+              ? 'خادم هذا المحل لم يُطبَّق عليه التحديث بعد (v142)'
               : shopError(e),
         );
       } catch (e) {
@@ -91,7 +91,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
       await l.restore();
       await l.supportReply(shopUuid, v[0]);
       if (mounted) {
-        _toast(context, 'انبعت الرد');
+        _toast(context, 'أُرسل الرد');
         setState(() => _f = _load());
       }
     } catch (e) {
@@ -104,7 +104,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     Padding(
       padding: EdgeInsets.only(bottom: 14),
       child: muted(
-        'رسائل أصحاب المحلات من زر «راسل الدعم» بالإعدادات. ردّك بيوصلهم بنفس الصفحة.',
+        'رسائل أصحاب المحلات من زر «راسل الدعم» في الإعدادات. يصلهم ردّك في الصفحة نفسها.',
       ),
     ),
     FutureBuilder<List<ServerRows>>(
@@ -122,7 +122,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           for (final m in srv.rows) {
             byShop.putIfAbsent('${m['shop_id']}', () => []).add(m);
           }
-          if (byShop.isEmpty) out.add(_note(srv.shop.name, 'ما في رسائل'));
+          if (byShop.isEmpty) out.add(_note(srv.shop.name, 'لا توجد رسائل'));
           for (final e in byShop.entries) {
             out.add(_thread(srv.shop, e.key, e.value));
           }
@@ -267,7 +267,7 @@ class _DevicesState extends State<DevicesScreen> {
     final l = ShopLink(s, widget.hub!);
     try {
       if (!await l.restore()) {
-        return ShopDevicesData(s, note: 'مو متصل بسيرفر هالمحل');
+        return ShopDevicesData(s, note: 'غير متصل بخادم هذا المحل');
       }
       final id = (await l.license())?['shop_id'] as String?;
       final j = id == null ? null : await l.shopDevices(id);
@@ -280,12 +280,12 @@ class _DevicesState extends State<DevicesScreen> {
         shopId: id,
         rules: rules,
         plain: plain,
-        note: rules == null && plain.isEmpty ? 'ما في أجهزة مسجّلة لسّا' : null,
+        note: rules == null && plain.isEmpty ? 'لا توجد أجهزة مسجّلة بعد' : null,
       );
     } catch (e) {
       return ShopDevicesData(
         s,
-        note: isMissingRpc(e) ? 'سيرفر هالمحل بدو تحديث' : shopError(e),
+        note: isMissingRpc(e) ? 'خادم هذا المحل يحتاج إلى تحديث' : shopError(e),
       );
     }
   }
@@ -323,9 +323,9 @@ class _DevicesState extends State<DevicesScreen> {
         context,
         r.enabled ? 'تشغيل الحماية' : 'إيقاف الحماية',
         r.enabled
-            ? 'الأجهزة المستعملة بآخر 30 يوم بتنقبل، والجديد بينتظر موافقة.'
-                  '${old > 0 ? '\n\n$old على نسخة قديمة رح ينقفل عندهن لحتى يحدّثو.' : ''}'
-            : 'أي جهاز بيقدر يفتح ${s.shop.name}.',
+            ? 'تُقبل الأجهزة المستعملة في آخر 30 يوماً، وينتظر الجديد الموافقة.'
+                  '${old > 0 ? '\n\n$old على إصدار قديم سيُقفل لديهم حتى يُحدَّثوا.' : ''}'
+            : 'يستطيع أي جهاز فتح ${s.shop.name}.',
       )) {
         return;
       }
@@ -339,7 +339,7 @@ class _DevicesState extends State<DevicesScreen> {
         owner: r.owner,
         staff: r.staff,
       ),
-      'انحفظ',
+      'حُفظ',
     );
   }
 
@@ -357,7 +357,7 @@ class _DevicesState extends State<DevicesScreen> {
     await _act(
       s,
       (l) => l.decideDevice('${d['id']}', label, approve),
-      approve ? 'انقبل الجهاز' : 'انحظر الجهاز',
+      approve ? 'قُبل الجهاز' : 'حُظر الجهاز',
     );
   }
 
@@ -382,7 +382,7 @@ class _DevicesState extends State<DevicesScreen> {
     await _act(
       s,
       (l) => l.setDeviceBlock('${d['device_id']}', label, block, reason),
-      block ? 'انحظر الجهاز' : 'انفك الحظر',
+      block ? 'حُظر الجهاز' : 'انفك الحظر',
     );
   }
 
