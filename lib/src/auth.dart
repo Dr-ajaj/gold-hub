@@ -22,14 +22,14 @@ class HubAuth {
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();
       if (m.contains('invalid login')) return 'الإيميل أو كلمة السر غلط';
-      if (m.contains('not confirmed')) return 'لازم تأكد إيميلك أول';
-      return 'ما زبط الدخول، جرّب كمان مرة';
+      if (m.contains('not confirmed')) return 'يجب تأكيد بريدك أولاً';
+      return 'تعذّر الدخول، حاول مرة أخرى';
     } catch (_) {
-      return 'ما في اتصال بالسيرفر';
+      return 'لا يوجد اتصال بالخادم';
     }
     if (!await isDeveloper()) {
       await db.auth.signOut();
-      return 'هالحساب ما إله صلاحية';
+      return 'ليست لهذا الحساب صلاحية';
     }
     await (await SharedPreferences.getInstance()).setBool('remember', remember);
     return null;
@@ -56,7 +56,7 @@ class HubAuth {
       await db.auth.resetPasswordForEmail(email.trim().toLowerCase());
       return null;
     } catch (_) {
-      return 'ما زبط الإرسال، جرّب بعد شوي';
+      return 'تعذّر الإرسال، حاول بعد قليل';
     }
   }
 

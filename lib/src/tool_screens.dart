@@ -111,11 +111,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
       onRefresh: () async => setState(() => _f = _load()),
       children: [
         if (snap.hasError)
-          _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
+          _empty('تعذّر التحميل، اسحب إلى الأسفل لإعادة المحاولة')
         else if (!snap.hasData)
           Center(child: CircularProgressIndicator())
         else if (snap.data!.isEmpty)
-          _empty('كلشي تمام، ما في تنبيهات ✓')
+          _empty('كل شيء سليم، لا توجد تنبيهات ✓')
         else
           for (final a in snap.data!)
             Padding(
@@ -197,7 +197,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
       onRefresh: () async => setState(() => _f = _load()),
       children: [
         if (snap.hasError)
-          _empty('ما زبط التحميل، اسحب لتحت لتجرّب كمان مرة')
+          _empty('تعذّر التحميل، اسحب إلى الأسفل لإعادة المحاولة')
         else if (!snap.hasData)
           Center(child: CircularProgressIndicator())
         else
@@ -216,7 +216,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
               ),
             ),
             if (!s.connected)
-              _empty('مو متصل بسيرفر المحل')
+              _empty('غير متصل بخادم المحل')
             else
               Panel(
                 padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
@@ -350,13 +350,13 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               SizedBox(height: 16),
               if (snap.hasError)
-                _empty('ما زبط التحميل')
+                _empty('تعذّر التحميل')
               else if (!snap.hasData)
                 Center(child: CircularProgressIndicator())
               else if (q.isEmpty)
-                _empty('اكتب شي لتدوّر بكل المحلات (${snap.data!.length} حساب)')
+                _empty('اكتب للبحث في جميع المحلات (${snap.data!.length} حساب)')
               else if (hits.isEmpty)
-                _empty('ما لقيت شي')
+                _empty('لا توجد نتائج')
               else
                 Panel(
                   padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
@@ -508,9 +508,9 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       setState(() {
         _busy = false;
         _result =
-            'انعملت على $ok محل${skipped > 0 ? '، وما انعملت على $skipped (مو متصل)' : ''}'
+            'نُفّذ على $ok محل${skipped > 0 ? '، ولم يُنفَّذ على $skipped (غير متصل)' : ''}'
             '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}'
-            '${noDevices.isEmpty ? '' : '\n${noDevices.join('، ')}: ما في ولا جهاز مفعّل للإشعارات'}';
+            '${noDevices.isEmpty ? '' : '\n${noDevices.join('، ')}: لا يوجد أي جهاز مفعّل للإشعارات'}';
       });
     }
   }
@@ -549,7 +549,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       Padding(
         padding: EdgeInsets.only(bottom: 14),
         child: Text(
-          'كل كبسة هون بتنطبق على المحلات المختارة والمتصلة (${_targets.length}).',
+          'كل ضغطة هنا تُطبَّق على المحلات المختارة والمتصلة (${_targets.length}).',
           style: TextStyle(color: HubColors.label),
         ),
       ),
@@ -558,7 +558,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         child: PillTabs(
           labels: [
             'كل المحلات',
-            'محلات التجربة بس',
+            'محلات التجربة فقط',
             for (final s in widget.shops) s.name,
           ],
           index: _scope,
@@ -568,12 +568,12 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       Padding(
         padding: EdgeInsets.only(bottom: 14),
         child: PillTabs(
-          labels: ['بالتطبيق بس', 'بالتطبيق + إشعار للموبايل'],
+          labels: ['في التطبيق فقط', 'بالتطبيق + إشعار للموبايل'],
           index: _notify ? 1 : 0,
           onTap: (i) => setState(() => _notify = i == 1),
         ),
       ),
-      _section('رسالة لأصحاب المحلات', 'بتطلع لصاحب كل محل جوّا تطبيقه.', [
+      _section('رسالة لأصحاب المحلات', 'تظهر لصاحب كل محل داخل تطبيقه.', [
         if (_templates.isNotEmpty) ...[
           Wrap(
             spacing: 8,
@@ -614,7 +614,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ? null
                 : () => _all(
                     'ابعت ل$_who؟',
-                    'الرسالة رح توصل ل$_who.',
+                    'ستصل الرسالة إلى $_who.',
                     (l, id) => l.setOwnerMessage(id, _msg.text),
                     push: ('رسالة جديدة', _msg.text),
                   ),
@@ -626,38 +626,38 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ? null
                 : () => _all(
                     'امسح الرسالة؟',
-                    'رح تنمسح الرسالة من $_who.',
+                    'ستُمسح الرسالة من $_who.',
                     (l, id) => l.setOwnerMessage(id, ''),
                   ),
           ),
         ),
       ]),
-      _section('الثيم الشتوي', 'بيتغيّر شكل تطبيق كل المحلات.', [
+      _section('الثيم الشتوي', 'يتغير شكل تطبيق جميع المحلات.', [
         _pair(
           FilledButton(
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'شغّل الثيم ل$_who؟',
-                    'الثيم الشتوي رح يشتغل ب$_who.',
+                    'تشغيل الثيم لدى $_who؟',
+                    'سيعمل الثيم الشتوي لدى $_who.',
                     (l, id) => l.setTheme(id, 'winter'),
                     push: ('شكل جديد للتطبيق', 'اشتغل الثيم الشتوي ❄️'),
                   ),
             child: Text('شغّل$_forAll'),
           ),
           OutlinePill(
-            'طفّي$_forAll',
+            'إيقاف$_forAll',
             onPressed: _busy
                 ? null
                 : () => _all(
-                    'طفّي الثيم ل$_who؟',
-                    'رح يرجع الشكل العادي ب$_who.',
+                    'إيقاف الثيم لدى $_who؟',
+                    'سيعود الشكل العادي لدى $_who.',
                     (l, id) => l.setTheme(id, null),
                   ),
           ),
         ),
       ]),
-      _section('إقفال طوارئ', 'بيوقّف كل المحلات مؤقتاً لحتى ترجع تشغّلها.', [
+      _section('إقفال طوارئ', 'يوقف جميع المحلات مؤقتاً حتى تعيد تشغيلها.', [
         _pair(
           OutlinePill(
             _scope >= 2 ? 'وقّف المحل' : 'وقّف الكل',
@@ -666,7 +666,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ? null
                 : () => _all(
                     'وقّف $_who؟',
-                    'ولا محل رح يقدر يشتغل لحتى ترجع تشغّلهن.',
+                    'لن يستطيع أي محل العمل حتى تعيد تشغيلها.',
                     (l, id) => l.setPaused(id, true),
                     push: ('إيقاف مؤقت', 'التطبيق متوقف مؤقتاً'),
                   ),
@@ -676,9 +676,9 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                 ? null
                 : () => _all(
                     'شغّل $_who؟',
-                    'رح يرجع كل محل يشتغل عادي.',
+                    'سيعود كل محل للعمل بشكل طبيعي.',
                     (l, id) => l.setPaused(id, false),
-                    push: ('رجع التطبيق يشتغل', 'فيك تكمّل شغلك عادي'),
+                    push: ('رجع التطبيق يشتغل', 'يمكنك متابعة عملك بشكل عادي'),
                   ),
             child: Text(_scope >= 2 ? 'شغّل المحل' : 'شغّل الكل'),
           ),

@@ -49,13 +49,13 @@ class PushSetupResult {
   bool get ok => status == PushSetupStatus.done;
 
   String get message => switch (status) {
-    PushSetupStatus.done => '«$shopName»: انربطت الإشعارات ✓',
+    PushSetupStatus.done => '«$shopName»: رُبطت الإشعارات ✓',
     PushSetupStatus.needsShopUpdate =>
-      '«$shopName»: تطبيق المحل بدو التحديث اللي بيضيف ربط الإشعارات',
+      '«$shopName»: تطبيق المحل يحتاج إلى التحديث الذي يضيف ربط الإشعارات',
     PushSetupStatus.notConnected =>
-      '«$shopName»: لسا مو متصل بسيرفر المحل. اتصل فيه أول، وبعدين اكبس «ربط الإشعارات»',
+      '«$shopName»: غير متصل بخادم المحل بعد. اتصل به أولاً، ثم اضغط «ربط الإشعارات»',
     PushSetupStatus.failed =>
-      '«$shopName»: ما زبط ربط الإشعارات${reason.isEmpty ? '' : ' ($reason)'}',
+      '«$shopName»: تعذّر ربط الإشعارات${reason.isEmpty ? '' : ' ($reason)'}',
   };
 }
 
@@ -71,7 +71,7 @@ Future<PushSetupResult> connectShopPush(
 }) async {
   final name = link.shop.name;
   if (HubPrefs.readOnly) {
-    return PushSetupResult(PushSetupStatus.failed, name, 'وضع قراءة بس');
+    return PushSetupResult(PushSetupStatus.failed, name, 'وضع القراءة فقط');
   }
   try {
     if (!link.connected && !await link.restore()) {
@@ -102,13 +102,13 @@ Future<PushSetupResult> connectShopPush(
     return PushSetupResult(
       PushSetupStatus.failed,
       name,
-      'المحل أخد المفتاح بس القاعدة ما حفظتو، اكبس «ربط الإشعارات» كمان مرة',
+      'استلم المحل المفتاح لكن القاعدة لم تحفظه، اضغط «ربط الإشعارات» مرة أخرى',
     );
   }
   return PushSetupResult(PushSetupStatus.done, name);
 }
 
-/// Right after «محل جديد بكبسة» saves a shop. Never throws.
+/// Right after «محل جديد بضغطة» saves a shop. Never throws.
 Future<PushSetupResult> connectNewShopPush(
   SupabaseClient hub, {
   required String id,

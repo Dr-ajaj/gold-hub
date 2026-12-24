@@ -57,7 +57,7 @@ void main() {
 
     await home(t, 0);
     expect(find.byKey(const ValueKey('readOnlyBanner')), findsOneWidget);
-    expect(find.text('وضع قراءة بس شغّال، ما في تعديل'), findsOneWidget);
+    expect(find.text('وضع القراءة فقط شغّال، ما في تعديل'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('readOnlyOff')));
     await t.pump();
     expect(HubPrefs.readOnly, isFalse);

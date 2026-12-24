@@ -78,7 +78,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
       return (
         <CrashRow>[],
         e.code == '42P01' || e.code == 'PGRST205'
-            ? 'القاعدة لسّا ما عليها جدول الأعطال (المرحلة الجاية)'
+            ? 'لا يوجد جدول الأعطال في القاعدة بعد (المرحلة القادمة)'
             : e.message,
       );
     } catch (e) {
@@ -115,7 +115,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
     Padding(
       padding: EdgeInsets.only(bottom: 14),
       child: muted(
-        'الأخطاء يلي صارت بتطبيقات المحلات. نفس الخطأ بينعدّ مرة وحدة مع عدّاد. ما فيها أي بيع أو زبون أو رقم.',
+        'الأخطاء التي حدثت في تطبيقات المحلات. يُعدّ الخطأ المتكرر مرة واحدة مع عدّاد. لا تضم أي بيع أو زبون أو رقم.',
       ),
     ),
     FutureBuilder<(List<CrashRow>, String?)>(
@@ -136,7 +136,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PillTabs(
-              labels: ['مفتوحة (${open.length})', 'انحلّت (${done.length})'],
+              labels: ['مفتوحة (${open.length})', 'حُلّت (${done.length})'],
               index: _tab,
               onTap: (i) => setState(() => _tab = i),
             ),
@@ -144,7 +144,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
             if (list.isEmpty)
               Panel(
                 child: muted(
-                  _tab == 0 ? 'ما في أعطال مفتوحة 👌' : 'لسّا ما في شي',
+                  _tab == 0 ? 'لا توجد أعطال مفتوحة 👌' : 'لا يوجد شيء بعد',
                 ),
               ),
             for (final r in list) _card(r),
@@ -233,7 +233,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
                   FilledButton(
                     style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
                     onPressed: () => _resolve(r),
-                    child: Text('انحلّت'),
+                    child: Text('حُلّت'),
                   ),
               ],
             ),

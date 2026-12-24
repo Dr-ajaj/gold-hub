@@ -114,7 +114,7 @@ Future<bool> recordPayment(
     [
       'المبلغ',
       'العملة',
-      'وين دفع (كاش، تحويل، حوالة…)',
+      'مكان الدفع (نقداً، تحويل، حوالة…)',
       'ملاحظة (مثلاً: اشتراك 2027)',
     ],
     initial: ['${bill?['amount'] ?? ''}', '${bill?['currency'] ?? 'USD'}'],
@@ -232,7 +232,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       if (!snap.hasData) {
         return ToolFrame2('الدفعات والتذكير', [
           snap.hasError
-              ? Panel(child: muted('ما زبط التحميل'))
+              ? Panel(child: muted('تعذّر التحميل'))
               : Center(child: CircularProgressIndicator()),
         ]);
       }
@@ -285,7 +285,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     SizedBox(height: 4),
                     muted(
                       due == null
-                          ? 'ما في موعد دفعة محدد'
+                          ? 'لا يوجد موعد دفعة محدد'
                           : 'الدفعة الجاية: ${dayOf(bill?['next_due'])} · ${bill?['amount'] ?? '—'} ${bill?['currency'] ?? ''}',
                     ),
                     SizedBox(height: 10),
@@ -309,7 +309,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                           ],
                         ),
                       ),
-                    if (mine.isEmpty) muted('لسا ما في دفعات مسجّلة'),
+                    if (mine.isEmpty) muted('لا توجد دفعات مسجّلة بعد'),
                     SizedBox(height: 12),
                     Row(
                       children: [
@@ -409,19 +409,19 @@ class _NotesScreenState extends State<NotesScreen> {
       controller: _c,
       minLines: 2,
       maxLines: 4,
-      decoration: pillInput('ملاحظة جديدة: اتصال، طلب، شي لازم تتذكره…'),
+      decoration: pillInput('ملاحظة جديدة: اتصال، طلب، أمر يجب تذكّره…'),
     ),
     SizedBox(height: 10),
     SizedBox(
       height: 50,
-      child: FilledButton(onPressed: _add, child: Text('ضيف الملاحظة')),
+      child: FilledButton(onPressed: _add, child: Text('أضف الملاحظة')),
     ),
     SizedBox(height: 16),
     FutureBuilder<List<Map<String, dynamic>>>(
       future: _f,
       builder: (context, snap) {
         if (!snap.hasData) return Center(child: CircularProgressIndicator());
-        if (snap.data!.isEmpty) return Panel(child: muted('لسا ما في ملاحظات'));
+        if (snap.data!.isEmpty) return Panel(child: muted('لا توجد ملاحظات بعد'));
         return Column(
           children: [
             for (final n in snap.data!)
@@ -495,7 +495,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('قوالب الرسائل', [
-    muted('القوالب بتطلع بشاشة «رسائل وثيمات وإقفال» لتبعتها بكبسة.'),
+    muted('تظهر القوالب في شاشة «رسائل وثيمات وإقفال» لإرسالها بضغطة.'),
     SizedBox(height: 12),
     SizedBox(
       height: 50,
@@ -506,7 +506,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       future: _f,
       builder: (context, snap) {
         if (!snap.hasData) return Center(child: CircularProgressIndicator());
-        if (snap.data!.isEmpty) return Panel(child: muted('لسا ما في قوالب'));
+        if (snap.data!.isEmpty) return Panel(child: muted('لا توجد قوالب بعد'));
         return Column(
           children: [
             for (final t in snap.data!)
@@ -631,7 +631,7 @@ class _AuditScreenState extends State<AuditScreen> {
                         SnackBar(
                           backgroundColor: HubColors.line,
                           content: Text(
-                            'انتسخ ${rows.length} سطر، الصقه بـ Excel',
+                            'نُسخ ${rows.length} سطر، الصقه في Excel',
                           ),
                         ),
                       );
@@ -643,7 +643,7 @@ class _AuditScreenState extends State<AuditScreen> {
         if (!snap.hasData)
           Center(child: CircularProgressIndicator())
         else if (rows.isEmpty)
-          Panel(child: muted('لسا ما في عمليات'))
+          Panel(child: muted('لا توجد عمليات بعد'))
         else
           Panel(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),

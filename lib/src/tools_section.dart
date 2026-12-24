@@ -38,7 +38,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
     [
       HubTool('رسائل وثيمات وإقفال', Icons.campaign_outlined, ready: true),
       HubTool('تجربة ميزة على محل', Icons.science_outlined, ready: true),
-      HubTool('وضع قراءة بس', Icons.visibility_outlined, ready: true),
+      HubTool('وضع القراءة فقط', Icons.visibility_outlined, ready: true),
       HubTool('تأكيد بالبصمة', Icons.fingerprint, ready: true),
       HubTool('وضع الصيانة', Icons.construction_outlined, ready: true),
       HubTool('قوالب الرسائل', Icons.mark_email_read_outlined, ready: true),
@@ -52,7 +52,7 @@ const hubToolGroups = <(String, List<HubTool>)>[
         Icons.admin_panel_settings_outlined,
         ready: true,
       ),
-      HubTool('محل جديد بكبسة', Icons.add_business_outlined, ready: true),
+      HubTool('محل جديد بضغطة', Icons.add_business_outlined, ready: true),
       HubTool('ملف تسليم محل', Icons.fact_check_outlined, ready: true),
       HubTool('ملاحظات وتواصل', Icons.contact_phone_outlined, ready: true),
       HubTool('نسخ احتياطي', Icons.backup_outlined, ready: true),
@@ -195,7 +195,7 @@ class ToolList extends StatelessWidget {
                     child: Text(tools[i].label, style: TextStyle(fontSize: 15)),
                   ),
                   if (!tools[i].ready) ...[
-                    PillTag('بدها قرار'),
+                    PillTag('تحتاج إلى قرار'),
                     SizedBox(width: 6),
                   ],
                   Icon(Icons.chevron_right, color: HubColors.outline),

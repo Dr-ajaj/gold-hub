@@ -170,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  /// «وضع قراءة بس» from الإعدادات or the home banner (admin only; a
+  /// «وضع القراءة فقط» from الإعدادات or the home banner (admin only; a
   /// preview without a hub switches it locally).
   Future<void> _setReadOnly(bool v) async {
     final hub = widget.hub;
@@ -182,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) _toast('ما زبط: $e');
+      if (mounted) _toast('تعذّر: $e');
     }
   }
 
@@ -202,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SizedBox(width: 10),
         Expanded(
           child: Text(
-            'وضع قراءة بس شغّال، ما في تعديل',
+            'وضع القراءة فقط مفعّل، لا يمكن التعديل',
             style: TextStyle(fontSize: 12.5),
           ),
         ),
@@ -228,9 +228,9 @@ class _HomeScreenState extends State<HomeScreen> {
     'set_contract' => 'عقد',
     'set_pilot' => 'محل تجربة',
     'set_maintenance' => 'صيانة',
-    'set_read_only' => 'وضع قراءة بس',
+    'set_read_only' => 'وضع القراءة فقط',
     'add_support' => 'موظف دعم',
-    'remove_support' => 'شيل موظف دعم',
+    'remove_support' => 'إزالة موظف دعم',
     'export_hub' => 'تصدير القاعدة',
     _ => '$a',
   };
@@ -306,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
         shops: shops,
         preview: prev ? previewReport() : null,
       ),
-      'محل جديد بكبسة' => NewShopScreen(hub: hub, onDone: _reload),
+      'محل جديد بضغطة' => NewShopScreen(hub: hub, onDone: _reload),
       'ملف تسليم محل' => HandoffScreen(
         hub: hub,
         shops: prev ? previewHandoffShops : shops,
@@ -362,7 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       'وضع ليلي' ||
       'قفل تلقائي' ||
-      'وضع قراءة بس' ||
+      'وضع القراءة فقط' ||
       'تأكيد بالبصمة' ||
       'بصمة و PIN' => HubSettingsScreen(
         hub: hub,
@@ -432,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (snap == null || !snap.connected || lic == null) return ('—', null);
     final d = licenseDaysLeft(lic, now);
     if (d == null) return ('دائم', null);
-    if (d < 0) return ('خلص', HubColors.danger);
+    if (d < 0) return ('تم', HubColors.danger);
     return ('$d يوم', d <= 30 ? HubColors.warn : null);
   }
 
@@ -472,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     if (shops.isEmpty) {
       return DRow(
-        title: 'لسا ما في محلات',
+        title: 'لا توجد محلات بعد',
         titleStyle: mutedStyle.copyWith(fontSize: 13),
       );
     }
@@ -546,8 +546,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (o == null) {
       return [
         ('محلات شغّالة', '…', '', null),
-        ('متصلين هلق', '…', '', null),
-        ('مستحق هالشهر', '…', '', null),
+        ('متصلون الآن', '…', '', null),
+        ('مستحق هذا الشهر', '…', '', null),
         ('رسائل دعم ناطرة', '…', '', null),
       ];
     }
@@ -564,15 +564,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       ('محلات شغّالة', any ? '$working' : '—', 'من ${shops.length}', null),
       (
-        'متصلين هلق',
+        'متصلون الآن',
         any ? '$online' : '—',
-        any ? _devicesAr(devices) : 'ما في محل متصل',
+        any ? _devicesAr(devices) : 'لا يوجد محل متصل',
         null,
       ),
       (
-        'مستحق هالشهر',
+        'مستحق هذا الشهر',
         '$due',
-        late > 0 ? '$late متأخر' : 'ما في متأخر',
+        late > 0 ? '$late متأخر' : 'لا يوجد متأخر',
         late > 0 ? HubColors.danger : null,
       ),
       (
@@ -590,7 +590,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// this month, 3 support waiting.
   void _kpiDetails(int i, List<HubShop> shops) {
     final o = _overview;
-    if (o == null) return _toast('لسا عم نقرا المحلات');
+    if (o == null) return _toast('جارٍ قراءة المحلات');
     final now = DateTime.now();
     void open(HubShop s, [int tab = 0]) {
       Navigator.pop(context);
@@ -604,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'المحلات',
           sub: shopsCountAr(shops.length),
           rows: [
-            if (shops.isEmpty) DRow(title: 'لسا ما في محلات'),
+            if (shops.isEmpty) DRow(title: 'لا توجد محلات بعد'),
             for (final s in shops)
               () {
                 final snap = o.snap(s);
@@ -634,7 +634,7 @@ class _HomeScreenState extends State<HomeScreen> {
               DRow(
                 key: ValueKey('kd_online_${s.id}'),
                 title: s.name,
-                sub: 'مو متصل بالقاعدة',
+                sub: 'غير متصل بالقاعدة',
                 titleStyle: TextStyle(fontWeight: FontWeight.w600),
               ),
             );
@@ -652,7 +652,7 @@ class _HomeScreenState extends State<HomeScreen> {
               key: ValueKey('kd_online_${s.id}'),
               title: s.name,
               sub:
-                  '${onlineCount(snap)} متصل هلق ${_devicesAr(devices.length)}',
+                  '${onlineCount(snap)} متصل الآن ${_devicesAr(devices.length)}',
               titleStyle: TextStyle(fontWeight: FontWeight.w600),
               onTap: () => open(s, 3),
               end: [ActText('النشاط', onTap: () => open(s, 3))],
@@ -668,7 +668,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 sub: [
                   '${p['platform'] ?? '—'}',
                   'نسخة ${p['build'] ?? '—'}',
-                  on ? 'متصل هلق' : 'آخر ظهور ${seenAt(p['last_seen'], now)}',
+                  on ? 'متصل الآن' : 'آخر ظهور ${seenAt(p['last_seen'], now)}',
                 ].join(' · '),
               ),
             );
@@ -676,9 +676,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         detailSheet(
           context,
-          title: 'مين متصل هلق',
-          sub: 'كل محل والأجهزة يلي فيه، المتصلين أول شي',
-          rows: rows.isEmpty ? [DRow(title: 'لسا ما في محلات')] : rows,
+          title: 'من المتصل الآن',
+          sub: 'كل محل والأجهزة التي فيه، المتصلون أولاً',
+          rows: rows.isEmpty ? [DRow(title: 'لا توجد محلات بعد')] : rows,
         );
       case 2:
         final today = DateTime(now.year, now.month, now.day);
@@ -691,10 +691,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ]..sort((a, b) => a.$2.compareTo(b.$2));
         detailSheet(
           context,
-          title: 'مستحق هالشهر',
-          sub: 'الدفعات يلي موعدها قبل آخر الشهر، والمتأخرة معها',
+          title: 'مستحق هذا الشهر',
+          sub: 'الدفعات المستحقة قبل آخر الشهر، ومعها المتأخرة',
           rows: [
-            if (due.isEmpty) DRow(title: 'ما في دفعات مستحقة هالشهر'),
+            if (due.isEmpty) DRow(title: 'لا توجد دفعات مستحقة هذا الشهر'),
             for (final (b, d) in due)
               () {
                 final s = shops.where((x) => x.id == b['shop_id']).firstOrNull;
@@ -762,8 +762,8 @@ class _HomeScreenState extends State<HomeScreen> {
         detailSheet(
           context,
           title: 'رسائل دعم ناطرة',
-          sub: 'الرسائل يلي ما انقرت لسا',
-          rows: rows.isEmpty ? [DRow(title: 'ما في رسائل ناطرة')] : rows,
+          sub: 'الرسائل التي لم تُقرأ بعد',
+          rows: rows.isEmpty ? [DRow(title: 'لا توجد رسائل بانتظارك')] : rows,
         );
     }
   }
@@ -793,8 +793,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         'تسجيلات جديدة' => ('راجع', () => s == null ? null : _openShop(s, 2)),
         'نسخة قديمة' => ('افتح', () => s == null ? null : _openShop(s, 5)),
-        final t when t.startsWith('مو متصل') => (
-          'وصّل',
+        final t when t.startsWith('غير متصل') => (
+          'صِل',
           () => s == null ? null : _openShop(s),
         ),
         _ => ('افتح', () => s == null ? null : _openShop(s)),
@@ -839,10 +839,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _payFor(HubShop? s) async {
     if (s == null) return;
-    if (widget.hub == null) return _toast('هي معاينة، ما في سيرفر');
+    if (widget.hub == null) return _toast('هذه معاينة، لا يوجد خادم');
     if (await recordPayment(context, widget.hub, s, _overview?.bill(s)) &&
         mounted) {
-      _toast('انسجلت الدفعة');
+      _toast('سُجّلت الدفعة');
     }
   }
 
@@ -851,7 +851,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final shown = list.take(6).toList();
     return Sec(
       key: ValueKey('attention'),
-      title: 'بدها إجراء',
+      title: 'تحتاج إلى إجراء',
       note: _overview == null ? null : '${list.length}',
       end: Padding(
         padding: EdgeInsetsDirectional.only(start: 10),
@@ -859,10 +859,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       children: [
         if (_overview == null)
-          DRow(title: 'عم نقرا المحلات…', titleStyle: mutedStyle)
+          DRow(title: 'جارٍ قراءة المحلات…', titleStyle: mutedStyle)
         else if (list.isEmpty)
           DRow(
-            title: 'كلشي تمام، ما في شي بدو إجراء',
+            title: 'كل شيء سليم، لا يوجد ما يحتاج إلى إجراء',
             titleStyle: mutedStyle.copyWith(fontSize: 13),
           ),
         for (final a in shown)
@@ -888,7 +888,7 @@ class _HomeScreenState extends State<HomeScreen> {
     children: [
       if (_audit.isEmpty)
         DRow(
-          title: 'لسا ما في حركات',
+          title: 'لا توجد حركات بعد',
           titleStyle: mutedStyle.copyWith(fontSize: 13),
         ),
       for (final a in _audit.take(6))
@@ -912,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'نظرة عامة',
       meta: [
         dayAr(now),
-        at == null ? 'عم نقرا المحلات…' : 'آخر تحديث ${hm(at)}',
+        at == null ? 'جارٍ قراءة المحلات…' : 'آخر تحديث ${hm(at)}',
       ].join(' · '),
     );
     final kpis = KpiGrid(_kpis(shops), onTap: (i) => _kpiDetails(i, shops));
@@ -1046,7 +1046,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: sel == null
                   ? Center(
                       child: Text(
-                        'ضيف أول محل',
+                        'أضف أول محل',
                         style: mutedStyle.copyWith(fontSize: 13),
                       ),
                     )
@@ -1104,10 +1104,10 @@ class _HomeScreenState extends State<HomeScreen> {
         PageHead(
           'الرسائل',
           meta: unread == null
-              ? (o == null ? 'عم نقرا الرسائل…' : '')
+              ? (o == null ? 'جارٍ قراءة الرسائل…' : '')
               : unread > 0
               ? '$unread ناطرة رد'
-              : 'ما في شي ناطر رد',
+              : 'لا يوجد ما ينتظر الرد',
           end: FillPill(
             'رسالة للمحلات',
             key: ValueKey('broadcast'),
@@ -1119,10 +1119,10 @@ class _HomeScreenState extends State<HomeScreen> {
           key: ValueKey('conversations'),
           children: [
             if (o == null)
-              DRow(title: 'عم نقرا الرسائل…', titleStyle: mutedStyle),
+              DRow(title: 'جارٍ قراءة الرسائل…', titleStyle: mutedStyle),
             if (o != null && rows.isEmpty)
               DRow(
-                title: 'ما في رسائل',
+                title: 'لا توجد رسائل',
                 titleStyle: mutedStyle.copyWith(fontSize: 13),
               ),
             ...rows,
@@ -1158,8 +1158,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // ------------------------------------------------------------ settings
 
   String get _roleLine => [
-    HubPrefs.admin ? 'مطوّر · كل الصلاحيات' : 'دعم · قراءة بس',
-    if (HubPrefs.admin && HubPrefs.readOnly) 'وضع قراءة بس شغّال',
+    HubPrefs.admin ? 'مطوّر · كل الصلاحيات' : 'دعم · قراءة فقط',
+    if (HubPrefs.admin && HubPrefs.readOnly) 'وضع القراءة فقط مفعّل',
   ].join(' · ');
 
   Widget _settingsPage(List<HubShop> shops, bool wide) {
@@ -1170,9 +1170,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final crashes = o?.crashes24h;
     String crashLine() => crashes == null
-        ? 'جدول الأعطال لسا مو جاهز'
+        ? 'جدول الأعطال غير جاهز بعد'
         : crashes == 0
-        ? 'ما في أعطال آخر 24 ساعة'
+        ? 'لا توجد أعطال في آخر 24 ساعة'
         : crashes == 1
         ? 'عطل واحد آخر 24 ساعة'
         : '$crashes أعطال آخر 24 ساعة';
@@ -1192,7 +1192,7 @@ class _HomeScreenState extends State<HomeScreen> {
           DRow(
             title: 'القفل بالبصمة أو PIN',
             sub: [
-              HubSecurity.hasPin ? 'PIN مفعّل' : 'ما في PIN',
+              HubSecurity.hasPin ? 'PIN مفعّل' : 'لا يوجد PIN',
               if (HubSecurity.bioOn) 'البصمة شغّالة',
               if (HubSecurity.secureConfirm) 'تأكيد الأشياء الخطيرة',
             ].join(' · '),
@@ -1217,12 +1217,12 @@ class _HomeScreenState extends State<HomeScreen> {
           if (HubPrefs.admin)
             DRow(
               key: ValueKey('readOnlyRow'),
-              title: 'وضع قراءة بس',
-              sub: 'ما في تعديل على أي محل وهو شغّال',
+              title: 'وضع القراءة فقط',
+              sub: 'لا تعديل على أي محل ما دام مفعّلاً',
               end: [
                 MiniSwitch(
                   key: ValueKey('readOnly'),
-                  label: 'وضع قراءة بس',
+                  label: 'وضع القراءة فقط',
                   value: HubPrefs.readOnly,
                   onChanged: _setReadOnly,
                 ),
@@ -1258,7 +1258,7 @@ class _HomeScreenState extends State<HomeScreen> {
           DRow(
             title: 'تطبيق المحلات',
             sub: [
-              latest > 0 ? 'آخر نسخة $latest' : 'آخر نسخة ما انقرت',
+              latest > 0 ? 'آخر نسخة $latest' : 'آخر نسخة لم تُقرأ',
               crashLine(),
             ].join(' · '),
             end: [
@@ -1267,8 +1267,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           DRow(
             key: ValueKey('whatsNewRow'),
-            title: 'شو الجديد',
-            sub: 'تحديثات بتطلع لأصحاب المحلات بالتطبيق',
+            title: 'ما الجديد',
+            sub: 'تحديثات تظهر لأصحاب المحلات في التطبيق',
             onTap: () => _openWhatsNew(shops),
             end: [ActText('افتح', onTap: () => _openWhatsNew(shops))],
           ),
@@ -1394,7 +1394,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     OutlinePill(
-                      'ما زبط التحميل، جرّب كمان مرة',
+                      'تعذّر التحميل، حاول مرة أخرى',
                       onPressed: _reload,
                     ),
                     SizedBox(height: 10),

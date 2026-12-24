@@ -101,9 +101,9 @@ class ShopToolsTab extends StatelessWidget {
   /// What each plan gives (trial keeps the older line).
   static String planSummary(String? plan) => switch (plan) {
     'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة',
-    'full' => 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد',
-    'trial' => 'كلشي مفتوح $trialDays أيام، وبعدها بيتقفل الحفظ لحتى يدفع',
-    _ => 'الأدوات مقفولة إلا يلي بتفتحها',
+    'full' => 'كل شيء مفتوح، أسعار تلقائية، موظفين بلا حد',
+    'trial' => 'كل شيء مفتوح $trialDays أيام، وبعدها يُقفل الحفظ حتى يدفع',
+    _ => 'الأدوات مقفلة إلا ما تفتحه',
   };
 
   @override
@@ -149,7 +149,7 @@ class ShopToolsTab extends StatelessWidget {
           : Padding(
               padding: EdgeInsetsDirectional.only(start: 8),
               child: ActText(
-                'رجّع كلشي للخطة',
+                'إعادة كل شيء إلى الخطة',
                 key: ValueKey('resetAll'),
                 onTap: busy
                     ? null
@@ -211,7 +211,7 @@ class ShopToolsTab extends StatelessWidget {
         key: ValueKey('staffLimit'),
         title: 'عدد الموظفين',
         titleStyle: TextStyle(fontSize: 13.5, color: HubColors.label),
-        sub: 'بدها تحديث سيرفر المحل',
+        sub: 'تحتاج إلى تحديث خادم المحل',
       );
     }
     final set = onSetStaffLimit;
@@ -256,7 +256,7 @@ class ShopToolsTab extends StatelessWidget {
                   Text(
                     [
                       if (state == 'auto') 'حسب الخطة',
-                      if (!released) 'لسا عم تنبنى',
+                      if (!released) 'قيد الإنشاء',
                     ].join(' · '),
                     style: mutedStyle,
                   ),
@@ -270,7 +270,7 @@ class ShopToolsTab extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               onTap: busy ? null : () => onSetFeature(key, 'auto'),
               child: Tooltip(
-                message: 'رجّعها للخطة',
+                message: 'أعدها إلى الخطة',
                 child: PillTag('مخصّص', color: HubColors.sand),
               ),
             ),
@@ -336,16 +336,16 @@ class ShopToolsTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'صغير: بيطلعلهم تنبيه وبيكمّلوا شغلهم. '
-                'كبير: النسخ الأقدم بتتسكّر لحد ما تحدّث.',
+                'صغير: يظهر لهم تنبيه ويتابعون عملهم. '
+                'كبير: تُقفل الإصدارات الأقدم حتى تُحدَّث.',
                 style: mutedStyle.copyWith(height: 1.5),
               ),
               SizedBox(height: 10),
               if (minBuild == null || latestBuild == 0)
                 Text(
                   minBuild == null
-                      ? 'ما قدرت إقرا إعداد التحديث من السيرفر.'
-                      : 'ما قدرت إقرا آخر نسخة منشورة.',
+                      ? 'تعذّرت قراءة إعداد التحديث من الخادم.'
+                      : 'تعذّرت قراءة آخر إصدار منشور.',
                   style: TextStyle(color: HubColors.label, fontSize: 13),
                 )
               else

@@ -94,7 +94,7 @@ class _PushState extends State<PushScreen> {
   Future<String?> _enable() async {
     final hub = widget.hub;
     if (hub == null) return null;
-    return await HubPush.enable(hub) ?? 'تفعّلت الإشعارات على هالجهاز ✓';
+    return await HubPush.enable(hub) ?? 'فُعّلت الإشعارات على هذا الجهاز ✓';
   }
 
   Future<String?> _test() async {
@@ -104,18 +104,18 @@ class _PushState extends State<PushScreen> {
       final (sent, failed) = await HubPush.send(
         hub,
         title: 'تجربة من قاعدة البيانات',
-        text: 'إذا وصلك هالإشعار، كلشي تمام ✓',
+        text: 'إذا وصلك هذا الإشعار فكل شيء سليم ✓',
       );
-      return 'انبعت لـ $sent جهاز${failed > 0 ? '، وما وصل لـ $failed' : ''}';
+      return 'أُرسل إلى $sent جهاز${failed > 0 ? '، وما وصل لـ $failed' : ''}';
     } catch (e) {
       return '$e'.contains('not configured')
-          ? 'لسا مفتاح Firebase مو محطوط بالسيرفر'
-          : 'ما زبط الإرسال';
+          ? 'مفتاح Firebase لم يوضع على الخادم بعد'
+          : 'تعذّر الإرسال';
     }
   }
 
   String _dir(Object? d) => switch (d) {
-    'to_developer' => 'رسالة دعم ← إلك',
+    'to_developer' => 'رسالة دعم ← إليك',
     'to_shop' => 'ردّك ← المحل',
     'broadcast' => 'رسالة للمحلات',
     'test' => 'تجربة',
@@ -127,8 +127,8 @@ class _PushState extends State<PushScreen> {
     Padding(
       padding: EdgeInsets.only(bottom: 14),
       child: muted(
-        'لما صاحب محل يبعت «راسل الدعم» بيوصلك إشعار، ولما ترد بيوصلو إشعار. '
-        'بيشتغل على تطبيق الأندرويد نفسه، ونسخة الويب (آيفون بعد ما تضيفها عالشاشة الرئيسية). ويندوز ما بيدعم.',
+        'عندما يرسل صاحب محل «راسل الدعم» يصلك إشعار، وعندما ترد يصله إشعار. '
+        'يعمل على تطبيق الأندرويد ونسخة الويب (الآيفون بعد إضافتها إلى الشاشة الرئيسية). ويندوز غير مدعوم.',
       ),
     ),
     Panel(
@@ -142,7 +142,7 @@ class _PushState extends State<PushScreen> {
           SizedBox(height: 14),
           FilledButton(
             onPressed: _busy ? null : () => _run(_enable),
-            child: Text('فعّل الإشعارات على هالجهاز'),
+            child: Text('فعّل الإشعارات على هذا الجهاز'),
           ),
           SizedBox(height: 10),
           OutlinePill(
@@ -166,7 +166,7 @@ class _PushState extends State<PushScreen> {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: muted(
-                'إذا إشعارات محل ما عم توصل، اكبس «ربط الإشعارات» جنبو.',
+                'إذا لم تصل إشعارات محل، فاضغط «ربط الإشعارات» بجانبه.',
               ),
             ),
             for (final s in _shops)
@@ -203,7 +203,7 @@ class _PushState extends State<PushScreen> {
                     Expanded(child: Text(_dir(r['direction']))),
                     Text(
                       r['error'] != null
-                          ? 'ما زبط'
+                          ? 'تعذّر'
                           : 'وصل ${r['sent']}${(r['failed'] ?? 0) > 0 ? ' · فشل ${r['failed']}' : ''}',
                       style: TextStyle(color: HubColors.label, fontSize: 13),
                     ),

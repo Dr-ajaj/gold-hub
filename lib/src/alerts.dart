@@ -50,8 +50,8 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
   if (!s.connected) {
     add(
       AlertLevel.warning,
-      'مو متصل بسيرفر المحل',
-      'افتح لوحة مطوّر المحل ووصّل، لتطلع تنبيهاته.',
+      'غير متصل بخادم المحل',
+      'افتح لوحة مطوّر المحل وصِله لتظهر تنبيهاته.',
     );
     return out;
   }
@@ -59,7 +59,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
   final lic = s.license;
   if (lic != null) {
     if (lic['active'] == false) {
-      add(AlertLevel.danger, 'الترخيص موقّف', 'المحل ما بيقدر يشتغل.');
+      add(AlertLevel.danger, 'الترخيص موقّف', 'لا يستطيع المحل العمل.');
     } else if (lic['type'] == 'until') {
       final until = _date(lic['until']);
       if (until != null) {
@@ -67,7 +67,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
             .difference(DateTime(now.year, now.month, now.day))
             .inDays;
         if (days < 0) {
-          add(AlertLevel.danger, 'الترخيص خلص', 'خلص من ${-days} يوم.');
+          add(AlertLevel.danger, 'انتهى الترخيص', 'انتهى منذ ${-days} يوم.');
         } else if (days <= 14) {
           add(AlertLevel.warning, 'الترخيص قرّب يخلص', 'باقي $days يوم.');
         }
@@ -95,7 +95,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
         .where((p) => _int(p['build']) > 0 && _int(p['build']) < s.latestBuild)
         .length;
     if (old > 0) {
-      add(AlertLevel.info, 'نسخة قديمة', '$old جهاز لسا على نسخة أقدم.');
+      add(AlertLevel.info, 'نسخة قديمة', '$old جهاز ما زال على إصدار أقدم.');
     }
   }
 
@@ -116,7 +116,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
   if (refused >= 5) {
     add(
       AlertLevel.warning,
-      'محاولات دخول مرفوضة كتير',
+      'محاولات دخول مرفوضة كثيرة',
       '$refused محاولة بآخر 24 ساعة.',
     );
   }
@@ -125,7 +125,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
     add(
       AlertLevel.warning,
       'جلب الأسعار متوقف',
-      'ما انجابت أسعار ناجحة من أكتر من ساعة.',
+      'لم تُجلب أسعار ناجحة منذ أكثر من ساعة.',
     );
   }
 

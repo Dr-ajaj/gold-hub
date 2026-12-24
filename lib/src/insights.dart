@@ -27,9 +27,9 @@ String healthWord(int? score) => score == null
     : score >= 85
     ? 'ممتاز'
     : score >= 65
-    ? 'منيح'
+    ? 'جيد'
     : score >= 40
-    ? 'بدو انتباه'
+    ? 'يحتاج إلى انتباه'
     : 'خطر';
 
 DateTime? _d(Object? v) => DateTime.tryParse('${v ?? ''}');
@@ -106,8 +106,8 @@ List<HubAlert> contractAlerts(
         HubAlert(
           shopNames[c['shop_id']] ?? '${c['shop_id']}',
           d < 0 ? AlertLevel.danger : AlertLevel.warning,
-          d < 0 ? 'العقد خلص' : 'العقد قرّب يخلص',
-          d < 0 ? 'خلص من ${-d} يوم، جدّده.' : 'باقي $d يوم، جهّز التجديد.',
+          d < 0 ? 'انتهى العقد' : 'العقد قرّب يخلص',
+          d < 0 ? 'انتهى منذ ${-d} يوم، جدّده.' : 'باقي $d يوم، جهّز التجديد.',
         ),
 ];
 
@@ -137,7 +137,7 @@ String weeklyReport({
     )
     ..writeln('عملياتي باللوحة: ${audit.where((a) => inWeek(a['at'])).length}')
     ..writeln(
-      'التنبيهات هلق: ${alerts.length}'
+      'التنبيهات الآن: ${alerts.length}'
       ' (خطير ${alerts.where((a) => a.level == AlertLevel.danger).length})',
     )
     ..writeln()

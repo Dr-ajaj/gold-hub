@@ -76,7 +76,7 @@ Widget _future<T>(Future<T> f, List<Widget> Function(T data) build) =>
       builder: (context, snap) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: snap.hasError
-            ? [Panel(child: muted('ما زبط التحميل: ${snap.error}'))]
+            ? [Panel(child: muted('تعذّر التحميل: ${snap.error}'))]
             : !snap.hasData
             ? [
                 Padding(
@@ -160,7 +160,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('صحة السيرفرات', [
     _info(
-      'حجم قاعدة بيانات كل محل من حد الخطة المجانية، وجلب الأسعار، والأجهزة. (الحجم بيطلع للمحلات على 1.3.12 وفوق)',
+      'حجم قاعدة بيانات كل محل من حد الخطة المجانية، وجلب الأسعار، والأجهزة. (يظهر الحجم للمحلات على 1.3.12 فما فوق)',
     ),
     _future(
       _f,
@@ -174,7 +174,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                   children: [
                     Expanded(child: _title(x.shop.name)),
                     PillTag(
-                      x.snap.connected ? 'متصل' : 'مو متصل',
+                      x.snap.connected ? 'متصل' : 'غير متصل',
                       color: x.snap.connected
                           ? HubColors.sage
                           : HubColors.danger,
@@ -185,8 +185,8 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                 if (x.storage == null)
                   muted(
                     x.snap.connected
-                        ? 'الحجم ما بيبين (نسخة السيرفر أقدم)'
-                        : 'وصّل المحل من لوحة مطوّر المحل',
+                        ? 'لا يظهر الحجم (إصدار الخادم أقدم)'
+                        : 'صِل المحل من لوحة مطوّر المحل',
                   )
                 else ...[
                   Row(
@@ -205,7 +205,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                     Text(_mb(x.storage!['logs_bytes'])),
                   ),
                   _row(
-                    'بيانات البيع والزباين',
+                    'بيانات البيع والزبائن',
                     Text(_mb(x.storage!['data_bytes'])),
                   ),
                 ],
@@ -224,7 +224,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                     ),
                   ),
                   _row(
-                    'أجهزة متصلة هلق',
+                    'أجهزة متصلة الآن',
                     Text(
                       '${x.snap.presence.where((p) => p['online'] == true).length} من ${x.snap.presence.length}',
                     ),
@@ -261,7 +261,7 @@ class _HealthScoreState extends State<HealthScoreScreen> {
     final now = DateTime.now();
     return ToolFrame2('تقييم صحة المحل', [
       _info(
-        'علامة من 100: بتنقص مع كل تنبيه (خطير 35، انتباه 15، للعلم 5) ومع امتلاء المساحة.',
+        'علامة من 100: تنقص مع كل تنبيه (خطير 35، انتباه 15، للعلم 5) ومع امتلاء المساحة.',
       ),
       _future(
         _f,
@@ -311,7 +311,7 @@ class _HealthScoreState extends State<HealthScoreScreen> {
                         if (x.snap.connected &&
                             alertsFor(x.snap, now).isEmpty &&
                             (x.storagePct ?? 0) < 80)
-                          muted('ما في ملاحظات ✓'),
+                          muted('لا توجد ملاحظات ✓'),
                       ],
                     ),
                   ),
@@ -392,7 +392,7 @@ class _CompareState extends State<CompareScreen> {
           ('الصحة /100', (x) => '${x.score(now) ?? '—'}'),
           ('الأجهزة', (x) => '${x.snap.presence.length}'),
           (
-            'متصل هلق',
+            'متصل الآن',
             (x) =>
                 '${x.snap.presence.where((p) => p['online'] == true).length}',
           ),
@@ -532,7 +532,7 @@ class _UsageState extends State<UsageScreen> {
     final now = DateTime.now();
     return ToolFrame2('إحصائيات الاستعمال', [
       _info(
-        'آخر 7 أيام لكل محل: الدخول الناجح، والعمليات جوّا التطبيق (بيع، تعديل…).',
+        'آخر 7 أيام لكل محل: الدخول الناجح، والعمليات داخل التطبيق (بيع، تعديل…).',
       ),
       _future(
         _f,
@@ -552,7 +552,7 @@ class _UsageState extends State<UsageScreen> {
                   ),
                   _gap(),
                   if (!x.snap.connected)
-                    muted('مو متصل')
+                    muted('غير متصل')
                   else ...[
                     _bars(
                       'الدخول',
@@ -645,7 +645,7 @@ class _WeeklyState extends State<WeeklyReportScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('تقرير أسبوعي', [
     _info(
-      'ملخص آخر 7 أيام. انسخه وابعته لحالك. الإرسال الأوتوماتيك بالإيميل كل أسبوع بدو قرار منك (مين بيبعت الإيميل).',
+      'ملخص آخر 7 أيام. انسخه وأرسله لنفسك. الإرسال التلقائي بالبريد كل أسبوع يحتاج إلى قرار منك (من يرسل البريد).',
     ),
     _future(
       _f,
@@ -657,7 +657,7 @@ class _WeeklyState extends State<WeeklyReportScreen> {
           child: FilledButton(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: text));
-              if (context.mounted) _snack(context, 'انتسخ التقرير');
+              if (context.mounted) _snack(context, 'نُسخ التقرير');
             },
             child: Text('انسخ التقرير'),
           ),
@@ -731,25 +731,25 @@ class _NewShopState extends State<NewShopScreen> {
       url = url.substring(0, url.length - 1);
     }
     if (!url.startsWith('https://') || url.length < 12) {
-      setState(() => _err = 'حط رابط سيرفر المحل، بيبلّش بـ https://');
+      setState(() => _err = 'ضع رابط خادم المحل، ويبدأ بـ https://');
       return;
     }
     if (v('key').isEmpty) {
-      setState(() => _err = 'حط المفتاح العام لسيرفر المحل');
+      setState(() => _err = 'ضع المفتاح العام لخادم المحل');
       return;
     }
     if (v('key').startsWith('sb_secret') || v('key').contains('service_role')) {
       setState(
-        () => _err = 'هاد مفتاح سري! حط المفتاح العام بس (publishable / anon)',
+        () => _err = 'هذا مفتاح سري! ضع المفتاح العام فقط (publishable / anon)',
       );
       return;
     }
     if (v('start').isEmpty) {
-      setState(() => _err = 'حط تاريخ بداية العقد');
+      setState(() => _err = 'ضع تاريخ بداية العقد');
       return;
     }
     if (!_permanent && v('end').isEmpty) {
-      setState(() => _err = 'حط تاريخ نهاية العقد، أو اختار «دائم»');
+      setState(() => _err = 'ضع تاريخ نهاية العقد، أو اختر «دائم»');
       return;
     }
     final hub = widget.hub;
@@ -805,14 +805,14 @@ class _NewShopState extends State<NewShopScreen> {
         key: v('key'),
       );
       if (!mounted) return;
-      _snack(context, 'انضاف «${v('name')}» ✓\n${push.message}');
+      _snack(context, 'أُضيف «${v('name')}» ✓\n${push.message}');
       widget.onDone?.call();
       Navigator.of(context).pop();
     } catch (e) {
       setState(
         () => _err = e is PostgrestException && e.code == '23505'
-            ? 'في محل بنفس الرمز'
-            : 'ما زبط الحفظ: $e',
+            ? 'يوجد محل بالرمز نفسه'
+            : 'تعذّر الحفظ: $e',
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -825,11 +825,11 @@ class _NewShopState extends State<NewShopScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => ToolFrame2('محل جديد بكبسة', [
+  Widget build(BuildContext context) => ToolFrame2('محل جديد بضغطة', [
     _info(
-      'بيسجّل المحل بالقاعدة مع دفعته وعقده بخطوة وحدة. '
-      'لازم يكون سيرفر المحل (Supabase على إيميل المحل) معمول قبل، '
-      'وقبل الحفظ بتأكد إن الرابط والمفتاح شغالين ولبعض.',
+      'يسجّل المحل في القاعدة مع دفعته وعقده بخطوة واحدة. '
+      'يجب إنشاء خادم المحل (Supabase على بريد المحل) مسبقاً، '
+      'وقبل الحفظ يُتأكد من أن الرابط والمفتاح يعملان ومتطابقان.',
     ),
     Panel(
       child: Column(
@@ -852,7 +852,7 @@ class _NewShopState extends State<NewShopScreen> {
             contentPadding: EdgeInsets.zero,
             value: _pilot,
             onChanged: (x) => setState(() => _pilot = x == true),
-            title: Text('محل تجربة (بتوصله التغييرات أول)'),
+            title: Text('محل تجربة (تصله التغييرات أولاً)'),
           ),
         ],
       ),
@@ -904,7 +904,7 @@ class _NewShopState extends State<NewShopScreen> {
       height: 56,
       child: FilledButton(
         onPressed: _busy ? null : _save,
-        child: Text(_busy ? 'عم يحفظ…' : 'ضيف المحل'),
+        child: Text(_busy ? 'جارٍ الحفظ…' : 'أضف المحل'),
       ),
     ),
   ]);
@@ -978,14 +978,14 @@ class _BackupState extends State<BackupScreen> {
       final data = await shopSettingsBackup(ShopLink(s, widget.hub!));
       if (data == null) {
         if (mounted)
-          _snack(context, 'المحل مو متصل: وصّله من لوحة مطوّر المحل');
+          _snack(context, 'المحل غير متصل: صِله من لوحة مطوّر المحل');
       } else {
         await widget.hub!.from('shop_backups').insert({
           'shop_id': s.id,
           'data': data,
         });
         await _audit(widget.hub!, 'backup', s.id);
-        if (mounted) _snack(context, 'انحفظت نسخة ✓');
+        if (mounted) _snack(context, 'حُفظت نسخة ✓');
       }
     } catch (e) {
       if (mounted) _snack(context, shopError(e));
@@ -1010,13 +1010,13 @@ class _BackupState extends State<BackupScreen> {
         text: const JsonEncoder.withIndent('  ').convert(r['data']),
       ),
     );
-    if (mounted) _snack(context, 'انتسخت النسخة (JSON)');
+    if (mounted) _snack(context, 'نُسخت النسخة (JSON)');
   }
 
   @override
   Widget build(BuildContext context) => ToolFrame2('نسخ احتياطي', [
     _info(
-      'نسخة من إعدادات كل محل (الترخيص، الموظفين، حد النسخة) بالقاعدة. بتنعمل لحالها مرة باليوم لما تفتح القاعدة، أو بكبسة. بيانات البيع بتضل بسيرفر المحل.',
+      'نسخة من إعدادات كل محل (الترخيص، الموظفين، حد الإصدار) في القاعدة. تُنشأ تلقائياً مرة يومياً عند فتح القاعدة، أو بضغطة. تبقى بيانات البيع في خادم المحل.',
     ),
     for (final s in widget.shops) ...[
       Panel(
@@ -1026,7 +1026,7 @@ class _BackupState extends State<BackupScreen> {
             SizedBox(
               height: 46,
               child: OutlinePill(
-                _busy == s.id ? 'عم ياخد…' : 'خد نسخة هلق',
+                _busy == s.id ? 'جارٍ الأخذ…' : 'خذ نسخة الآن',
                 onPressed: _busy == null ? () => _take(s) : null,
               ),
             ),
@@ -1041,7 +1041,7 @@ class _BackupState extends State<BackupScreen> {
     _future(
       _f,
       (rows) => [
-        if (rows.isEmpty) Panel(child: muted('لسا ما في نسخ')),
+        if (rows.isEmpty) Panel(child: muted('لا توجد نسخ بعد')),
         for (final b in rows)
           Padding(
             padding: EdgeInsets.only(bottom: 8),
@@ -1098,7 +1098,7 @@ class _ChangelogState extends State<ChangelogScreen> {
     ]);
     if (v == null || v[0].isEmpty || v[1].isEmpty) return;
     if (!RegExp(r'^\d+(\.\d+)+$').hasMatch(v[1])) {
-      if (mounted) _snack(context, 'رقم النسخة لازم يكون منقّط متل 1.3.13');
+      if (mounted) _snack(context, 'يجب أن يكون رقم الإصدار منقّطاً مثل 1.3.13');
       return;
     }
     await widget.hub!.from('changelog').insert({
@@ -1124,7 +1124,7 @@ class _ChangelogState extends State<ChangelogScreen> {
         _f,
         (rows) => [
           if (rows.isEmpty)
-            Panel(child: muted('لسا ما في نسخ مسجّلة. كبسة + لتضيف.')),
+            Panel(child: muted('لا توجد إصدارات مسجّلة بعد. اضغط + للإضافة.')),
           for (final r in rows)
             Padding(
               padding: EdgeInsets.only(bottom: 10),
@@ -1220,7 +1220,7 @@ class _ContractsState extends State<ContractsScreen> {
       await _audit(widget.hub!, 'set_contract', s.id, {'ends_on': v[1]});
     } catch (e) {
       if (mounted)
-        _snack(context, 'ما زبط الحفظ (التاريخ لازم يكون 2027-12-01)');
+        _snack(context, 'تعذّر الحفظ (يجب أن يكون التاريخ مثل 2027-12-01)');
     }
     setState(() => _f = _load());
   }
@@ -1229,7 +1229,7 @@ class _ContractsState extends State<ContractsScreen> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return ToolFrame2('عقود المحلات', [
-      _info('عقد كل محل مع تذكير قبل نهايته (بيطلع كمان بالتنبيهات).'),
+      _info('عقد كل محل مع تذكير قبل نهايته (يظهر أيضاً في التنبيهات).'),
       _future(
         _f,
         (rows) => [
@@ -1247,7 +1247,7 @@ class _ContractsState extends State<ContractsScreen> {
                           Expanded(child: _title(s.name)),
                           if (d != null)
                             PillTag(
-                              d < 0 ? 'خلص من ${-d} يوم' : 'باقي $d يوم',
+                              d < 0 ? 'انتهى منذ ${-d} يوم' : 'باقي $d يوم',
                               color: d < 0
                                   ? HubColors.danger
                                   : d <= ((c!['remind_days'] as num?) ?? 30)
@@ -1259,7 +1259,7 @@ class _ContractsState extends State<ContractsScreen> {
                       _gap(6),
                       muted(
                         c == null
-                            ? 'ما في عقد مسجّل'
+                            ? 'لا يوجد عقد مسجّل'
                             : c['permanent'] == true
                             ? 'عقد دائم من ${dayOf(c['starts_on'])}'
                             : 'من ${dayOf(c['starts_on'])} لـ ${dayOf(c['ends_on'])} · تذكير قبل ${c['remind_days']} يوم',
@@ -1330,7 +1330,7 @@ class _MapState extends State<ShopsMapScreen> {
         ? 'السعودية'
         : c;
     return ToolFrame2('خريطة المحلات', [
-      _info('المحلات حسب الدولة والمدينة. كبسة على محل لتعدّل مدينته.'),
+      _info('المحلات حسب الدولة والمدينة. اضغط على محل لتعديل مدينته.'),
       for (final MapEntry(key: country, value: cities)
           in byCountry.entries) ...[
         Panel(
@@ -1408,7 +1408,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
     final v = await askForm(
       context,
       'سعر صرف',
-      ['العملة (SAR، SYP، TRY…)', 'كم دولار بتسوى الوحدة (مثلاً 0.2667)'],
+      ['العملة (SAR، SYP، TRY…)', 'كم دولاراً تساوي الوحدة (مثلاً 0.2667)'],
       initial: ['${r?['currency'] ?? ''}', '${r?['usd_per_unit'] ?? ''}'],
     );
     if (v == null) return;
@@ -1428,7 +1428,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('تعدد العملات', [
     _info(
-      'الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف يلي بتحطها إنت.',
+      'الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف التي تضعها.',
     ),
     _future(_f, (d) {
       final (rates, pays) = d;
@@ -1476,9 +1476,9 @@ class _CurrenciesState extends State<CurrenciesScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              stat('هالشهر', month),
+              stat('هذا الشهر', month),
               SizedBox(width: 10),
-              stat('هالسنة', year),
+              stat('هذه السنة', year),
               SizedBox(width: 10),
               stat('الكل', all),
             ],
@@ -1487,7 +1487,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
         if (missing.isNotEmpty) ...[
           _gap(8),
           Text(
-            'ما في سعر صرف لـ: ${missing.join('، ')} (ما انحسبت)',
+            'لا يوجد سعر صرف لـ: ${missing.join('، ')} (لم تُحتسب)',
             style: TextStyle(color: HubColors.danger),
           ),
         ],
@@ -1498,7 +1498,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
             children: [
               _title('حسب العملة'),
               _gap(8),
-              if (byCur.isEmpty) muted('لسا ما في دفعات'),
+              if (byCur.isEmpty) muted('لا توجد دفعات بعد'),
               for (final MapEntry(key: c, value: v) in byCur.entries)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
@@ -1541,7 +1541,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
               _gap(8),
               SizedBox(
                 height: 48,
-                child: OutlinePill('ضيف أو عدّل سعر', onPressed: () => _rate()),
+                child: OutlinePill('أضف أو عدّل سعر', onPressed: () => _rate()),
               ),
             ],
           ),
@@ -1570,7 +1570,7 @@ class _TeamState extends State<TeamScreen> {
   Future<void> _add() async {
     if (widget.hub == null) return;
     if (!HubPrefs.admin) {
-      _snack(context, 'بس المدير بيضيف موظفين');
+      _snack(context, 'المدير فقط يضيف الموظفين');
       return;
     }
     final v = await askForm(context, 'موظف دعم جديد', ['الإيميل', 'الاسم']);
@@ -1585,7 +1585,7 @@ class _TeamState extends State<TeamScreen> {
         'email': v[0].toLowerCase(),
       });
     } catch (e) {
-      if (mounted) _snack(context, 'ما زبط: $e');
+      if (mounted) _snack(context, 'تعذّر: $e');
     }
     setState(() => _f = _load());
   }
@@ -1594,8 +1594,8 @@ class _TeamState extends State<TeamScreen> {
     if (widget.hub == null || !HubPrefs.admin) return;
     if (!await confirmDialog(
       context,
-      'شيل ${d['email']}؟',
-      'ما عاد فيه يفوت على القاعدة.',
+      'إزالة ${d['email']}؟',
+      'لم يعد يستطيع دخول القاعدة.',
     ))
       return;
     await widget.hub!.from('developers').delete().eq('email', d['email']);
@@ -1608,7 +1608,7 @@ class _TeamState extends State<TeamScreen> {
     'موظفي الدعم',
     [
       _info(
-        'موظف الدعم بيفوت على القاعدة وبيشوف كلشي، بس ما بيقدر يعدّل ولا شي (السيرفر نفسه بيرفض). بعد ما تضيف إيميله، اعمله حساب دخول من لوحة Supabase (Add user).',
+        'موظف الدعم يدخل القاعدة ويرى كل شيء، لكنه لا يعدّل شيئاً (الخادم نفسه يرفض). بعد إضافة بريده، أنشئ له حساب دخول من لوحة Supabase (Add user).',
       ),
       _future(
         _f,
@@ -1639,10 +1639,10 @@ class _TeamState extends State<TeamScreen> {
                         ],
                       ),
                     ),
-                    PillTag(d['role'] == 'support' ? 'دعم · قراءة بس' : 'مدير'),
+                    PillTag(d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير'),
                     if (d['role'] == 'support')
                       IconButton(
-                        tooltip: 'شيل',
+                        tooltip: 'إزالة',
                         icon: Icon(Icons.close, color: HubColors.danger),
                         onPressed: () => _remove(d),
                       ),
@@ -1687,7 +1687,7 @@ class _PilotState extends State<PilotScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _on[s.id] = !v);
-        _snack(context, 'ما زبط: $e');
+        _snack(context, 'تعذّر: $e');
       }
     }
   }
@@ -1695,7 +1695,7 @@ class _PilotState extends State<PilotScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('تجربة ميزة على محل', [
     _info(
-      'اختار محلات التجربة. بشاشة «رسائل وثيمات وإقفال» فيك تبعت أي تغيير لمحلات التجربة بس، وبعد ما تتأكد بتعمّمه عالكل. (تشغيل ميزة جديدة جوّا تطبيق المحل بدو دعم من التطبيق نفسه بنسخة جاية)',
+      'اختر محلات التجربة. في شاشة «رسائل وثيمات وإقفال» يمكنك إرسال أي تغيير إليها فقط، ثم تعميمه بعد التأكد. (تشغيل ميزة جديدة داخل تطبيق المحل يحتاج دعماً من التطبيق نفسه في إصدار قادم)',
     ),
     for (final s in widget.shops)
       Padding(
@@ -1730,7 +1730,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
     for (final s in widget.shops) s.id: s.maintenance,
   };
   final _msg = TextEditingController(
-    text: 'التطبيق بالصيانة هلق، رح يرجع بعد شوي. شكراً لصبركم.',
+    text: 'التطبيق في الصيانة الآن، وسيعود بعد قليل. شكراً لصبركم.',
   );
   String? _busy;
 
@@ -1747,8 +1747,8 @@ class _MaintenanceState extends State<MaintenanceScreen> {
       context,
       v ? 'صيانة لـ ${s.name}؟' : 'إنهاء الصيانة لـ ${s.name}؟',
       v
-          ? 'المحل بيتوقف مؤقتاً وبتطلعله رسالة الصيانة.'
-          : 'المحل بيرجع يشتغل وبتنشال الرسالة.',
+          ? 'يتوقف المحل مؤقتاً وتظهر له رسالة الصيانة.'
+          : 'يعود المحل للعمل وتُزال الرسالة.',
     )) {
       return;
     }
@@ -1767,7 +1767,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
       if (mounted)
         _snack(
           context,
-          e is ReadOnlyError ? e.toString() : 'المحل مو متصل أو السيرفر رفض',
+          e is ReadOnlyError ? e.toString() : 'المحل غير متصل أو رفض الخادم',
         );
     }
     if (mounted) setState(() => _busy = null);
@@ -1776,7 +1776,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('وضع الصيانة', [
     _info(
-      'بيوقّف المحل مؤقتاً مع رسالة صيانة لصاحبه، وبكبسة بيرجع متل ما كان.',
+      'يوقف المحل مؤقتاً مع رسالة صيانة لصاحبه، ويعود بضغطة كما كان.',
     ),
     Panel(
       child: TextField(
@@ -1797,7 +1797,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
             title: Text(s.name, style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle: muted(
               _busy == s.id
-                  ? 'عم ينفّذ…'
+                  ? 'جارٍ التنفيذ…'
                   : _on[s.id] == true
                   ? 'بالصيانة'
                   : 'شغّال',
@@ -1812,7 +1812,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
 
 // ================================================================ settings
 
-/// «وضع ليلي»، «قفل تلقائي»، «وضع قراءة بس» in one place.
+/// «وضع ليلي»، «قفل تلقائي»، «وضع القراءة فقط» in one place.
 class HubSettingsScreen extends StatefulWidget {
   HubSettingsScreen({super.key, this.hub, required this.onTheme});
   final SupabaseClient? hub;
@@ -1842,23 +1842,23 @@ class _SettingsState extends State<HubSettingsScreen> {
     final a = await askPin(context, 'PIN جديد (4 لـ 6 أرقام)');
     if (a == null || !mounted) return;
     if (!HubSecurity.validPin(a)) {
-      _snack(context, 'الـ PIN لازم يكون 4 لـ 6 أرقام');
+      _snack(context, 'يجب أن يكون الـ PIN من 4 إلى 6 أرقام');
       return;
     }
     final b = await askPin(context, 'عيد الـ PIN');
     if (b != a) {
-      if (mounted) _snack(context, 'ما تطابقوا، جرّب كمان مرة');
+      if (mounted) _snack(context, 'غير متطابقين، حاول مرة أخرى');
       return;
     }
     await HubSecurity.setPin(a);
     if (mounted) {
       setState(() {});
-      _snack(context, 'انحفظ الـ PIN ✓');
+      _snack(context, 'حُفظ الـ PIN ✓');
     }
   }
 
   Future<void> _removePin() async {
-    if (!await HubSecurity.verify(context, 'شيل الـ PIN')) return;
+    if (!await HubSecurity.verify(context, 'إزالة الـ PIN')) return;
     await HubSecurity.setPin(null);
     if (mounted) setState(() {});
   }
@@ -1890,7 +1890,7 @@ class _SettingsState extends State<HubSettingsScreen> {
     }, Icons.dark_mode_outlined),
     _sw(
       'قفل تلقائي',
-      'بعد ${HubPrefs.lockMinutes} دقايق بلا استعمال بتنقفل وبتطلب كلمة السر',
+      'بعد ${HubPrefs.lockMinutes} دقائق دون استعمال تُقفل وتطلب كلمة السر',
       HubPrefs.autoLock,
       (v) async {
         await HubPrefs.setAutoLock(v);
@@ -1899,10 +1899,10 @@ class _SettingsState extends State<HubSettingsScreen> {
       Icons.lock_clock_outlined,
     ),
     _sw(
-      'وضع قراءة بس',
+      'وضع القراءة فقط',
       HubPrefs.admin
-          ? 'ما بيصير أي تعديل لا عالقاعدة ولا عالمحلات (للأمان) لحتى تطفيه'
-          : 'حساب دعم: دايماً قراءة بس',
+          ? 'لا يمكن أي تعديل على القاعدة أو المحلات (للأمان) حتى توقفه'
+          : 'حساب دعم: قراءة فقط دائماً',
       _ro,
       HubPrefs.admin && widget.hub != null
           ? (v) async {
@@ -1910,7 +1910,7 @@ class _SettingsState extends State<HubSettingsScreen> {
                 await HubPrefs.setReadOnly(widget.hub!, v);
                 setState(() => _ro = v);
               } catch (e) {
-                if (context.mounted) _snack(context, 'ما زبط: $e');
+                if (context.mounted) _snack(context, 'تعذّر: $e');
               }
             }
           : null,
@@ -1934,8 +1934,8 @@ class _SettingsState extends State<HubSettingsScreen> {
                     Text('PIN', style: TextStyle(fontWeight: FontWeight.w700)),
                     muted(
                       HubSecurity.hasPin
-                          ? 'مفعّل: بيفتح القفل وبيأكّد الأشياء الخطيرة'
-                          : 'مو مفعّل',
+                          ? 'مفعّل: يفتح القفل ويؤكد العمليات الخطيرة'
+                          : 'غير مفعّل',
                     ),
                   ],
                 ),
@@ -1949,7 +1949,7 @@ class _SettingsState extends State<HubSettingsScreen> {
                 child: SizedBox(
                   height: 48,
                   child: OutlinePill(
-                    HubSecurity.hasPin ? 'غيّر الـ PIN' : 'حط PIN',
+                    HubSecurity.hasPin ? 'غيّر الـ PIN' : 'ضع PIN',
                     onPressed: _pin,
                   ),
                 ),
@@ -1975,7 +1975,7 @@ class _SettingsState extends State<HubSettingsScreen> {
     _gap(10),
     _sw(
       'البصمة',
-      _bioOk ? 'بصمة أو وجه هالجهاز' : 'هالجهاز ما بيدعمها (أو ويب)',
+      _bioOk ? 'بصمة هذا الجهاز أو الوجه' : 'هذا الجهاز لا يدعمها (أو ويب)',
       HubSecurity.bioOn,
       _bioOk
           ? (v) async {
@@ -1993,10 +1993,10 @@ class _SettingsState extends State<HubSettingsScreen> {
     ),
     _sw(
       'تأكيد بالبصمة',
-      'الأشياء الخطيرة (إيقاف، صيانة، حظر، رسائل للكل…) بتطلب البصمة أو الـ PIN',
+      'العمليات الخطيرة (إيقاف، صيانة، حظر، رسائل للجميع…) تطلب البصمة أو الـ PIN',
       HubSecurity.secureConfirm,
       (v) async {
-        if (!v && !await HubSecurity.verify(context, 'طفّي التأكيد')) return;
+        if (!v && !await HubSecurity.verify(context, 'إيقاف التأكيد')) return;
         await HubSecurity.setSecureConfirm(v);
         setState(() {});
       },
@@ -2062,9 +2062,9 @@ class _ExportState extends State<ExportScreen> {
         const JsonEncoder.withIndent('  ').convert(out),
       );
       await _audit(hub, 'export_hub', null, {'rows': n});
-      setState(() => _done = 'انحفظ ($n سطر): $where');
+      setState(() => _done = 'حُفظ ($n سطر): $where');
     } catch (e) {
-      setState(() => _done = 'ما زبط الحفظ: $e');
+      setState(() => _done = 'تعذّر الحفظ: $e');
     }
     setState(() => _busy = false);
   }
@@ -2072,7 +2072,7 @@ class _ExportState extends State<ExportScreen> {
   @override
   Widget build(BuildContext context) => ToolFrame2('تصدير القاعدة', [
     _info(
-      'نسخة كاملة من كل جداول القاعدة بملف JSON واحد (المحلات، الدفعات، العقود، الملاحظات، النسخ الاحتياطية، السجل…). احفظه بمكان آمن، لأنو فيه بيانات المحلات.',
+      'نسخة كاملة من جميع جداول القاعدة في ملف JSON واحد (المحلات، الدفعات، العقود، الملاحظات، النسخ الاحتياطية، السجل…). احفظه في مكان آمن لأنه يضم بيانات المحلات.',
     ),
     Panel(
       child: Column(
@@ -2088,7 +2088,7 @@ class _ExportState extends State<ExportScreen> {
             height: 56,
             child: FilledButton(
               onPressed: _busy || widget.hub == null ? null : _go,
-              child: Text(_busy ? 'عم يصدّر…' : 'صدّر نسخة كاملة'),
+              child: Text(_busy ? 'جارٍ التصدير…' : 'صدّر نسخة كاملة'),
             ),
           ),
           if (_done != null) ...[_gap(), Text(_done!)],
@@ -2186,7 +2186,7 @@ class _GoldPricesState extends State<GoldPricesScreen> {
                     ],
                   ),
                 ),
-              if (karats.isEmpty) muted('لسا ما في أسعار'),
+              if (karats.isEmpty) muted('لا توجد أسعار بعد'),
             ],
           ),
         ),
@@ -2275,7 +2275,7 @@ Future<String?> checkShopServer(String url, String key) async {
   try {
     u = Uri.parse('$url/auth/v1/settings');
   } catch (_) {
-    return 'الرابط مو مزبوط';
+    return 'الرابط غير صحيح';
   }
   try {
     final r = await http
@@ -2283,10 +2283,10 @@ Future<String?> checkShopServer(String url, String key) async {
         .timeout(const Duration(seconds: 15));
     if (r.statusCode == 200) return null;
     if (r.statusCode == 401 || r.statusCode == 403) {
-      return 'المفتاح مو لهالسيرفر، تأكد منو';
+      return 'المفتاح ليس لهذا الخادم، تأكد منه';
     }
     return 'السيرفر ردّ بخطأ (${r.statusCode})، تأكد من الرابط';
   } catch (_) {
-    return 'ما قدرت وصّل للسيرفر، تأكد من الرابط والنت';
+    return 'تعذّر الاتصال بالخادم، تأكد من الرابط والإنترنت';
   }
 }

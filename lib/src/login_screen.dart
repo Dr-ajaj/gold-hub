@@ -40,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _forgot() async {
     if (_email.text.trim().isEmpty) {
-      setState(() => _error = 'اكتب إيميلك أول، وبعدين كبسة «نسيت كلمة السر»');
+      setState(() => _error = 'اكتب بريدك أولاً، ثم اضغط «نسيت كلمة السر»');
       return;
     }
     final auth = widget.auth;
@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = false;
       _error = err;
       _info = err == null
-          ? 'إذا الإيميل مسجّل، رح يوصلك رابط تغيير كلمة السر'
+          ? 'إذا كان البريد مسجّلاً فسيصلك رابط تغيير كلمة السر'
           : null;
     });
   }
