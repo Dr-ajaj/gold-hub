@@ -69,7 +69,7 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
         if (days < 0) {
           add(AlertLevel.danger, 'انتهى الترخيص', 'انتهى منذ ${-days} يوم.');
         } else if (days <= 14) {
-          add(AlertLevel.warning, 'الترخيص قرّب يخلص', 'باقي $days يوم.');
+          add(AlertLevel.warning, 'الترخيص يقترب من الانتهاء', 'المتبقي $days يوم.');
         }
       }
     }

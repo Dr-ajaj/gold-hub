@@ -58,7 +58,7 @@ void main() {
     ]) {
       expect(find.text(n), findsOneWidget);
     }
-    expect(find.textContaining('لسا عم تنبنى'), findsNWidgets(5));
+    expect(find.textContaining('قيد الإنشاء'), findsNWidgets(5));
     await t.tap(find.byKey(const ValueKey('switch_scrap')));
     await t.tap(
       find.descendant(
@@ -130,7 +130,7 @@ void main() {
       ],
     };
     await t.pumpWidget(tab(features: f, staff: const StaffLimit.value(null)));
-    expect(find.text('البيع والشراء دايماً شغّالين'), findsOneWidget);
+    expect(find.text('البيع والشراء مفعّلان دائماً'), findsOneWidget);
     double y(String k) => t.getTopLeft(find.byKey(ValueKey(k))).dy;
     final tools = y('group_tools'), settings = y('group_settings');
     expect(tools, lessThan(settings));
@@ -154,16 +154,16 @@ void main() {
 
   testWidgets('plan line says what each plan gives', (t) async {
     for (final (plan, line) in [
-      ('basic', 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة'),
-      ('full', 'كلشي مفتوح، أسعار تلقائية، موظفين بلا حد'),
-      ('trial', 'كلشي مفتوح 7 أيام، وبعدها بيتقفل الحفظ لحتى يدفع'),
+      ('basic', 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفلة'),
+      ('full', 'كل شيء مفتوح، أسعار تلقائية، موظفين بلا حد'),
+      ('trial', 'كل شيء مفتوح 7 أيام، وبعدها يُقفل الحفظ حتى يدفع'),
     ]) {
       await t.pumpWidget(tab(plan: plan));
       expect(find.text(line), findsOneWidget, reason: plan);
     }
   });
 
-  testWidgets('«مخصّص» on overridden rows and «رجّع كلشي للخطة»', (t) async {
+  testWidgets('«مخصّص» on overridden rows and «إعادة كل شيء إلى الخطة»', (t) async {
     t.view.physicalSize = const Size(430, 1600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -182,7 +182,7 @@ void main() {
       'settings_tools=auto',
     ]);
 
-    // Nothing overridden: no tag, no «رجّع كلشي للخطة».
+    // Nothing overridden: no tag, no «إعادة كل شيء إلى الخطة».
     final plain = {
       ...previewFeatures,
       'features': [
@@ -192,7 +192,7 @@ void main() {
     };
     await t.pumpWidget(tab(features: plain));
     expect(find.text('مخصّص'), findsNothing);
-    expect(find.text('رجّع كلشي للخطة'), findsNothing);
+    expect(find.text('إعادة كل شيء إلى الخطة'), findsNothing);
   });
 
   testWidgets('staff limit: value, sheet with stepper and «بلا حد»', (t) async {
@@ -243,7 +243,7 @@ void main() {
     addTearDown(t.view.reset);
     final calls = <String>[];
     await t.pumpWidget(tab(calls: calls, staff: const StaffLimit.missing()));
-    expect(find.text('بدها تحديث سيرفر المحل'), findsOneWidget);
+    expect(find.text('تحتاج إلى تحديث خادم المحل'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('staffLimit')), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('staffLimitSheet')), findsNothing);
@@ -257,7 +257,7 @@ void main() {
       app(
         ShopToolsTab(
           features: null,
-          featuresError: 'مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.',
+          featuresError: 'مفاتيح الأدوات غير مركّبة على خادم هذا المحل بعد.',
           minBuild: null,
           latestBuild: 31,
           busy: false,
@@ -268,10 +268,10 @@ void main() {
       ),
     );
     expect(
-      find.text('مفاتيح الأدوات مو مركّبة عسيرفر هالمحل لسا.'),
+      find.text('مفاتيح الأدوات غير مركّبة على خادم هذا المحل بعد.'),
       findsOneWidget,
     );
-    expect(find.text('ما قدرت إقرا إعداد التحديث من السيرفر.'), findsOneWidget);
+    expect(find.text('تعذّرت قراءة إعداد التحديث من الخادم.'), findsOneWidget);
   });
 }
 

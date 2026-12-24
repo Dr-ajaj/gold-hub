@@ -123,7 +123,10 @@ class Sec extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (note != null) Text(note!, style: mutedStyle),
+                if (note != null)
+                  Flexible(
+                    child: Text(note!, style: mutedStyle, textAlign: TextAlign.end),
+                  ),
                 ?end,
               ],
             ),

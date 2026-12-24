@@ -80,7 +80,7 @@ Future<ActionsUsage> fetchActionsUsage(String token, DateTime now) async {
         (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast(),
       );
     }
-    if (r.statusCode == 401) throw 'التوكن غلط أو خلصت صلاحيته';
+    if (r.statusCode == 401) throw 'الرمز خاطئ أو انتهت صلاحيته';
     if (r.statusCode == 403) {
       throw 'ليست للرمز صلاحية قراءة الفوترة (راجع الخطوات أدناه)';
     }

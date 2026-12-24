@@ -46,7 +46,7 @@ final previewMembers = <Map<String, dynamic>>[
     'role': 'sales',
     'active': true,
     'blocked_by_developer': true,
-    'blocked_reason': 'ترك الشغل',
+    'blocked_reason': 'ترك العمل',
   },
   {
     'id': '4',

@@ -217,7 +217,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                           ? 'غير معروف'
                           : x.snap.priceHealth.any((h) => h['alert'] == true)
                           ? 'متوقف'
-                          : 'شغّال',
+                          : 'يعمل',
                       color: x.snap.priceHealth.any((h) => h['alert'] == true)
                           ? HubColors.danger
                           : HubColors.sage,
@@ -1800,7 +1800,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
                   ? 'جارٍ التنفيذ…'
                   : _on[s.id] == true
                   ? 'بالصيانة'
-                  : 'شغّال',
+                  : 'يعمل',
             ),
             value: _on[s.id] == true,
             onChanged: _busy == null ? (v) => _set(s, v) : null,
@@ -2149,7 +2149,7 @@ class _GoldPricesState extends State<GoldPricesScreen> {
                 children: [
                   Expanded(child: _title('الدهب (دولار للغرام)')),
                   PillTag(
-                    ok ? 'شغّال' : 'متوقف',
+                    ok ? 'يعمل' : 'متوقف',
                     color: ok ? HubColors.sage : HubColors.danger,
                   ),
                 ],

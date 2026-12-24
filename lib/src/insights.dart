@@ -106,7 +106,7 @@ List<HubAlert> contractAlerts(
         HubAlert(
           shopNames[c['shop_id']] ?? '${c['shop_id']}',
           d < 0 ? AlertLevel.danger : AlertLevel.warning,
-          d < 0 ? 'انتهى العقد' : 'العقد قرّب يخلص',
+          d < 0 ? 'انتهى العقد' : 'العقد يقترب من الانتهاء',
           d < 0 ? 'انتهى منذ ${-d} يوم، جدّده.' : 'باقي $d يوم، جهّز التجديد.',
         ),
 ];

@@ -30,7 +30,7 @@ void main() {
           license: {'type': 'until', 'until': '2026-12-20', 'active': true},
         ),
       ),
-      ['الترخيص قرّب يخلص'],
+      ['الترخيص يقترب من الانتهاء'],
     );
     expect(
       titles(
@@ -39,7 +39,7 @@ void main() {
           license: {'type': 'until', 'until': '2026-12-01', 'active': true},
         ),
       ),
-      ['الترخيص خلص'],
+      ['انتهى الترخيص'],
     );
     expect(
       titles(
@@ -75,7 +75,7 @@ void main() {
         'المحل ما اتصل',
         'نسخة قديمة',
         'تسجيلات جديدة',
-        'محاولات دخول مرفوضة كتير',
+        'محاولات دخول مرفوضة كثيرة',
         'جلب الأسعار متوقف',
       ]),
     );
@@ -96,7 +96,7 @@ void main() {
   });
   test('not connected', () {
     expect(titles(const ShopSnapshot(shopName: 'x', connected: false)), [
-      'مو متصل بسيرفر المحل',
+      'غير متصل بخادم المحل',
     ]);
   });
   test('billing: due soon and overdue', () {

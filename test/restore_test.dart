@@ -20,7 +20,7 @@ void main() {
       final text = lines.map((e) => '$e').toList();
       expect(text, contains('الخطة: عادية ← كاملة'));
       expect(text, contains('حد الموظفين: 1 ← بلا حد'));
-      expect(text, contains('حظر staff2@example.com: محظور ← مو محظور'));
+      expect(text, contains('حظر staff2@example.com: محظور ← غير محظور'));
       expect(text, contains('الورشة: مفتوح ← حسب الخطة'));
     });
 
@@ -30,7 +30,7 @@ void main() {
         previewSnapshotNow(),
         previewBackupData(1),
       );
-      expect(lines.single.what, 'رح ينشال: viewer@example.com');
+      expect(lines.single.what, 'سيُزال: viewer@example.com');
     });
 
     test('a removed member comes back', () {
@@ -39,7 +39,7 @@ void main() {
         previewBackupData(1),
         previewSnapshotNow(),
       );
-      expect(lines.single.what, 'رح يرجع: viewer@example.com (مشاهد)');
+      expect(lines.single.what, 'سيعود: viewer@example.com (مشاهد)');
     });
 
     test('old backups lack plan and tools', () {
@@ -125,7 +125,7 @@ void main() {
     );
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    expect(find.text('رجّع المختار (3)'), findsOneWidget);
+    expect(find.text('استعادة المحدد (3)'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('restore_tools')));
     await t.pump();
     await t.tap(find.byKey(const ValueKey('restorePicked')));
@@ -150,9 +150,9 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('رجّع'), findsNWidgets(4));
+    expect(find.text('استعادة'), findsNWidgets(4));
     expect(find.text('تراجع'), findsNWidgets(2));
-    expect(find.text('ما بيرجع'), findsNWidgets(2));
+    expect(find.text('لا يمكن استعادته'), findsNWidgets(2));
     expect(find.textContaining('قبل ترجيع'), findsWidgets);
   });
 }

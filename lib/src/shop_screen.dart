@@ -445,7 +445,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (l['type'] == 'until' && until != null) {
       final days = until.difference(DateTime.now()).inDays;
       if (days < 0) return ('تم', HubColors.danger, true);
-      if (days <= 14) return ('قرّب يخلص', HubColors.warn, false);
+      if (days <= 14) return ('ينتهي قريباً', HubColors.warn, false);
     }
     return ('فعّال', HubColors.sage, true);
   }
@@ -1177,7 +1177,7 @@ class _ShopScreenState extends State<ShopScreen> {
               children: [
                 DRow(
                   title: theme == null ? 'ثيم الشتوي' : 'ثيم $theme',
-                  sub: theme == null ? 'مطفي' : 'شغّال',
+                  sub: theme == null ? 'متوقف' : 'يعمل',
                   end: [
                     MiniSwitch(
                       label: 'الثيم',
@@ -1199,7 +1199,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 ),
               ],
             ),
-            note: theme == null ? 'مطفي' : 'شغّال',
+            note: theme == null ? 'متوقف' : 'يعمل',
           ),
           fold(
             8,

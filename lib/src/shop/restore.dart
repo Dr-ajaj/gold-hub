@@ -140,7 +140,7 @@ String _licType(Object? t) => switch (t) {
 
 String _state(Object? s) => switch (s) {
   'on' => 'مفتوح',
-  'off' => 'مسكّر',
+  'off' => 'متوقف',
   _ => 'حسب الخطة',
 };
 
@@ -170,8 +170,8 @@ List<DiffLine> diffSection(
       );
       line(
         'الإيقاف',
-        a['paused'] == true ? 'موقوف' : 'شغّال',
-        b['paused'] == true ? 'موقوف' : 'شغّال',
+        a['paused'] == true ? 'موقوف' : 'يعمل',
+        b['paused'] == true ? 'موقوف' : 'يعمل',
       );
       line('ملاحظة', _s(a['note']), _s(b['note']));
       line('رسالة لصاحب المحل', _s(a['owner_message']), _s(b['owner_message']));

@@ -547,7 +547,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     if (o == null) {
       return [
-        ('محلات شغّالة', '…', '', null),
+        ('محلات تعمل', '…', '', null),
         ('متصلون الآن', '…', '', null),
         ('مستحق هذا الشهر', '…', '', null),
         ('رسائل دعم ناطرة', '…', '', null),
@@ -564,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final unread = o.supportUnread;
     final since = o.oldestUnread;
     return [
-      ('محلات شغّالة', any ? '$working' : '—', 'من ${shops.length}', null),
+      ('محلات تعمل', any ? '$working' : '—', 'من ${shops.length}', null),
       (
         'متصلون الآن',
         any ? '$online' : '—',
@@ -969,7 +969,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       shopsCountAr(shops.length),
       if (shops.isNotEmpty)
-        working == shops.length ? 'كلهن شغّالين' : '$working شغّالين',
+        working == shops.length ? 'كلها تعمل' : '$working تعمل',
     ].join(' · ');
   }
 
@@ -1195,7 +1195,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'القفل بالبصمة أو PIN',
             sub: [
               HubSecurity.hasPin ? 'PIN مفعّل' : 'لا يوجد PIN',
-              if (HubSecurity.bioOn) 'البصمة شغّالة',
+              if (HubSecurity.bioOn) 'البصمة مفعّلة',
               if (HubSecurity.secureConfirm) 'تأكيد الأشياء الخطيرة',
             ].join(' · '),
             onTap: settings,

@@ -50,14 +50,14 @@ void main() {
     await phone(t);
     await home(t, 3);
     expect(find.byKey(const ValueKey('readOnlyRow')), findsOneWidget);
-    expect(find.text('ما في تعديل على أي محل وهو شغّال'), findsOneWidget);
+    expect(find.text('لا تعديل على أي محل ما دام مفعّلاً'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('readOnly')));
     await t.pump();
     expect(HubPrefs.readOnly, isTrue);
 
     await home(t, 0);
     expect(find.byKey(const ValueKey('readOnlyBanner')), findsOneWidget);
-    expect(find.text('وضع القراءة فقط شغّال، ما في تعديل'), findsOneWidget);
+    expect(find.text('وضع القراءة فقط مفعّل، لا يمكن التعديل'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('readOnlyOff')));
     await t.pump();
     expect(HubPrefs.readOnly, isFalse);
@@ -83,8 +83,8 @@ void main() {
       expect(find.byKey(ValueKey('payKind_$k')), findsOneWidget);
     }
     expect(find.byKey(const ValueKey('payKind_monthly')), findsNothing);
-    // Sample shop: «دفعة وحدة».
-    expect(find.textContaining('دفعة وحدة'), findsNWidgets(2));
+    // Sample shop: «دفعة واحدة».
+    expect(find.textContaining('دفعة واحدة'), findsNWidgets(2));
     await t.tap(find.byKey(const ValueKey('payKind_yearly')));
     await t.pump();
     expect(find.textContaining('· اشتراك سنوي'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     HubPrefs.readOnly = true;
     await t.tap(find.byKey(const ValueKey('payKind_once')));
     await t.pump();
-    expect(find.textContaining('· دفعة وحدة'), findsNothing);
+    expect(find.textContaining('· دفعة واحدة'), findsNothing);
     expect(find.textContaining('· اشتراك سنوي'), findsOneWidget);
     HubPrefs.readOnly = false;
   });

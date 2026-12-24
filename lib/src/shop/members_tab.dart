@@ -707,7 +707,7 @@ class _MemberSheetState extends State<_MemberSheet> {
             TextField(
               controller: _reason,
               enabled: !_blocked,
-              decoration: ovalInput('مثلاً: ترك الشغل'),
+              decoration: ovalInput('مثلاً: ترك العمل'),
             ),
             SizedBox(height: 18),
             Wrap(

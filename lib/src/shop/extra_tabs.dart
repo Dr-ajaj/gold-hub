@@ -139,7 +139,7 @@ class _ShopDevTabState extends State<ShopDevTab> {
       await _audit(widget.hub!, 'set_maintenance', s.id, {'on': v});
       setState(() => _maintenance = v);
       await widget.onChanged();
-      if (mounted) _snack(context, v ? 'أصبح المحل في الصيانة' : 'خلصت الصيانة');
+      if (mounted) _snack(context, v ? 'أصبح المحل في الصيانة' : 'انتهت الصيانة');
     });
   }
 

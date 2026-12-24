@@ -157,7 +157,7 @@ class _HandoffScreenState extends State<HandoffScreen> {
         SizedBox(height: 10),
         muted(
           f.next == null
-              ? 'كل الأسلاك خلصت، المحل جاهز للتسليم ✓'
+              ? 'اكتملت جميع الأسلاك، المحل جاهز للتسليم ✓'
               : 'الخطوة الجاية: ${f.next!.title}',
         ),
       ],

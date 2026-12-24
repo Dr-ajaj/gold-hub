@@ -15,7 +15,7 @@ import 'widgets.dart';
 // show switch per update, and a per-shop override (shop_whats_new).
 
 /// The per-shop choices: auto follows the update's global switch.
-const wnStates = [('auto', 'تلقائي'), ('on', 'شغّال'), ('off', 'مطفي')];
+const wnStates = [('auto', 'تلقائي'), ('on', 'يعمل'), ('off', 'متوقف')];
 
 /// Who sees an update (whats_new.audience).
 const wnAudiences = [('admins', 'المالك والمدير'), ('all', 'الكل')];
@@ -241,7 +241,7 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
                       [
                         version,
                         on ? 'ظاهر في هذا المحل' : 'مخفي في هذا المحل',
-                        'العام ${show ? 'شغّال' : 'مطفي'}',
+                        'العام ${show ? 'يعمل' : 'متوقف'}',
                       ].join(' · '),
                       style: mutedStyle.copyWith(height: 1.35),
                     ),
@@ -545,7 +545,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
               sub: [
                 w.version,
                 wnAudience(w.audience),
-                if (w.mixed) 'شغّال ببعض المحلات',
+                if (w.mixed) 'مفعّل في بعض المحلات',
                 if (w.show.length < ok.length)
                   'موجود على ${w.show.length} من ${ok.length}',
               ].join(' · '),

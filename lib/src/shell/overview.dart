@@ -37,7 +37,7 @@ String shopStateLabel(ShopSnapshot? s, DateTime now) {
     ShopState.loading => 'جارٍ التحميل',
     ShopState.offline => 'غير متصل',
     ShopState.active => 'فعّال',
-    ShopState.ending => 'قرّب يخلص',
+    ShopState.ending => 'ينتهي قريباً',
     ShopState.stopped =>
       s!.license?['active'] == false
           ? 'موقوف'
@@ -87,8 +87,8 @@ String agoAr(DateTime? t, DateTime now) {
 
 const _weekdays = [
   'الاثنين',
-  'التلاتا',
-  'الأربعا',
+  'الثلاثاء',
+  'الأربعاء',
   'الخميس',
   'الجمعة',
   'السبت',

@@ -100,7 +100,7 @@ class ShopToolsTab extends StatelessWidget {
 
   /// What each plan gives (trial keeps the older line).
   static String planSummary(String? plan) => switch (plan) {
-    'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفولة',
+    'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفلة',
     'full' => 'كل شيء مفتوح، أسعار تلقائية، موظفين بلا حد',
     'trial' => 'كل شيء مفتوح $trialDays أيام، وبعدها يُقفل الحفظ حتى يدفع',
     _ => 'الأدوات مقفلة إلا ما تفتحه',
@@ -163,7 +163,7 @@ class ShopToolsTab extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          child: Text('البيع والشراء دايماً شغّالين', style: mutedStyle),
+          child: Text('البيع والشراء مفعّلان دائماً', style: mutedStyle),
         ),
         if (featuresError != null)
           DRow(

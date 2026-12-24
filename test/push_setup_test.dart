@@ -59,18 +59,18 @@ void main() {
   test('messages for each outcome', () {
     expect(
       const PushSetupResult(PushSetupStatus.done, 'دار دهب').message,
-      contains('انربطت الإشعارات'),
+      contains('رُبطت الإشعارات'),
     );
     expect(
       const PushSetupResult(PushSetupStatus.needsShopUpdate, 'دار دهب').message,
-      contains('بدو التحديث'),
+      contains('يحتاج إلى التحديث'),
     );
     expect(
       const PushSetupResult(PushSetupStatus.notConnected, 'دار دهب').message,
-      contains('مو متصل'),
+      contains('غير متصل'),
     );
     final f = const PushSetupResult(PushSetupStatus.failed, 'دار دهب', 'سبب');
-    expect(f.message, contains('ما زبط'));
+    expect(f.message, contains('تعذّر'));
     expect(f.message, contains('(سبب)'));
     expect(f.ok, isFalse);
     expect(const PushSetupResult(PushSetupStatus.done, 'x').ok, isTrue);
