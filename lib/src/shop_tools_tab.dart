@@ -96,7 +96,7 @@ class ShopToolsTab extends StatelessWidget {
 
   /// Keys of the «أدوات السعودية» group (shop server v160): shown for Saudi
   /// shops, and elsewhere only when the developer already changed them.
-  static const saudiKeys = ['display_pieces', 'sale_drafts'];
+  static const saudiKeys = ['display_pieces', 'piece_barcode', 'sale_drafts'];
 
   /// Keys that mean nothing in Saudi Arabia (prices of the Syrian pound).
   static const syrianKeys = ['pma_prices'];
