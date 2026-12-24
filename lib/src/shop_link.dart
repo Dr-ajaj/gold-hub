@@ -390,6 +390,57 @@ extension SupportDevices on ShopLink {
   }
 }
 
+/// «حماية الأجهزة» (shop migration v157, 2026-12-24).
+extension ShopProtection on ShopLink {
+  /// The switch, the limits and the devices of a shop; null = older server.
+  Future<Map<String, dynamic>?> shopDevices(String shopId) async {
+    try {
+      return ((await db.rpc(
+        'admin_shop_devices',
+        params: {'p_shop': shopId},
+      )) as Map).cast();
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> setDeviceRules(
+    String shopId, {
+    required bool enabled,
+    int? shop,
+    int? owner,
+    int? staff,
+  }) async {
+    _guard();
+    await db.rpc(
+      'admin_set_device_rules',
+      params: {
+        'p_shop': shopId,
+        'p_enabled': enabled,
+        'p_owner_limit': owner,
+        'p_staff_limit': staff,
+        'p_shop_limit': shop,
+      },
+    );
+    await _log('device_rules', {
+      'enabled': enabled,
+      'shop': shop,
+      'owner': owner,
+      'staff': staff,
+    });
+  }
+
+  Future<void> decideDevice(String id, String label, bool approve) async {
+    _guard();
+    await db.rpc(
+      'admin_decide_device',
+      params: {'p_id': id, 'p_approve': approve},
+    );
+    await _log('device_block', {'device': label, 'blocked': !approve});
+  }
+}
+
 extension ShopLinkFeatures on ShopLink {
   // ---------- forced update (per shop server) ----------
   /// The shop server's lowest allowed build ({min_build}).

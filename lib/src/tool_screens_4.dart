@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'shop_devices.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
@@ -229,39 +230,141 @@ class _SupportInboxState extends State<SupportInboxScreen> {
 
 // ================================================================ devices
 
+/// One shop's devices as loaded from its server.
+class ShopDevicesData {
+  ShopDevicesData(
+    this.shop, {
+    this.shopId,
+    this.rules,
+    this.plain = const [],
+    this.note,
+  });
+  final HubShop shop;
+  final String? shopId;
+  final DeviceRules? rules;
+  final List<Map<String, dynamic>> plain;
+  final String? note;
+}
+
 class DevicesScreen extends StatefulWidget {
   DevicesScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
-  final List<ServerRows>? preview;
+  final List<ShopDevicesData>? preview;
   @override
   State<DevicesScreen> createState() => _DevicesState();
 }
 
 class _DevicesState extends State<DevicesScreen> {
-  late Future<List<ServerRows>> _f = _load();
+  late Future<List<ShopDevicesData>> _f = _load();
+  bool _busy = false;
 
-  Future<List<ServerRows>> _load() => widget.preview != null
-      ? Future.value(widget.preview)
-      : _loadAll(widget.hub!, widget.shops, (l) => l.devices());
+  Future<List<ShopDevicesData>> _load() async => widget.preview != null
+      ? widget.preview!
+      : Future.wait([for (final s in widget.shops) _one(s)]);
 
-  String _label(Map<String, dynamic> d) {
-    final l = '${d['label'] ?? ''}'.trim();
-    if (l.isNotEmpty) return l;
-    return switch ('${d['platform']}') {
-      'android' => 'موبايل أندرويد',
-      'ios' => 'آيفون',
-      'windows' => 'كمبيوتر ويندوز',
-      'macos' => 'ماك',
-      'web' => 'متصفح (ويب)',
-      _ => 'جهاز',
-    };
+  Future<ShopDevicesData> _one(HubShop s) async {
+    final l = ShopLink(s, widget.hub!);
+    try {
+      if (!await l.restore()) {
+        return ShopDevicesData(s, note: 'مو متصل بسيرفر هالمحل');
+      }
+      final id = (await l.license())?['shop_id'] as String?;
+      final j = id == null ? null : await l.shopDevices(id);
+      final rules = j == null ? null : DeviceRules.fromJson(j);
+      final plain = rules?.enabled == true
+          ? const <Map<String, dynamic>>[]
+          : await l.devices();
+      return ShopDevicesData(
+        s,
+        shopId: id,
+        rules: rules,
+        plain: plain,
+        note: rules == null && plain.isEmpty ? 'ما في أجهزة مسجّلة لسّا' : null,
+      );
+    } catch (e) {
+      return ShopDevicesData(
+        s,
+        note: isMissingRpc(e) ? 'سيرفر هالمحل بدو تحديث' : shopError(e),
+      );
+    }
   }
 
-  Future<void> _toggle(HubShop s, Map<String, dynamic> d) async {
+  Future<void> _act(
+    ShopDevicesData s,
+    Future<void> Function(ShopLink l) op,
+    String done,
+  ) async {
+    if (widget.hub == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final l = ShopLink(s.shop, widget.hub!);
+      if (!await l.restore()) throw StateError('offline');
+      await op(l);
+      if (mounted) _toast(context, done);
+    } catch (e) {
+      if (mounted) _toast(context, shopError(e));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _f = _load();
+        });
+      }
+    }
+  }
+
+  Future<void> _rules(ShopDevicesData s, DeviceRules r) async {
+    if (blockedByReadOnly(context)) return;
+    final was = s.rules!;
+    if (r.enabled != was.enabled) {
+      final old = was.withoutDevice;
+      if (!await confirmDialog(
+        context,
+        r.enabled ? 'تشغيل الحماية' : 'إيقاف الحماية',
+        r.enabled
+            ? 'الأجهزة المستعملة بآخر 30 يوم بتنقبل، والجديد بينتظر موافقة.'
+                  '${old > 0 ? '\n\n$old على نسخة قديمة رح ينقفل عندهن لحتى يحدّثو.' : ''}'
+            : 'أي جهاز بيقدر يفتح ${s.shop.name}.',
+      )) {
+        return;
+      }
+    }
+    await _act(
+      s,
+      (l) => l.setDeviceRules(
+        s.shopId!,
+        enabled: r.enabled,
+        shop: r.shop,
+        owner: r.owner,
+        staff: r.staff,
+      ),
+      'انحفظ',
+    );
+  }
+
+  Future<void> _decide(
+    ShopDevicesData s,
+    Map<String, dynamic> d,
+    bool approve,
+  ) async {
+    if (blockedByReadOnly(context)) return;
+    final label = deviceLabel(d);
+    if (!approve &&
+        !await confirmDialog(context, 'حظر $label', '${d['email'] ?? ''}')) {
+      return;
+    }
+    await _act(
+      s,
+      (l) => l.decideDevice('${d['id']}', label, approve),
+      approve ? 'انقبل الجهاز' : 'انحظر الجهاز',
+    );
+  }
+
+  Future<void> _toggle(ShopDevicesData s, Map<String, dynamic> d) async {
     if (blockedByReadOnly(context)) return;
     final block = d['blocked'] != true;
-    final label = _label(d);
+    final label = deviceLabel(d);
     var reason = '';
     if (block) {
       final v = await askForm(context, 'حظر $label', ['السبب (اختياري)']);
@@ -272,106 +375,40 @@ class _DevicesState extends State<DevicesScreen> {
     if (!await confirmDialog(
       context,
       block ? 'حظر الجهاز' : 'فك الحظر',
-      block
-          ? 'الجهاز «$label» رح ينقفل التطبيق عليه فوراً، حتى لو الحساب نفسه سليم. الحسابات على أجهزة تانية ما بتتأثر.'
-          : 'الجهاز «$label» رح يرجع يشتغل عادي.',
+      '$label · ${d['email'] ?? ''}',
     )) {
       return;
     }
-    try {
-      final l = ShopLink(s, widget.hub!);
-      await l.restore();
-      await l.setDeviceBlock('${d['device_id']}', label, block, reason);
-      if (mounted) {
-        _toast(context, block ? 'انحظر الجهاز' : 'انفك الحظر');
-        setState(() => _f = _load());
-      }
-    } catch (e) {
-      if (mounted) _toast(context, shopError(e));
-    }
+    await _act(
+      s,
+      (l) => l.setDeviceBlock('${d['device_id']}', label, block, reason),
+      block ? 'انحظر الجهاز' : 'انفك الحظر',
+    );
   }
 
   @override
-  Widget build(BuildContext context) => ToolFrame2('حظر الأجهزة', [
-    Padding(
-      padding: EdgeInsets.only(bottom: 14),
-      child: muted(
-        'كل جهاز فتح التطبيق (من نسخة 1.3.13 وفوق). الجهاز المحظور بيطلعلو شاشة القفل حتى لو غيّر الحساب. حسابك كمطوّر ما بينحظر.',
-      ),
-    ),
-    FutureBuilder<List<ServerRows>>(
+  Widget build(BuildContext context) => ToolFrame2('الأجهزة', [
+    FutureBuilder<List<ShopDevicesData>>(
       future: _f,
       builder: (context, snap) {
         if (!snap.hasData) return _loading();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final srv in snap.data!) ...[
-              Padding(
-                padding: EdgeInsets.only(bottom: 8, top: 4),
-                child: Text(
-                  srv.shop.name,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                ),
+            for (final s in snap.data!)
+              ShopDevicesCard(
+                name: s.shop.name,
+                note: s.note,
+                rules: s.rules,
+                plain: s.plain,
+                busy: _busy,
+                onRules: (r) => _rules(s, r),
+                onDecide: (d, ok) => _decide(s, d, ok),
+                onBlock: (d) => _toggle(s, d),
               ),
-              if (srv.note != null || srv.rows.isEmpty)
-                Panel(child: muted(srv.note ?? 'ما في أجهزة مسجّلة لسّا')),
-              for (final d in srv.rows) _device(srv.shop, d),
-              SizedBox(height: 10),
-            ],
           ],
         );
       },
     ),
   ]);
-
-  Widget _device(HubShop s, Map<String, dynamic> d) {
-    final blocked = d['blocked'] == true;
-    return Padding(
-      padding: EdgeInsets.only(bottom: 10),
-      child: Panel(
-        child: Row(
-          children: [
-            Icon(switch ('${d['platform']}') {
-              'android' || 'ios' => Icons.smartphone,
-              'web' => Icons.public,
-              _ => Icons.computer,
-            }, color: blocked ? HubColors.danger : HubColors.label),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _label(d),
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  muted(
-                    '${d['email'] ?? '—'} · ${d['platform'] ?? ''} · آخر ظهور ${fmtDate(d['last_seen'])}',
-                  ),
-                  if (blocked && '${d['blocked_reason'] ?? ''}'.isNotEmpty)
-                    muted('السبب: ${d['blocked_reason']}'),
-                ],
-              ),
-            ),
-            SizedBox(width: 8),
-            blocked
-                ? OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: Size(110, 44)),
-                    onPressed: () => _toggle(s, d),
-                    child: Text('فك الحظر'),
-                  )
-                : FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: Size(110, 44),
-                      backgroundColor: HubColors.danger,
-                    ),
-                    onPressed: () => _toggle(s, d),
-                    child: Text('حظر'),
-                  ),
-          ],
-        ),
-      ),
-    );
-  }
 }

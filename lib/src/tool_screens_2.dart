@@ -571,6 +571,7 @@ String auditActionAr(Object? a) => switch (a) {
   'payment' => 'دفعة',
   'support_reply' => 'رد على رسالة دعم',
   'device_block' => 'حظر/فك جهاز',
+  'device_rules' => 'حماية الأجهزة',
   _ => '$a',
 };
 
