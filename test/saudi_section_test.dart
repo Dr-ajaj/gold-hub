@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/home_screen.dart';
 import 'package:gold_hub/src/preview_data.dart';
+import 'package:gold_hub/src/shop/tool_limits.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/shop_tools_tab.dart';
 import 'package:gold_hub/src/tool_screens_3.dart';
@@ -74,6 +75,41 @@ void main() {
     expect(find.byKey(const ValueKey('group_saudi')), findsNothing);
     expect(find.byKey(const ValueKey('tool_display_pieces')), findsNothing);
     expect(find.byKey(const ValueKey('tool_pma_prices')), findsOneWidget);
+  });
+
+  testWidgets('limits: a typed number makes the version the shop\'s own', (
+    t,
+  ) async {
+    ToolLimits? got;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () async => got = await toolLimitsSheet(
+                c,
+                'display_pieces',
+                'x',
+                previewLimits['display_pieces']!,
+              ),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('limit_pieces')), '2000');
+    await t.enterText(find.byKey(const ValueKey('limit_categories')), '');
+    await t.tap(find.byKey(const ValueKey('limitsSave')));
+    await t.pumpAndSettle();
+    expect(got!.version, isNull);
+    expect(got!.values, {'categories': null, 'pieces': 2000, 'designs': 1000});
+    expect(
+      got!.line('display_pieces'),
+      'مخصّصة · تصنيفات بلا حد · 2000 قطعة · 1000 شكل',
+    );
   });
 
   testWidgets('new shop: the currency follows the country', (t) async {

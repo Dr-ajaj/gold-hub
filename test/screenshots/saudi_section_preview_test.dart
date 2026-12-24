@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/home_screen.dart';
+import 'package:gold_hub/src/preview_data.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +57,10 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     HubColors.apply(true);
+    // «المعروضات» opened for the shop in the picture.
+    for (final f in previewFeatures['features'] as List) {
+      if (f['key'] == 'display_pieces') f['state'] = 'on';
+    }
     await t.pumpWidget(
       RepaintBoundary(
         key: root,
@@ -84,5 +89,11 @@ void main() {
     await t.dragUntilVisible(last, find.byType(ListView).last, const Offset(0, -120));
     await t.drag(find.byType(ListView).last, const Offset(0, -90));
     await save(t, '3_tools');
+    await t.tap(find.byKey(const ValueKey('limits_display_pieces')));
+    await save(t, '5_limits');
+    await t.enterText(find.byKey(const ValueKey('limit_pieces')), '2000');
+    await t.enterText(find.byKey(const ValueKey('limit_categories')), '');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await save(t, '6_custom');
   });
 }

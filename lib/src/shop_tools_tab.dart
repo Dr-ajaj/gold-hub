@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'shell/ui.dart';
+import 'shop/tool_limits.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'widgets.dart' show PillTag;
@@ -33,10 +34,16 @@ class ShopToolsTab extends StatelessWidget {
     this.staffLimit,
     this.onSetStaffLimit,
     this.country,
+    this.limits,
+    this.onSetLimits,
   });
 
   /// Country of the shop (`SA`, `SY`): Saudi shops get their own group.
   final String? country;
+
+  /// Limits by tool key; null = the shop server has none (rows as before).
+  final Map<String, ToolLimits>? limits;
+  final void Function(String key, ToolLimits limits)? onSetLimits;
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
   final Map<String, dynamic>? features;
@@ -210,7 +217,7 @@ class ShopToolsTab extends StatelessWidget {
         ],
         if (featuresError == null && saudi.isNotEmpty) ...[
           _groupHead('group_saudi', 'أدوات السعودية'),
-          for (final f in saudi) _toolRow(f),
+          for (final f in saudi) ...[_toolRow(f), ?_limitsRow(context, f)],
         ],
         if (features != null && featuresError == null && settings.isNotEmpty ||
             staff != null) ...[
@@ -252,6 +259,35 @@ class ShopToolsTab extends StatelessWidget {
               final r = await staffLimitSheet(context, s.limit);
               if (r != null && r.$1 != s.limit) set(r.$1);
             },
+    );
+  }
+
+  /// The numbers of an open tool that has limits; a tap changes them.
+  Widget? _limitsRow(BuildContext context, Map<String, dynamic> f) {
+    final key = f['key'] as String;
+    final l = limits?[key];
+    final set = onSetLimits;
+    if (l == null || !limitFields.containsKey(key) || !_effective(f)) {
+      return null;
+    }
+    Future<void> open() async {
+      final r = await toolLimitsSheet(
+        context,
+        key,
+        'حدود ${f['title_ar'] ?? key}',
+        l,
+      );
+      if (r != null) set!(key, r);
+    }
+
+    final tap = busy || set == null ? null : open;
+    return DRow(
+      key: ValueKey('limits_$key'),
+      title: 'حدود النسخة',
+      titleStyle: TextStyle(fontSize: 13),
+      sub: l.line(key),
+      onTap: tap,
+      end: [ActText('تعديل', onTap: tap)],
     );
   }
 

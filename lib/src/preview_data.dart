@@ -3,6 +3,7 @@ import 'alerts.dart';
 import 'handoff.dart';
 import 'insights.dart';
 import 'shop_devices.dart';
+import 'shop/tool_limits.dart';
 import 'shop_link.dart';
 import 'tool_screens_3.dart';
 import 'tool_screens_4.dart';
@@ -899,3 +900,11 @@ List<Map<String, dynamic>> previewActivity() => [
   {'id': '2', 'email': 'owner@example.com', 'action': 'delete', 'entity': 'sale_payments', 'at': '2026-11-05T12:02:00', 'details': {'old': {'amount': 500, 'currency': 'USD'}}},
   {'id': '3', 'email': 'owner@example.com', 'action': 'edit', 'entity': 'shop_settings', 'at': '2026-11-05T12:04:00', 'details': {}},
 ];
+
+/// Limits of the Saudi preview shop (the owner's example numbers).
+final previewLimits = <String, ToolLimits>{
+  'display_pieces': ToolLimits(
+    'basic',
+    limitVersions['display_pieces']!['basic']!.$2,
+  ),
+};

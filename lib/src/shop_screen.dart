@@ -693,6 +693,11 @@ class _ShopScreenState extends State<ShopScreen> {
     parts: parts,
     embedded: true,
     country: widget.shop.country,
+    // Only the preview for now: shop servers have no limits yet.
+    limits: _preview ? previewLimits : null,
+    onSetLimits: _preview
+        ? (k, l) => setState(() => previewLimits[k] = l)
+        : null,
     features: _features,
     featuresError: _featuresError,
     minBuild: _minBuild,
