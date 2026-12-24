@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart';
+import 'mfa_screens.dart';
 import 'theme.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   bool _hide = true, _busy = false, _remember = true;
+  late bool _needsCode = widget.auth?.mfa.needsCode ?? false;
   String? _error, _info;
 
   Future<void> _go() async {
@@ -34,8 +36,30 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = false;
       _error = err;
+      _needsCode = err == null && auth.mfa.needsCode;
+      _pass.clear();
     });
-    if (err == null) widget.onSignedIn();
+    if (err == null && !_needsCode) widget.onSignedIn();
+  }
+
+  Future<String?> _code(String code) async {
+    final auth = widget.auth!;
+    final err = await auth.enterCode(code);
+    if (!mounted) return null;
+    if (err == null) {
+      widget.onSignedIn();
+    } else if (auth.session == null) {
+      setState(() {
+        _needsCode = false;
+        _error = err;
+      });
+    }
+    return err;
+  }
+
+  Future<void> _cancelCode() async {
+    await widget.auth?.signOut();
+    if (mounted) setState(() => _needsCode = false);
   }
 
   Future<void> _forgot() async {
@@ -59,6 +83,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_needsCode) {
+      return Scaffold(
+        body: SafeArea(
+          child: CodeCard(
+            server: 'قاعدة البيانات',
+            onCode: _code,
+            onCancel: _cancelCode,
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: Center(

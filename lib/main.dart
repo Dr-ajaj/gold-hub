@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -53,7 +55,34 @@ class HubApp extends StatefulWidget {
 
 class _HubAppState extends State<HubApp> {
   late bool _signedIn =
-      (_pv.endsWith('home') || _pv == 'update') || widget.auth?.session != null;
+      (_pv.endsWith('home') || _pv == 'update') ||
+      (widget.auth?.session != null && !widget.auth!.mfa.needsCode);
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _askCode();
+    // A code turned on from another device shows with the next token.
+    _authSub = widget.auth?.db.auth.onAuthStateChange.listen((e) {
+      if (e.event == AuthChangeEvent.tokenRefreshed) _askCode();
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  /// Sessions that still owe the second code go back to the sign-in screen.
+  Future<void> _askCode() async {
+    if (await widget.auth?.mfa.check() != true || !mounted) return;
+    try {
+      await widget.auth!.db.auth.refreshSession(); // now knows its codes
+    } catch (_) {}
+    if (mounted) setState(() => _signedIn = false);
+  }
 
   int _themeGen = 0;
   void _retheme() => setState(() {

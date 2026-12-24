@@ -11,8 +11,11 @@ import 'alerts.dart';
 import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
+import 'mfa.dart';
+import 'mfa_screens.dart';
 import 'push_setup.dart';
 import 'security.dart';
+import 'shell/ui.dart' show DRow;
 import 'shop/restore.dart' show shopSnapshot;
 import 'shop_link.dart';
 import 'theme.dart';
@@ -1918,6 +1921,25 @@ class _SettingsState extends State<HubSettingsScreen> {
     ),
     SizedBox(height: 8),
     _title('بصمة و PIN'),
+    _gap(10),
+    Panel(
+      padding: EdgeInsets.zero,
+      child: DRow(
+        key: const ValueKey('hubMfa'),
+        title: 'رمز التحقق',
+        end: [Icon(Icons.chevron_right, size: 18)],
+        onTap: widget.hub == null
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MfaScreen(
+                    server: 'قاعدة البيانات',
+                    mfa: Mfa(widget.hub!.auth),
+                  ),
+                ),
+              ),
+      ),
+    ),
     _gap(10),
     Panel(
       child: Column(

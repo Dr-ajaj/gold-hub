@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'hub_prefs.dart';
+import 'mfa.dart';
 import 'shop/restore.dart';
 
 /// A shop registered in the hub (table `shops`).
@@ -52,7 +53,10 @@ class ShopLink {
   final SupabaseClient db;
 
   String get _prefKey => 'shop_session_${shop.id}';
-  bool get connected => db.auth.currentSession != null;
+
+  /// Second sign-in code on this shop's server.
+  late final mfa = Mfa(db.auth);
+  bool get connected => db.auth.currentSession != null && !mfa.needsCode;
 
   /// Restores the saved session of this shop, if any.
   Future<bool> restore() async {
@@ -61,7 +65,7 @@ class ShopLink {
     try {
       await db.auth.recoverSession(raw);
       await _save();
-      return true;
+      return !mfa.needsCode;
     } catch (_) {
       return false;
     }
@@ -84,7 +88,7 @@ class ShopLink {
         password: password,
       );
       await _save();
-      await _log('connect');
+      if (!mfa.needsCode) await _log('connect');
       return null;
     } on AuthException catch (e) {
       return e.message.toLowerCase().contains('invalid login')
@@ -94,6 +98,19 @@ class ShopLink {
       return 'لا يوجد اتصال بخادم المحل';
     }
   }
+
+  /// Second step of [connect] while [Mfa.needsCode].
+  Future<String?> enterCode(String code) async {
+    final e = await mfa.verify(code);
+    if (e == null) {
+      await _save();
+      await _log('connect');
+    }
+    return e;
+  }
+
+  /// Keeps the session after the codes changed.
+  Future<void> saveSession() => _save();
 
   Future<void> disconnect() async {
     try {

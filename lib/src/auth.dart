@@ -1,11 +1,17 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'mfa.dart';
+
 /// Signs in with e-mail + password, then asks the hub whether this account
 /// is the developer. Anyone else is signed out straight away.
 class HubAuth {
   HubAuth(this.db);
   final SupabaseClient db;
+
+  /// Second sign-in code. After [signIn] ask [Mfa.needsCode]: the hub opens
+  /// only once [enterCode] accepted it.
+  late final mfa = Mfa(db.auth);
 
   Session? get session => db.auth.currentSession;
 
@@ -27,12 +33,19 @@ class HubAuth {
     } catch (_) {
       return 'لا يوجد اتصال بالخادم';
     }
-    if (!await isDeveloper()) {
-      await db.auth.signOut();
-      return 'ليست لهذا الحساب صلاحية';
-    }
     await (await SharedPreferences.getInstance()).setBool('remember', remember);
-    return null;
+    // The server says "not a developer" until the code is entered.
+    return mfa.needsCode ? null : _onlyDeveloper();
+  }
+
+  /// Second step of [signIn].
+  Future<String?> enterCode(String code) async =>
+      await mfa.verify(code) ?? await _onlyDeveloper();
+
+  Future<String?> _onlyDeveloper() async {
+    if (await isDeveloper()) return null;
+    await db.auth.signOut();
+    return 'ليست لهذا الحساب صلاحية';
   }
 
   Future<bool> isDeveloper() async {
