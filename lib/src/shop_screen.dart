@@ -1,3 +1,4 @@
+import 'activity_log_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -1318,6 +1319,14 @@ class _ShopScreenState extends State<ShopScreen> {
               '$online متصلين هلق · ${today.length} دخلوا اليوم · ${_presence.length} أجهزة',
           titleStyle: mutedStyle.copyWith(fontSize: 12.5),
         ),
+        _divided(
+          DRow(
+            key: const ValueKey('activityLog'),
+            title: 'سجل النشاط',
+            end: [const Icon(Icons.chevron_right, size: 18)],
+            onTap: _openLog,
+          ),
+        ),
         if (_presence.isEmpty) _divided(DRow(title: 'ما في أجهزة')),
         for (final p in _presence)
           _divided(
@@ -1331,6 +1340,23 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  void _openLog() {
+    final l = _link;
+    if (!_preview && (l == null || _shopId.isEmpty)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ActivityLogScreen(
+          shopName: widget.shop.name,
+          load: () async => _preview ? previewActivity() : l!.activity(_shopId),
+          delete: (id) async =>
+              _preview ? _previewToast() : l!.deleteActivity(_shopId, id),
+          clear: (before) async =>
+              _preview ? _previewToast() : l!.clearActivity(_shopId, before),
+        ),
+      ),
     );
   }
 
