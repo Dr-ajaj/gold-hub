@@ -56,7 +56,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('امحي'), findsNWidgets(3));
+    expect(find.text('احذف'), findsNWidgets(3));
     expect(find.text('عدّل'), findsNothing);
     final shot = Platform.environment['SHOT'];
     if (shot != null) {
@@ -67,17 +67,17 @@ void main() {
       });
     }
 
-    await t.tap(find.text('امحي').first);
+    await t.tap(find.text('احذف').first);
     await t.pumpAndSettle();
     await t.tap(find.text('إلغاء'));
     await t.pumpAndSettle();
     expect(deleted, isEmpty);
-    await t.tap(find.text('امحي').first);
+    await t.tap(find.text('احذف').first);
     await t.pumpAndSettle();
     await t.tap(find.text('تأكيد'));
     await t.pumpAndSettle();
     expect(deleted, ['1']);
-    await t.tap(find.text('فضّي السجل كلّه'));
+    await t.tap(find.text('أفرغ السجل كله'));
     await t.pumpAndSettle();
     await t.tap(find.text('تأكيد'));
     await t.pumpAndSettle();

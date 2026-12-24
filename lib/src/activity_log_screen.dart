@@ -29,7 +29,7 @@ const _verbs = {
   'edit': 'عدّل',
   'delete': 'حذف',
   'login': 'دخل',
-  'logout': 'طلع',
+  'logout': 'خرج',
 };
 
 /// Arabic one-liner of a log row (same wording as the shop app).
@@ -83,7 +83,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ما انمسح شي، سيرفر المحل ما قبل')),
+          const SnackBar(content: Text('لم يُحذف شيء، رفض خادم المحل الطلب')),
         );
       }
     }
@@ -101,8 +101,8 @@ class _ActivityLogState extends State<ActivityLogScreen> {
         OutlinedButton(
           onPressed: _busy
               ? null
-              : () => _run('امحي السطر؟', what, () => widget.delete('${e['id']}')),
-          child: Text('امحي', style: TextStyle(color: HubColors.danger)),
+              : () => _run('حذف السطر؟', what, () => widget.delete('${e['id']}')),
+          child: Text('احذف', style: TextStyle(color: HubColors.danger)),
         ),
       ],
     );
@@ -142,7 +142,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (shown.isEmpty) const DRow(title: 'السجل فاضي'),
+                          if (shown.isEmpty) const DRow(title: 'السجل فارغ'),
                           for (final (i, e) in shown.indexed) ...[
                             if (i > 0) Divider(height: 1, color: HubColors.edge),
                             _row(e),
@@ -155,27 +155,27 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                       onPressed: _busy
                           ? null
                           : () => _run(
-                              'امحي الأقدم من 6 أشهر؟',
+                              'حذف الأقدم من 6 أشهر؟',
                               widget.shopName,
                               () => widget.clear(
                                 DateTime.now().subtract(const Duration(days: 183)),
                               ),
                             ),
-                      child: const Text('امحي الأقدم من 6 أشهر'),
+                      child: const Text('احذف الأقدم من 6 أشهر'),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton(
                       onPressed: _busy
                           ? null
                           : () => _run(
-                              'فضّي السجل كلّه؟',
-                              '${widget.shopName}: ما بيرجع.',
+                              'إفراغ السجل كله؟',
+                              '${widget.shopName}: لا يمكن استرجاعه.',
                               () => widget.clear(
                                 DateTime.now().add(const Duration(days: 1)),
                               ),
                             ),
                       child: Text(
-                        'فضّي السجل كلّه',
+                        'أفرغ السجل كله',
                         style: TextStyle(color: HubColors.danger),
                       ),
                     ),
