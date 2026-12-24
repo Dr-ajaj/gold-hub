@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart';
 import 'hub_prefs.dart';
+import 'mfa_screens.dart';
 import 'security.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show pillInput;
@@ -20,7 +21,7 @@ class AutoLock extends StatefulWidget {
 
 class _AutoLockState extends State<AutoLock> {
   Timer? _t;
-  bool _locked = false, _busy = false, _hide = true;
+  bool _locked = false, _busy = false, _hide = true, _needsCode = false;
   String? _err;
   final _pass = TextEditingController();
 
@@ -49,10 +50,18 @@ class _AutoLockState extends State<AutoLock> {
   }
 
   Future<void> _tryBio() async {
-    if (await HubSecurity.bio('افتح قاعدة البيانات') && mounted) {
-      setState(() => _locked = false);
-      _poke();
-    }
+    if (await HubSecurity.bio('افتح قاعدة البيانات') && mounted) _open();
+  }
+
+  /// Uncovers the hub, or asks for the second code when the session owes it
+  /// (the password opens a new session, which always does).
+  void _open() {
+    setState(() {
+      _err = null;
+      _pass.clear();
+      _locked = _needsCode = widget.auth?.mfa.needsCode ?? false;
+    });
+    _poke();
   }
 
   Future<void> _unlock() async {
@@ -61,12 +70,7 @@ class _AutoLockState extends State<AutoLock> {
     if (auth == null || email == null) return;
     if (HubSecurity.hasPin && HubSecurity.validPin(_pass.text)) {
       if (await HubSecurity.checkPin(_pass.text)) {
-        setState(() {
-          _locked = false;
-          _err = null;
-          _pass.clear();
-        });
-        _poke();
+        if (mounted) _open();
         return;
       }
       setState(() => _err = 'الـ PIN غلط');
@@ -81,12 +85,14 @@ class _AutoLockState extends State<AutoLock> {
     setState(() {
       _busy = false;
       _err = e;
-      if (e == null) {
-        _locked = false;
-        _pass.clear();
-      }
     });
-    _poke();
+    if (e == null) _open();
+  }
+
+  Future<String?> _code(String code) async {
+    final e = await widget.auth!.enterCode(code);
+    if (e == null && mounted) _open();
+    return e;
   }
 
   @override
@@ -98,85 +104,95 @@ class _AutoLockState extends State<AutoLock> {
         widget.child,
         if (_locked)
           Positioned.fill(
-            child: Material(
-              color: HubColors.bg,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 380),
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.lock_outline,
-                          size: 54,
-                          color: HubColors.line,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'القاعدة مقفلة',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: HubColors.text,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          widget.auth?.session?.user.email ?? '',
-                          style: TextStyle(color: HubColors.label),
-                        ),
-                        SizedBox(height: 20),
-                        TextField(
-                          controller: _pass,
-                          obscureText: _hide,
-                          onSubmitted: (_) => _unlock(),
-                          decoration:
-                              pillInput(
-                                HubSecurity.hasPin
-                                    ? 'PIN أو كلمة السر'
-                                    : 'كلمة السر',
-                              ).copyWith(
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _hide
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _hide = !_hide),
+            // Text fields need an overlay, and the navigator's is below this.
+            child: Overlay.wrap(
+              child: Material(
+                color: HubColors.bg,
+                child: _needsCode
+                    ? CodeCard(
+                        server: 'قاعدة البيانات',
+                        onCode: _code,
+                        onCancel: () => setState(() => _needsCode = false),
+                        cancel: 'رجوع',
+                      )
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 380),
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.lock_outline,
+                                  size: 54,
+                                  color: HubColors.line,
                                 ),
-                              ),
+                                SizedBox(height: 12),
+                                Text(
+                                  'القاعدة مقفلة',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: HubColors.text,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  widget.auth?.session?.user.email ?? '',
+                                  style: TextStyle(color: HubColors.label),
+                                ),
+                                SizedBox(height: 20),
+                                TextField(
+                                  controller: _pass,
+                                  obscureText: _hide,
+                                  onSubmitted: (_) => _unlock(),
+                                  decoration:
+                                      pillInput(
+                                        HubSecurity.hasPin
+                                            ? 'PIN أو كلمة السر'
+                                            : 'كلمة السر',
+                                      ).copyWith(
+                                        suffixIcon: IconButton(
+                                          icon: Icon(
+                                            _hide
+                                                ? Icons.visibility_off_outlined
+                                                : Icons.visibility_outlined,
+                                          ),
+                                          onPressed: () =>
+                                              setState(() => _hide = !_hide),
+                                        ),
+                                      ),
+                                ),
+                                if (HubSecurity.bioOn) ...[
+                                  SizedBox(height: 10),
+                                  TextButton.icon(
+                                    onPressed: _tryBio,
+                                    icon: Icon(Icons.fingerprint),
+                                    label: Text('افتح بالبصمة'),
+                                  ),
+                                ],
+                                if (_err != null) ...[
+                                  SizedBox(height: 8),
+                                  Text(
+                                    _err!,
+                                    style: TextStyle(color: HubColors.danger),
+                                  ),
+                                ],
+                                SizedBox(height: 16),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 56,
+                                  child: FilledButton(
+                                    onPressed: _busy ? null : _unlock,
+                                    child: Text(_busy ? 'لحظة…' : 'افتح'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        if (HubSecurity.bioOn) ...[
-                          SizedBox(height: 10),
-                          TextButton.icon(
-                            onPressed: _tryBio,
-                            icon: Icon(Icons.fingerprint),
-                            label: Text('افتح بالبصمة'),
-                          ),
-                        ],
-                        if (_err != null) ...[
-                          SizedBox(height: 8),
-                          Text(
-                            _err!,
-                            style: TextStyle(color: HubColors.danger),
-                          ),
-                        ],
-                        SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: FilledButton(
-                            onPressed: _busy ? null : _unlock,
-                            child: Text(_busy ? 'لحظة…' : 'افتح'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
               ),
             ),
           ),

@@ -1,4 +1,6 @@
 import 'activity_log_screen.dart';
+import 'mfa_screens.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -189,7 +191,7 @@ class _ShopScreenState extends State<ShopScreen> {
     _link = ShopLink(widget.shop, widget.hub!);
     _loadBill();
     final ok = await _link!.restore();
-    if (ok) await _reload();
+    if (ok && !await _link!.mfa.check()) await _reload();
     if (mounted) setState(() => _ready = true);
   }
 
@@ -372,7 +374,17 @@ class _ShopScreenState extends State<ShopScreen> {
       });
       return;
     }
+    if (_link!.mfa.needsCode) {
+      setState(() => _busy = false);
+      return;
+    }
     await _reload();
+  }
+
+  Future<String?> _enterCode(String code) async {
+    final e = await _link!.enterCode(code);
+    if (e == null) await _reload();
+    return e;
   }
 
   /// Runs a write, then reloads. Shows the server's answer on failure.
@@ -559,42 +571,47 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           Padding(
             padding: EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'بإيميل المطوّر نفسه. اكتب كلمة سرك في هذا المحل.',
-                  style: mutedStyle,
-                ),
-                SizedBox(height: 10),
-                TextField(
-                  controller: _pass,
-                  obscureText: true,
-                  textDirection: TextDirection.ltr,
-                  onSubmitted: (_) => _connect(),
-                  decoration: InputDecoration(
-                    hintText: 'كلمة السر',
-                    hintTextDirection: TextDirection.rtl,
+            child: _link?.mfa.needsCode ?? false
+                ? CodeForm(button: 'تأكيد', onCode: _enterCode)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'بإيميل المطوّر نفسه. اكتب كلمة سرك في هذا المحل.',
+                        style: mutedStyle,
+                      ),
+                      SizedBox(height: 10),
+                      TextField(
+                        controller: _pass,
+                        obscureText: true,
+                        textDirection: TextDirection.ltr,
+                        onSubmitted: (_) => _connect(),
+                        decoration: InputDecoration(
+                          hintText: 'كلمة السر',
+                          hintTextDirection: TextDirection.rtl,
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: HubColors.danger,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                      SizedBox(height: 10),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FillPill(
+                          'اتصال',
+                          small: true,
+                          onPressed: _busy ? null : _connect,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                if (_error != null) ...[
-                  SizedBox(height: 8),
-                  Text(
-                    _error!,
-                    style: TextStyle(color: HubColors.danger, fontSize: 12.5),
-                  ),
-                ],
-                SizedBox(height: 10),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FillPill(
-                    'اتصال',
-                    small: true,
-                    onPressed: _busy ? null : _connect,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -1274,6 +1291,22 @@ class _ShopScreenState extends State<ShopScreen> {
                       },
               ),
             ],
+          ),
+          DRow(
+            key: const ValueKey('shopMfa'),
+            title: 'رمز التحقق',
+            end: [const Icon(Icons.chevron_right, size: 18)],
+            onTap: _preview
+                ? _previewToast
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MfaScreen(
+                        server: widget.shop.name,
+                        mfa: _link!.mfa,
+                        onChanged: _link!.saveSession,
+                      ),
+                    ),
+                  ),
           ),
           if (!_preview)
             DRow(
