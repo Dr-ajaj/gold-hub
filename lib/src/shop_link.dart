@@ -189,9 +189,26 @@ class ShopLink {
   Future<Map<String, dynamic>?> license() async {
     final all = _list(await db.rpc('admin_shops'));
     for (final s in all) {
-      if (s['shop_id'] == shop.id) return s;
+      if (s['shop_id'] == shop.id) return _mirror(s);
     }
-    return all.isEmpty ? null : all.first;
+    return all.isEmpty ? null : _mirror(all.first);
+  }
+
+  static final _mirrored = <String, String?>{};
+
+  /// Copies the license end to the hub (`shops.license_until`, v012) for its
+  /// daily reminders: the hub server never signs in to a shop.
+  Map<String, dynamic> _mirror(Map<String, dynamic> lic) {
+    final live = lic['type'] == 'until' && lic['active'] != false;
+    final until = live ? '${lic['until'] ?? ''}'.split('T').first : '';
+    final v = until.isEmpty ? null : until;
+    if (_mirrored.containsKey(shop.id) && _mirrored[shop.id] == v) return lic;
+    hub
+        .from('shops')
+        .update({'license_until': v})
+        .eq('id', shop.id)
+        .then((_) => _mirrored[shop.id] = v, onError: (_) => null);
+    return lic;
   }
 
   Future<List<Map<String, dynamic>>> members(String shopId) async =>

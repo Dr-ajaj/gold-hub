@@ -3,8 +3,10 @@ import 'mfa_screens.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart' show latestShopBuild;
+import 'plans.dart';
 import 'preview_data.dart';
 import 'shell/ui.dart';
 import 'shop/screen_theme_row.dart';
@@ -50,8 +52,8 @@ const shopMoreSections = [
 };
 
 /// (price, paid, remaining, currency) of the current period: «دفعة وحدة»
-/// counts every payment, «اشتراك سنوي» the year that ends at the next
-/// due date (or the last 365 days). Only payments in the price currency.
+/// counts every payment, a subscription only the month (or the year of an
+/// older yearly one) that ends at the next due date (or today). Only payments in the price currency.
 (double?, double, double?, String) paidSummary(
   Map<String, dynamic>? bill,
   List<Map<String, dynamic>> payments,
@@ -60,7 +62,12 @@ const shopMoreSections = [
   final cur = '${bill?['currency'] ?? 'USD'}';
   final price = (bill?['amount'] as num?)?.toDouble();
   DateTime? from;
-  if (bill?['kind'] == 'yearly') {
+  if (bill?['kind'] == 'monthly') {
+    final due = DateTime.tryParse('${bill?['next_due'] ?? ''}') ?? now;
+    // The last day of the month before, when it is shorter (31 → 30).
+    final last = DateTime(due.year, due.month, 0).day;
+    from = DateTime(due.year, due.month - 1, due.day > last ? last : due.day);
+  } else if (bill?['kind'] == 'yearly') {
     final due = DateTime.tryParse('${bill?['next_due'] ?? ''}');
     final end = due ?? now;
     from = DateTime(end.year - 1, end.month, end.day);
@@ -115,6 +122,8 @@ class ShopScreen extends StatefulWidget {
   State<ShopScreen> createState() => _ShopScreenState();
 }
 
+double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
+
 class _ShopScreenState extends State<ShopScreen> {
   ShopLink? _link;
   bool _ready = false, _connected = false, _busy = false;
@@ -140,6 +149,17 @@ class _ShopScreenState extends State<ShopScreen> {
   int? _minBuild;
   int _latestBuild = 0;
   StaffLimit? _staffLimit;
+
+  // Packages (v012): the catalog, this shop's package and its data.
+  List<Plan> _plans = const [];
+  ShopPlan? _pkg;
+  Map<String, dynamic> _data = const {};
+
+  String get _priceTitle => switch (_bill?['kind']) {
+    'monthly' => 'سعر الشهر',
+    'yearly' => 'سعر السنة',
+    _ => 'المبلغ الكامل',
+  };
 
   bool get _preview => widget.hub == null;
   String get _shopId => (_lic?['shop_id'] as String?) ?? widget.shop.id;
@@ -178,6 +198,9 @@ class _ShopScreenState extends State<ShopScreen> {
         'owner_phone': '0900 000 000',
         'shop_info': 'سوق الصاغة، محل رقم 12 (مثال)',
       };
+      _plans = previewPlans;
+      _pkg = ShopPlan.of(previewPlans[1]).customized(month: 220);
+      _data = previewShopData;
       _payments = [
         for (final p in previewBilling.$2)
           if (p['shop_id'] == widget.shop.id) {...p, 'paid_via': 'كاش'},
@@ -190,6 +213,7 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     _link = ShopLink(widget.shop, widget.hub!);
     _loadBill();
+    _loadPackage();
     final ok = await _link!.restore();
     if (ok && !await _link!.mfa.check()) await _reload();
     if (mounted) setState(() => _ready = true);
@@ -217,12 +241,15 @@ class _ShopScreenState extends State<ShopScreen> {
     } catch (_) {}
   }
 
-  /// Payment type of the shop (hub `billing.kind`, v009). Only two are
-  /// offered (2026-12-19); an older «monthly» still shows its name.
-  static const payKinds = [('once', 'دفعة واحدة'), ('yearly', 'اشتراك سنوي')];
+  /// Payment type of the shop (hub `billing.kind`, v009): permanent or
+  /// monthly (2026-12-25); an older «yearly» still shows its name.
+  static const payKinds = [
+    ('once', 'دائم'),
+    ('monthly', 'اشتراك شهري'),
+  ];
 
-  static String? payKindName(Object? k) => k == 'monthly'
-      ? 'اشتراك شهري'
+  static String? payKindName(Object? k) => k == 'yearly'
+      ? 'اشتراك سنوي'
       : payKinds.where((e) => e.$1 == k).map((e) => e.$2).firstOrNull;
 
   /// Saves part of this shop's hub `billing` row (other columns kept).
@@ -254,7 +281,7 @@ class _ShopScreenState extends State<ShopScreen> {
   Future<void> _editPrice() async {
     final v = await askForm(
       context,
-      _bill?['kind'] == 'yearly' ? 'سعر السنة' : 'المبلغ الكامل',
+      _priceTitle,
       ['المبلغ', 'العملة'],
       initial: ['${_bill?['amount'] ?? ''}', '${_bill?['currency'] ?? 'USD'}'],
     );
@@ -267,24 +294,225 @@ class _ShopScreenState extends State<ShopScreen> {
     }, 'حُفظ المبلغ');
   }
 
-  Future<void> _editOwner() async {
+  /// Packages, this shop's package and its data (v012). A hub server without
+  /// v012 leaves the older cards.
+  Future<void> _loadPackage() async {
+    try {
+      final hub = widget.hub!, id = widget.shop.id;
+      final r = await Future.wait<Object?>([
+        PlanStore(hub).load(),
+        hub.from('shop_plans').select().eq('shop_id', id).maybeSingle(),
+        hub.from('shop_profiles').select().eq('shop_id', id).maybeSingle(),
+        hub.from('shops').select('name, city').eq('id', id).maybeSingle(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _plans = r[0] as List<Plan>;
+        _pkg = ShopPlan.fromRow(r[1] as Map<String, dynamic>?, _plans);
+        _data = {
+          ...?(r[2] as Map<String, dynamic>?),
+          ...?(r[3] as Map<String, dynamic>?),
+        };
+      });
+    } catch (_) {}
+  }
+
+  /// Saves the package in the hub, then opens and closes the tools and sets
+  /// the staff limit on the shop's server to match it.
+  Future<void> _savePackage(ShopPlan p, String done) async {
+    if (_busy || blockedByReadOnly(context)) return;
+    if (_preview) {
+      setState(() => _pkg = p);
+      return _previewToast();
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.hub!
+          .from('shop_plans')
+          .upsert(p.toRow(widget.shop.id), onConflict: 'shop_id');
+      await widget.hub!.from('audit_log').insert({
+        'action': 'set_package',
+        'shop_id': widget.shop.id,
+        'detail': {'plan': p.plan.name, 'custom': p.custom},
+      });
+      _pkg = p;
+      final price = p.priceFor(_bill?['kind']);
+      if (price != null && price != _num(_bill?['amount'])) {
+        await widget.hub!.from('billing').upsert({
+          'shop_id': widget.shop.id,
+          'amount': price,
+          'currency': p.plan.currency,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'shop_id');
+        await _loadBill();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _busy = false);
+      return _toast('تعذّر: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+    await _applyPackage(done);
+  }
+
+  /// What the shop's server still has to change to match the package.
+  Map<String, String> get _switchChanges =>
+      _pkg == null ? const {} : planSwitchChanges(_pkg!, _features);
+
+  bool get _staffPending =>
+      _pkg != null &&
+      _staffLimit != null &&
+      !_staffLimit!.missing &&
+      _staffLimit!.limit != _pkg!.limits['users'];
+
+  Future<void> _applyPackage(String done) async {
+    if (_features == null) return _toast('حُفظت، ولم تُطبَّق على المحل بعد');
+    final changes = _switchChanges, staff = _staffPending;
+    if (changes.isEmpty && !staff) return _toast(done);
+    await _write((k) async {
+      for (final MapEntry(:key, :value) in changes.entries) {
+        await k.setFeature(_shopId, key, value);
+      }
+      if (staff) await k.setStaffLimit(_shopId, _pkg!.limits['users']);
+    }, done);
+  }
+
+  Future<void> _pickPackage(Plan p) async {
+    if (_busy || blockedByReadOnly(context)) return;
+    if (_pkg != null && !_pkg!.custom && _pkg!.plan.id == p.id) return;
+    if (!await confirmDialog(
+      context,
+      'الباقة ${p.name}',
+      'تُفتح أدوات هذه الباقة وتُقفل الأدوات غير الموجودة فيها، '
+          'ويصبح عدد الموظفين: ${staffLimitText(p.limits['users'])}.',
+    )) {
+      return;
+    }
+    await _savePackage(ShopPlan.of(p), 'حُفظت الباقة');
+  }
+
+  Future<void> _customPackage() async {
+    if (_plans.isEmpty || _pkg?.custom == true) return;
+    if (_pkg != null) return _savePackage(_pkg!.customized(), 'أصبحت مخصصة');
+    // No package yet: what is open now stays open.
+    final open = {
+      for (final f in (_features?['features'] as List? ?? const []))
+        if ((f as Map)['open'] == true || f['state'] == 'on') f['key'],
+    };
+    final start = ShopPlan.of(_plans.last);
+    await _savePackage(
+      start.customized(
+        limits: {...start.limits}
+          ..remove('users')
+          ..addAll({
+            if (_staffLimit?.limit != null) 'users': _staffLimit!.limit!,
+          }),
+        features: {
+          for (final (_, list) in planFeatureGroups)
+            for (final f in list)
+              if (f.server == null
+                  ? start.features.contains(f.key)
+                  : open.contains(f.server))
+                f.key,
+        },
+      ),
+      'أصبحت مخصصة',
+    );
+  }
+
+  Future<void> _packagePrice(bool monthly) async {
+    final p = _pkg!;
+    final now = monthly ? p.month : p.life;
     final v = await askForm(
       context,
-      'صاحب المحل · ${widget.shop.name}',
-      ['الاسم', 'رقم الجوال', 'نص: معلومات المحل (العنوان، السجل…)'],
-      initial: [
-        '${_bill?['owner_name'] ?? ''}',
-        '${_bill?['owner_phone'] ?? ''}',
-        '${_bill?['shop_info'] ?? ''}',
-      ],
+      monthly ? 'السعر الشهري' : 'السعر الدائم',
+      ['المبلغ'],
+      initial: [now == null ? '' : planNumber(now)],
     );
     if (v == null) return;
-    String? t(String x) => x.trim().isEmpty ? null : x.trim();
-    await _saveBill({
-      'owner_name': t(v[0]),
-      'owner_phone': t(v[1]),
-      'shop_info': t(v[2]),
-    }, 'حُفظت معلومات صاحب المحل');
+    final n = double.tryParse(v[0].replaceAll(',', ''));
+    if (n == null || n < 0) return _toast('اكتب المبلغ رقماً');
+    await _savePackage(
+      monthly ? p.customized(month: n) : p.customized(life: n),
+      'حُفظ السعر',
+    );
+  }
+
+  Future<void> _packageLimit(String key, String title) async {
+    final p = _pkg!;
+    final r = await askLimit(context, title, p.limits[key]);
+    if (r == null) return;
+    final limits = {...p.limits}..remove(key);
+    if (r.$1 != null) limits[key] = r.$1!;
+    await _savePackage(p.customized(limits: limits), 'حُفظ الحد');
+  }
+
+  Future<void> _packageFeature(PlanFeature f, bool on) => _savePackage(
+    _pkg!.customized(
+      features: {..._pkg!.features}
+        ..remove(f.key)
+        ..addAll([if (on) f.key]),
+    ),
+    on ? 'فُتحت لهذا المحل' : 'أُقفلت لهذا المحل',
+  );
+
+  Map<String, dynamic> get _shopData => {
+    'name': widget.shop.name,
+    'city': widget.shop.city,
+    'owner_name': _bill?['owner_name'],
+    'owner_phone': _bill?['owner_phone'],
+    'shop_info': _bill?['shop_info'],
+    ..._data,
+  };
+
+  Future<void> _editData(String key, String title) async {
+    if (blockedByReadOnly(context)) return;
+    final long = key == 'description' || key == 'shop_info';
+    final v = await askForm(
+      context,
+      title,
+      [
+        key == 'map_url'
+            ? 'رابط خرائط Google'
+            : long
+            ? 'نص: $title'
+            : title,
+      ],
+      initial: ['${_shopData[key] ?? ''}'],
+    );
+    if (v == null) return;
+    final t = v[0];
+    if (key == 'name' && t.isEmpty) return;
+    if (key == 'map_url' && t.isNotEmpty && !isGoogleMapsUrl(t)) {
+      return _toast('الصق رابطاً من خرائط Google');
+    }
+    if (_preview) {
+      setState(() => _data = {..._data, key: t});
+      return _previewToast();
+    }
+    if (shopDataTable(key) == 'billing') {
+      return _saveBill({key: t.isEmpty ? null : t}, 'حُفظت بيانات المحل');
+    }
+    setState(() => _busy = true);
+    try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      if (shopDataTable(key) == 'shops') {
+        await widget.hub!
+            .from('shops')
+            .update({key: t, 'updated_at': now})
+            .eq('id', widget.shop.id);
+      } else {
+        await widget.hub!.from('shop_profiles').upsert({
+          'shop_id': widget.shop.id,
+          key: t.isEmpty ? null : t,
+          'updated_at': now,
+        }, onConflict: 'shop_id');
+      }
+      await _loadPackage();
+      _toast('حُفظت بيانات المحل');
+    } catch (e) {
+      _toast('تعذّر: $e');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
@@ -300,6 +528,10 @@ class _ShopScreenState extends State<ShopScreen> {
       await widget.hub!.from('billing').upsert({
         'shop_id': widget.shop.id,
         'kind': kind,
+        if (_pkg?.priceFor(kind) case final price?) ...{
+          'amount': price,
+          'currency': _pkg!.plan.currency,
+        },
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'shop_id');
       await _loadBill();
@@ -469,7 +701,10 @@ class _ShopScreenState extends State<ShopScreen> {
     final until = l['until'] as String?;
     return [
       if (s.city.isNotEmpty) s.city,
-      if (planAr != null) 'خطة $planAr',
+      if (_pkg != null)
+        _pkg!.custom ? 'باقة مخصصة' : 'الباقة ${_pkg!.plan.name}'
+      else if (planAr != null)
+        'خطة $planAr',
       ?payKindName(_bill?['kind']),
       if (_connected)
         l['type'] == 'until' && until != null ? 'لحد ${dmy(until)}' : 'دائم',
@@ -481,7 +716,7 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget _header() {
     final (label, color, filled) = _status();
     return PageHead(
-      widget.shop.name,
+      '${_shopData['name']}',
       meta: _subLine(),
       leading: widget.showBack ? BackCircle(onTap: _back) : null,
       end: Row(
@@ -704,35 +939,7 @@ class _ShopScreenState extends State<ShopScreen> {
         _ => 'رجعت حسب الخطة',
       });
     },
-    onSetPlan: (plan) async {
-      if (plan != 'trial') {
-        return _write((k) => k.setPlan(_shopId, plan), 'حُفظت الخطة');
-      }
-      // «تجربة»: everything open for 7 days, then the license date locks it.
-      const n = ShopToolsTab.trialDays;
-      final now = DateTime.now();
-      final until = dayOf(
-        DateTime(now.year, now.month, now.day + n).toIso8601String(),
-      );
-      if (!await confirmDialog(
-        context,
-        'تجربة $n أيام',
-        'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
-            'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
-      )) {
-        return;
-      }
-      await _write((k) async {
-        await k.setPlan(_shopId, 'trial');
-        await k.setLicense(
-          _shopId,
-          type: 'until',
-          until: until,
-          active: true,
-          note: 'تجربة $n أيام',
-        );
-      }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
-    },
+    onSetPlan: _setPlan,
     staffLimit: _staffLimit,
     onSetStaffLimit: (n) {
       _write((k) => k.setStaffLimit(_shopId, n), 'حُفظ عدد الموظفين');
@@ -754,6 +961,50 @@ class _ShopScreenState extends State<ShopScreen> {
     },
   );
 
+  Future<void> _setPlan(String? plan) async {
+    if (plan != 'trial') {
+      return _write((k) => k.setPlan(_shopId, plan), 'حُفظت الخطة');
+    }
+      // «تجربة»: everything open for 7 days, then the license date locks it.
+      const n = ShopToolsTab.trialDays;
+      final now = DateTime.now();
+      final until = dayOf(
+        DateTime(now.year, now.month, now.day + n).toIso8601String(),
+      );
+      if (!await confirmDialog(
+        context,
+        'تجربة $n أيام',
+        'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
+            'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
+      )) {
+        return;
+      }
+      await _write((k) async {
+        if (_pkg != null) {
+          // The trial opens everything: drop the package and its switches.
+          await widget.hub!
+              .from('shop_plans')
+              .delete()
+              .eq('shop_id', widget.shop.id);
+          for (final f in (_features?['features'] as List? ?? const [])) {
+            if ((f as Map)['state'] != 'auto') {
+              await k.setFeature(_shopId, f['key'] as String, 'auto');
+            }
+          }
+          await k.setStaffLimit(_shopId, null);
+          _pkg = null;
+        }
+        await k.setPlan(_shopId, 'trial');
+        await k.setLicense(
+          _shopId,
+          type: 'until',
+          until: until,
+          active: true,
+          note: 'تجربة $n أيام',
+        );
+      }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
+  }
+
   List<Widget> _subscriptionTab() {
     final l = _lic ?? const {};
     final type = (l['type'] as String?) ?? 'permanent';
@@ -771,13 +1022,25 @@ class _ShopScreenState extends State<ShopScreen> {
     final push = _pushCount;
     final (price, paid, rest, cur) = paidSummary(_bill, _payments, today);
     final lastPay = _payments.firstOrNull;
-    String own(String k) {
-      final v = '${_bill?[k] ?? ''}'.trim();
-      return v.isEmpty ? '—' : v;
-    }
 
     return [
-      _tools({ShopToolsPart.plan}),
+      if (_plans.isEmpty)
+        _tools({ShopToolsPart.plan})
+      else
+        ShopPlanCard(
+          plans: _plans,
+          current: _pkg,
+          serverPlan: ShopToolsTab.planName(_features?['plan'] as String?),
+          busy: _busy,
+          pending:
+              _features != null && (_switchChanges.isNotEmpty || _staffPending),
+          onPick: _pickPackage,
+          onCustom: _customPackage,
+          onApply: () => _applyPackage('طُبّقت الباقة'),
+          onTrial: () => _setPlan('trial'),
+          onPrice: _packagePrice,
+          onLimit: _packageLimit,
+        ),
       Sec(
         key: ValueKey('licenseCard'),
         title: 'الترخيص والدفع',
@@ -801,11 +1064,11 @@ class _ShopScreenState extends State<ShopScreen> {
                   enabled: !_busy,
                   onTap: _setPayKind,
                 ),
-                if (_bill?['kind'] == 'monthly')
+                if (_bill?['kind'] == 'yearly')
                   Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
-                      'محفوظ قديم: اشتراك شهري · اختر أحد الخيارين',
+                      'محفوظ قديم: اشتراك سنوي · اختر أحد الخيارين',
                       style: mutedStyle.copyWith(color: HubColors.warn),
                     ),
                   ),
@@ -814,7 +1077,7 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
           DRow(
             key: ValueKey('priceRow'),
-            title: _bill?['kind'] == 'yearly' ? 'سعر السنة' : 'المبلغ الكامل',
+            title: _priceTitle,
             sub: price == null ? 'لم يُكتب · اضغط لكتابته' : money(price, cur),
             onTap: _busy ? null : _editPrice,
             end: [ActText('تعديل', onTap: _busy ? null : _editPrice)],
@@ -908,26 +1171,48 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ],
       ),
-      Sec(
-        key: ValueKey('ownerCard'),
-        title: 'صاحب المحل',
-        end: ActText('تعديل', onTap: _busy ? null : _editOwner),
-        children: [
-          DRow(title: 'الاسم', end: [EndNote(own('owner_name'))]),
-          DRow(
-            title: 'رقم الجوال',
-            end: [
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: EndNote(own('owner_phone')),
-              ),
-            ],
-          ),
-          DRow(title: 'معلومات المحل', sub: own('shop_info')),
-        ],
+      ShopDataCard(
+        data: _shopData,
+        onEdit: _busy ? null : _editData,
+        onOpenMap: (u) =>
+            launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication),
       ),
-      _tools({ShopToolsPart.tools}),
+      if (_pkg == null)
+        _tools({ShopToolsPart.tools})
+      else
+        ...featureSections(
+          valueOf: (f) => _pkg!.features.contains(f.key),
+          onChanged: _busy ? null : _packageFeature,
+        ),
     ];
+  }
+
+  /// After a monthly payment: moves the due date and the license one month.
+  Future<void> _renewMonth() async {
+    final end = nextMonthlyEnd(
+      DateTime.tryParse('${_bill?['next_due'] ?? ''}'),
+      DateTime.now(),
+    );
+    final day = dayOf(end.toIso8601String());
+    if (!mounted ||
+        !await confirmDialog(
+          context,
+          'تجديد الاشتراك',
+          'يصبح الاشتراك سارياً حتى ${dmy(day)}.',
+        )) {
+      return;
+    }
+    await _saveBill({'next_due': day}, 'جُدّد الاشتراك حتى ${dmy(day)}');
+    await _write(
+      (k) => k.setLicense(
+        _shopId,
+        type: 'until',
+        until: day,
+        active: true,
+        note: 'اشتراك شهري',
+      ),
+      'جُدّد الاشتراك حتى ${dmy(day)}',
+    );
   }
 
   Future<void> _recordPayment() async {
@@ -935,6 +1220,7 @@ class _ShopScreenState extends State<ShopScreen> {
     if (await recordPayment(context, widget.hub, widget.shop, _bill)) {
       await _loadBill();
       _toast('سُجّلت الدفعة');
+      if (_bill?['kind'] == 'monthly') await _renewMonth();
     }
   }
 

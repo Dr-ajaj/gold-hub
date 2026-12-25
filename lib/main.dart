@@ -17,6 +17,7 @@ import 'src/home_screen.dart';
 import 'src/login_screen.dart';
 import 'src/shop_link.dart';
 import 'src/shop_screen.dart';
+import 'src/plans.dart';
 import 'src/preview_data.dart';
 import 'src/theme.dart';
 import 'src/tool_screens.dart';
@@ -172,6 +173,10 @@ class _HubAppState extends State<HubApp> {
               shops: [_previewShop, _previewShop2],
               preview: previewBilling,
             )
+          : p == 'plans'
+          ? PlansScreen()
+          : p == 'planedit'
+          ? PlanEditScreen(plan: previewPlans[1])
           : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop, _previewShop2])
           : p == 'handoff'
