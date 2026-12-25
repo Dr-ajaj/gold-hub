@@ -147,7 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final c in hubCurrencies)
             ListTile(
               leading: Icon(
-                c.$1 == HubPrefs.currency ? Icons.radio_button_checked : Icons.radio_button_off,
+                c.$1 == HubPrefs.currency
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
               ),
               title: Text(c.$2),
               trailing: Text(c.$3),
@@ -1020,7 +1022,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (s != null) return _shopPage(s, wide: false);
       return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
         PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(shops)),
-        Sec(children: [_shopTable(shops)]),
+        ..._shopsByCountry(shops),
       ]);
     }
     // Wide: the list beside the selected shop's page.
@@ -1043,9 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     meta: _shopsMeta(shops),
                     end: _shopsHeadEnd(shops),
                   ),
-                  Sec(
-                    children: [_shopTable(shops, compact: true, selected: sel)],
-                  ),
+                  ..._shopsByCountry(shops, compact: true, selected: sel),
                 ],
               ),
             ),
@@ -1063,6 +1063,38 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  /// The shops page, one section per country (owner's pick, 2026-12-25):
+  /// Saudi Arabia, Syria, then any other code as it is stored.
+  List<Widget> _shopsByCountry(
+    List<HubShop> shops, {
+    bool compact = false,
+    HubShop? selected,
+  }) {
+    if (shops.isEmpty) {
+      return [
+        Sec(children: [_shopTable(shops)]),
+      ];
+    }
+    const names = {'SA': 'السعودية', 'SY': 'سوريا'};
+    final codes = {...names.keys, ...shops.map((s) => s.country)};
+    return [
+      for (final c in codes)
+        if (shops.where((s) => s.country == c).toList() case final group
+            when group.isNotEmpty)
+          Sec(
+            key: ValueKey('country_$c'),
+            title: '${names[c] ?? c} · ${group.length}',
+            children: [
+              _shopTable(
+                group,
+                compact: compact,
+                selected: group.contains(selected) ? selected : null,
+              ),
+            ],
+          ),
+    ];
   }
 
   // ------------------------------------------------------------ messages
@@ -1240,7 +1272,9 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'العملة',
             sub: 'لعرض مجاميع الدفعات (حسب أسعار الصرف)',
             onTap: _pickCurrency,
-            end: [ActText(hubCurrencyName(HubPrefs.currency), onTap: _pickCurrency)],
+            end: [
+              ActText(hubCurrencyName(HubPrefs.currency), onTap: _pickCurrency),
+            ],
           ),
           DRow(
             title: 'الشكل',
@@ -1266,10 +1300,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'الباقات',
             onTap: () => _open(PlansScreen(hub: widget.hub)),
             end: [
-              ActText(
-                'افتح',
-                onTap: () => _open(PlansScreen(hub: widget.hub)),
-              ),
+              ActText('افتح', onTap: () => _open(PlansScreen(hub: widget.hub))),
             ],
           ),
         ],
