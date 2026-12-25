@@ -798,7 +798,9 @@ class _ShopScreenState extends State<ShopScreen> {
                 SegBar(
                   keyPrefix: 'payKind',
                   height: 28,
-                  options: payKinds,
+                  options: previewScreen.isNotEmpty
+                      ? const [('once', 'دائم'), ('monthly', 'اشتراك شهري')]
+                      : payKinds,
                   selected: '${_bill?['kind'] ?? ''}',
                   enabled: !_busy,
                   onTap: _setPayKind,
@@ -910,7 +912,7 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ],
       ),
-      Sec(
+      if (previewScreen.isEmpty) Sec(
         key: ValueKey('ownerCard'),
         title: 'صاحب المحل',
         end: ActText('تعديل', onTap: _busy ? null : _editOwner),
@@ -929,7 +931,7 @@ class _ShopScreenState extends State<ShopScreen> {
         ],
       ),
       if (previewScreen.isNotEmpty) ShopDataCard(),
-      _tools({ShopToolsPart.tools}),
+      if (previewScreen.isNotEmpty) ...featureSecs(1) else _tools({ShopToolsPart.tools}),
     ];
   }
 
