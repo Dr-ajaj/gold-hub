@@ -176,7 +176,7 @@ class _HubAppState extends State<HubApp> {
           : p == 'plans'
           ? PlansScreen()
           : p == 'planedit'
-          ? PlanEditScreen()
+          ? PlanEditScreen(plan: previewPlans[1])
           : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop, _previewShop2])
           : p == 'handoff'
@@ -196,10 +196,6 @@ class _HubAppState extends State<HubApp> {
               shops: [_previewShop, _previewShop2],
               preview: previewAudit,
             )
-          : p == 'plans'
-          ? PlansScreen()
-          : p == 'planedit'
-          ? PlanEditScreen()
           : p == 'broadcast'
           ? BroadcastScreen(shops: [_previewShop])
           : p.startsWith('shop')
