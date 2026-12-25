@@ -1,4 +1,4 @@
--- After local_stub.sql + v001..v012. Any failed check raises.
+-- After local_stub.sql + v001..v014. Any failed check raises.
 \set ON_ERROR_STOP 1
 grant usage on schema private to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
