@@ -79,22 +79,22 @@ void main() {
     await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 0)));
     await t.pump();
     expect(find.byKey(const ValueKey('payKindRow')), findsOneWidget);
-    for (final k in ['once', 'yearly']) {
+    for (final k in ['once', 'monthly']) {
       expect(find.byKey(ValueKey('payKind_$k')), findsOneWidget);
     }
-    expect(find.byKey(const ValueKey('payKind_monthly')), findsNothing);
-    // Sample shop: «دفعة واحدة».
-    expect(find.textContaining('دفعة واحدة'), findsNWidgets(2));
-    await t.tap(find.byKey(const ValueKey('payKind_yearly')));
+    expect(find.byKey(const ValueKey('payKind_yearly')), findsNothing);
+    // Sample shop: «دائم».
+    expect(find.textContaining('· دائم'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('payKind_monthly')));
     await t.pump();
-    expect(find.textContaining('· اشتراك سنوي'), findsOneWidget);
+    expect(find.textContaining('· اشتراك شهري'), findsOneWidget);
 
     // Read-only mode blocks the change.
     HubPrefs.readOnly = true;
     await t.tap(find.byKey(const ValueKey('payKind_once')));
     await t.pump();
-    expect(find.textContaining('· دفعة واحدة'), findsNothing);
-    expect(find.textContaining('· اشتراك سنوي'), findsOneWidget);
+    expect(find.textContaining('· دائم ·'), findsNothing);
+    expect(find.textContaining('· اشتراك شهري'), findsOneWidget);
     HubPrefs.readOnly = false;
   });
 
@@ -102,7 +102,7 @@ void main() {
     await phone(t);
     await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 0)));
     await t.pump();
-    for (final k in ['priceRow', 'paidRow', 'leftRow', 'ownerCard']) {
+    for (final k in ['priceRow', 'paidRow', 'leftRow', 'shopDataCard']) {
       await t.scrollUntilVisible(
         find.byKey(ValueKey(k)),
         200,

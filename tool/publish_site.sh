@@ -32,11 +32,13 @@ if [ "$mode" = full ]; then
   [ -n "$old_mac" ] && cp "$RUNNER_TEMP/$(basename "$old_mac")" "$d/dl/"
   apk="$NAME-$VERSION.apk"; exe="$NAME-$VERSION-setup.exe"; zip="$NAME-$VERSION-windows.zip"
   python3 - "$d" "$base" "$VERSION" "$BUILD" "$apk" "$exe" "$zip" "${old_mac:+$(basename "$old_mac")}" <<'PY'
-import json, os, sys, datetime
+import hashlib, json, os, sys, datetime
 d, base, ver, build, apk, exe, zip_, mac = (sys.argv[1:] + [""])[:8]
 b = int(build)
 def ent(url, f, **k):
-    return dict(version=ver, build=b, url=url, size=os.path.getsize(os.path.join(d, "dl", f)), **k)
+    path = os.path.join(d, "dl", f)
+    digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    return dict(version=ver, build=b, url=url, size=os.path.getsize(path), sha256=digest, **k)
 p = {
   "android": ent(f"{base}/dl/{apk}", apk),
   "windows": ent(f"{base}/dl/{exe}", exe, installer_url=f"{base}/dl/{exe}", zip_url=f"{base}/dl/{zip_}"),

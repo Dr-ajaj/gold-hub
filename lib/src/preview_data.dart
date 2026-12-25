@@ -173,6 +173,7 @@ final previewSnapshots = <ShopSnapshot>[
         },
     ],
     latestBuild: 25,
+    serverVersion: 168,
   ),
   ShopSnapshot(
     shopName: 'محل تجربة',
@@ -904,3 +905,14 @@ List<Map<String, dynamic>> previewActivity() => [
   {'id': '2', 'email': 'owner@example.com', 'action': 'delete', 'entity': 'sale_payments', 'at': '2026-11-05T12:02:00', 'details': {'old': {'amount': 500, 'currency': 'USD'}}},
   {'id': '3', 'email': 'owner@example.com', 'action': 'edit', 'entity': 'shop_settings', 'at': '2026-11-05T12:04:00', 'details': {}},
 ];
+
+/// Sample «بيانات المحل».
+const previewShopData = <String, dynamic>{
+  'email': 'shop@example.com',
+  'cr_number': '1010000000',
+  'vat_number': '300000000000003',
+  'hours': '10 ص – 11 م',
+  'address': 'حي العليا، شارع العليا العام',
+  'description': 'مجوهرات ذهب عيار 18 و21، تصاميم عرائس وهدايا',
+  'map_url': 'https://maps.app.goo.gl/example',
+};
