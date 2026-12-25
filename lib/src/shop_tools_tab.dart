@@ -92,11 +92,25 @@ class ShopToolsTab extends StatelessWidget {
 
   /// Keys of the «الأسعار والإعدادات» group, in order; every other key
   /// (unknown future ones too) goes under «الأدوات».
-  static const settingsKeys = ['auto_prices', 'pma_prices', 'settings_tools'];
+  static const settingsKeys = [
+    'auto_prices',
+    'pma_prices',
+    'settings_tools',
+    'cashbox',
+    'expenses',
+  ];
+
+  /// Only carries limits (v172): not a tool to open or close.
+  static const limitsOnlyKeys = ['shop_limits'];
 
   /// Keys of the «أدوات السعودية» group (shop server v160): shown for Saudi
   /// shops, and elsewhere only when the developer already changed them.
-  static const saudiKeys = ['display_pieces', 'piece_barcode', 'sale_drafts'];
+  static const saudiKeys = [
+    'display_pieces',
+    'piece_barcode',
+    'sale_drafts',
+    'zatca',
+  ];
 
   /// Keys that mean nothing in Saudi Arabia (prices of the Syrian pound).
   static const syrianKeys = ['pma_prices'];
@@ -143,6 +157,7 @@ class ShopToolsTab extends StatelessWidget {
 
   /// Whether a tool is listed for this shop's country.
   bool _shown(Map<String, dynamic> f) {
+    if (limitsOnlyKeys.contains(f['key'])) return false;
     if (((f['state'] as String?) ?? 'auto') != 'auto') return true;
     return !(country == 'SA' ? syrianKeys : saudiKeys).contains(f['key']);
   }

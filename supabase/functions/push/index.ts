@@ -63,6 +63,7 @@ async function accessToken(): Promise<string> {
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${head}.${claim}`));
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
+    signal: AbortSignal.timeout(10000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -82,8 +83,10 @@ async function send(tokens: string[], title: string, body: string, link?: string
   let sent = 0, failed = 0;
   const dead: string[] = [];
   await Promise.all([...new Set(tokens)].slice(0, 500).map(async (token) => {
+    // One phone that does not answer in time counts as failed; the rest go on.
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${pid}/messages:send`, {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message: {
         token,
@@ -91,8 +94,9 @@ async function send(tokens: string[], title: string, body: string, link?: string
         webpush: { fcm_options: link ? { link } : undefined, notification: { dir: "rtl", lang: "ar" } },
         android: { priority: "high" },
       } }),
-    });
-    if (r.ok) sent++;
+    }).catch(() => null);
+    if (!r) failed++;
+    else if (r.ok) sent++;
     else {
       failed++;
       const e = await r.text();

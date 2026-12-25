@@ -6,6 +6,7 @@ import 'github_usage.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
 import 'hub_prefs.dart';
+import 'plans.dart';
 import 'preview_data.dart';
 import 'push.dart';
 import 'push_screen.dart';
@@ -225,6 +226,10 @@ class _HomeScreenState extends State<HomeScreen> {
     'set_owner_message' => 'رسالة للمالك',
     'set_lock_grace' => 'مهلة',
     'set_theme' => 'ثيم',
+    'set_package' => 'باقة المحل',
+    'edit_plan' => 'تعديل باقة',
+    'add_plan' => 'باقة جديدة',
+    'delete_plan' => 'حذف باقة',
     'activity_delete' => 'حذف سطر من سجل المحل',
     'activity_clear' => 'حذف من سجل المحل',
     'set_block' => 'حظر موظف',
@@ -1283,6 +1288,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: HubPrefs.dark ? 'dark' : 'light',
                   onTap: (v) => _setDark(v == 'dark'),
                 ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      Sec(
+        children: [
+          DRow(
+            key: ValueKey('plansRow'),
+            title: 'الباقات',
+            onTap: () => _open(PlansScreen(hub: widget.hub)),
+            end: [
+              ActText(
+                'افتح',
+                onTap: () => _open(PlansScreen(hub: widget.hub)),
               ),
             ],
           ),

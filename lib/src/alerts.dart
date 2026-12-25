@@ -27,6 +27,7 @@ class ShopSnapshot {
     this.authEvents = const [],
     this.priceHealth = const [],
     this.latestBuild = 0,
+    this.serverVersion,
   });
   final String shopName;
   final bool connected;
@@ -35,6 +36,10 @@ class ShopSnapshot {
 
   /// Newest published build of the shop app (site latest.json), 0 = unknown.
   final int latestBuild;
+
+  /// SQL version of the shop's server (v168+); 0 = older than that, null =
+  /// not read.
+  final int? serverVersion;
 }
 
 DateTime? _date(Object? v) => DateTime.tryParse('${v ?? ''}');
@@ -160,6 +165,7 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
     link.authEvents(),
     link.priceHealth(),
     latestShopBuild(link.shop.id),
+    link.serverVersion(),
   ]);
   final lic = r[0] as Map<String, dynamic>?;
   final shopUuid = lic?['shop_id'];
@@ -176,6 +182,7 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
     authEvents: mine(r[3]),
     priceHealth: mine(r[4]),
     latestBuild: r[5] as int,
+    serverVersion: r[6] as int?,
   );
 }
 

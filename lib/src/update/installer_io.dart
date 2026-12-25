@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -46,7 +47,13 @@ Future<void> installHubUpdate(
     }
     await sink.close();
     if (u.size != null && file.lengthSync() != u.size) {
-      throw const FileSystemException('الملف ما نزل كامل');
+      throw const FileSystemException('لم يكتمل تنزيل الملف');
+    }
+    final want = u.sha256;
+    if (want != null &&
+        '${await sha256.bind(file.openRead()).first}' != want.toLowerCase()) {
+      file.deleteSync();
+      throw const FileSystemException('الملف غير مطابق للإصدار المنشور');
     }
   } finally {
     client.close(force: true);
