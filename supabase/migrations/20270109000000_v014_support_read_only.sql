@@ -1,4 +1,4 @@
--- v012: support staff (role 'support', read only since v004) could still write
+-- v014: support staff (role 'support', read only since v004) could still write
 -- three tables made after v004: crash reports, the handoff file and the shops'
 -- push keys. Same rule as every other table now: the team reads, an admin
 -- writes, and not while read-only mode is on.
