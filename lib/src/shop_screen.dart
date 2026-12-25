@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart' show latestShopBuild;
+import 'config.dart';
+import 'plans.dart';
 import 'preview_data.dart';
 import 'shell/ui.dart';
 import 'shop/screen_theme_row.dart';
@@ -777,7 +779,7 @@ class _ShopScreenState extends State<ShopScreen> {
     }
 
     return [
-      _tools({ShopToolsPart.plan}),
+      if (previewScreen.isNotEmpty) ShopPlanCard() else _tools({ShopToolsPart.plan}),
       Sec(
         key: ValueKey('licenseCard'),
         title: 'الترخيص والدفع',
@@ -926,6 +928,7 @@ class _ShopScreenState extends State<ShopScreen> {
           DRow(title: 'معلومات المحل', sub: own('shop_info')),
         ],
       ),
+      if (previewScreen.isNotEmpty) ShopDataCard(),
       _tools({ShopToolsPart.tools}),
     ];
   }
