@@ -173,6 +173,7 @@ final previewSnapshots = <ShopSnapshot>[
         },
     ],
     latestBuild: 25,
+    serverVersion: 168,
   ),
   ShopSnapshot(
     shopName: 'محل تجربة',

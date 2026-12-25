@@ -211,6 +211,17 @@ class ShopLink {
     return lic;
   }
 
+  /// SQL version of this shop's server; 0 = older than v168, null = unknown.
+  Future<int?> serverVersion() async {
+    try {
+      return (await db.rpc('server_version') as num).toInt();
+    } on PostgrestException catch (e) {
+      return e.code == 'PGRST202' ? 0 : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> members(String shopId) async =>
       _list(await db.rpc('admin_members', params: {'p_shop': shopId}));
   Future<List<Map<String, dynamic>>> presence() async =>
