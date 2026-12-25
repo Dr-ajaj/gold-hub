@@ -15,6 +15,7 @@ class HubUpdate {
     required this.build,
     this.url,
     this.size,
+    this.sha256,
   });
   final String version;
   final int build;
@@ -23,6 +24,9 @@ class HubUpdate {
   /// .zip); null on the web (the PWA reloads itself).
   final String? url;
   final int? size;
+
+  /// SHA-256 of the file (hex) when latest.json has it.
+  final String? sha256;
 }
 
 int _int(Object? v) =>
@@ -52,6 +56,7 @@ HubUpdate? parseHubUpdate(String json, String platform, int currentBuild) {
     build: build,
     url: (p?['installer_url'] ?? p?['url']) as String?,
     size: size > 0 ? size : null,
+    sha256: p?['sha256'] as String?,
   );
 }
 

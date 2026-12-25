@@ -206,11 +206,21 @@ class _VersionsScreenState extends State<VersionsScreen> {
               padding: EdgeInsets.only(bottom: 10, top: 4),
               child: Row(
                 children: [
-                  Text(
-                    s.shopName,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      s.shopName,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  Spacer(),
+                  SizedBox(width: 10),
+                  if (s.serverVersion case final v?) ...[
+                    PillTag(v > 0 ? 'الخادم: $v' : 'الخادم: قبل 168'),
+                    SizedBox(width: 8),
+                  ],
                   if (s.latestBuild > 0) PillTag('آخر نسخة: ${s.latestBuild}'),
                 ],
               ),
