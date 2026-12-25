@@ -1,4 +1,4 @@
--- v014: the three tables of v012_plans_and_reminders follow the same rule as
+-- v015: the three tables of v012_plans_and_reminders follow the same rule as
 -- every other table: the team reads, an admin writes, and not while read-only
 -- mode is on. (Support staff could write them.)
 do $$
