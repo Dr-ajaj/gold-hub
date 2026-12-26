@@ -109,6 +109,7 @@ class ShopToolsTab extends StatelessWidget {
     'display_pieces',
     'piece_barcode',
     'sale_drafts',
+    'staff_chat',
     'zatca',
   ];
 
