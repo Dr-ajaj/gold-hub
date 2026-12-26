@@ -100,6 +100,9 @@ class _SupportInboxState extends State<SupportInboxScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    for (final c in _replies.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -182,16 +185,27 @@ class _SupportInboxState extends State<SupportInboxScreen> {
       ? Future.value(_sample)
       : _loadAll(widget.hub!, widget.shops, (l) => l.supportInbox());
 
-  Future<void> _reply(HubShop s, String shopUuid, String name) async {
-    if (blockedByReadOnly(context)) return;
-    final v = await askForm(context, 'رد على $name', ['نص الرد']);
-    if (v == null || v[0].isEmpty || widget.hub == null) return;
+  /// The reply field of each conversation.
+  final _replies = <String, TextEditingController>{};
+
+  TextEditingController _replyOf(String uuid) =>
+      _replies.putIfAbsent(uuid, TextEditingController.new);
+
+  Future<void> _reply(HubShop s, String shopUuid, String name, List<Map<String, dynamic>> rows) async {
+    final text = _replyOf(shopUuid).text.trim();
+    if (text.isEmpty) return;
+    if (_demo) {
+      _add(rows, shopUuid, name, {'body': text});
+      _replyOf(shopUuid).clear();
+      return;
+    }
+    if (blockedByReadOnly(context) || widget.hub == null) return;
     try {
       final l = ShopLink(s, widget.hub!);
       await l.restore();
-      await l.supportReply(shopUuid, v[0]);
+      await l.supportReply(shopUuid, text);
       if (mounted) {
-        _toast(context, 'أُرسل الرد');
+        _replyOf(shopUuid).clear();
         setState(() => _f = _load());
       }
     } catch (e) {
@@ -201,12 +215,6 @@ class _SupportInboxState extends State<SupportInboxScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('رسائل الدعم', [
-    Padding(
-      padding: EdgeInsets.only(bottom: 14),
-      child: muted(
-        'رسائل أصحاب المحلات من زر «راسل الدعم» في الإعدادات. يصلهم ردّك في الصفحة نفسها.',
-      ),
-    ),
     FutureBuilder<List<ServerRows>>(
       future: _f,
       builder: (context, snap) {
@@ -274,6 +282,12 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           children: [
             Row(
               children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: HubColors.bg,
+                  child: Icon(Icons.storefront_outlined, size: 20, color: HubColors.label),
+                ),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     name,
@@ -282,117 +296,194 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                 ),
                 if (unread > 0)
                   PillTag('$unread جديدة', color: HubColors.danger),
+                if (_demo)
+                  IconButton(
+                    key: ValueKey('closeThread'),
+                    tooltip: 'إغلاق المحادثة',
+                    onPressed: () => _close(rows, uuid, name),
+                    icon: Icon(Icons.task_alt_rounded),
+                  ),
               ],
             ),
             SizedBox(height: 10),
             for (final m in last) _bubble(m),
-            SizedBox(height: 6),
-            if (_demo && _recording == uuid)
-              Row(
-                children: [
-                  IconButton(
-                    key: ValueKey('recCancel'),
-                    onPressed: _stopRecording,
-                    icon: Icon(Icons.delete_outline, color: HubColors.danger),
-                  ),
-                  Icon(Icons.circle, size: 10, color: HubColors.danger),
-                  SizedBox(width: 6),
-                  Text(_clock(_seconds)),
-                  Spacer(),
-                  FilledButton(
-                    key: ValueKey('recSend'),
-                    style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
-                    onPressed: () {
-                      _stopRecording();
-                      _add(rows, uuid, name, {'media_kind': 'voice', 'seconds': _seconds < 1 ? 1 : _seconds});
-                    },
-                    child: Text('إرسال'),
-                  ),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  if (_demo) ...[
-                    IconButton(
-                      key: ValueKey('mic'),
-                      onPressed: () => _record(uuid),
-                      icon: Icon(Icons.mic_none_rounded),
-                    ),
-                    IconButton(
-                      onPressed: () => _photo(rows, uuid, name),
-                      icon: Icon(Icons.add_photo_alternate_outlined),
-                    ),
-                    TextButton(
-                      key: ValueKey('closeThread'),
-                      onPressed: () => _close(rows, uuid, name),
-                      child: Text('إغلاق'),
-                    ),
-                  ],
-                  Spacer(),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
-                    onPressed: () => _reply(s, uuid, name),
-                    icon: Icon(Icons.reply),
-                    label: Text('رد'),
-                  ),
-                ],
-              ),
+            SizedBox(height: 8),
+            _composer(s, uuid, name, rows),
           ],
         ),
       ),
     );
   }
 
+  Widget _composer(
+    HubShop s,
+    String uuid,
+    String name,
+    List<Map<String, dynamic>> rows,
+  ) {
+    Widget round(String key, IconData icon, VoidCallback onTap) =>
+        IconButton.filled(
+          key: ValueKey(key),
+          style: IconButton.styleFrom(fixedSize: Size(48, 48)),
+          onPressed: onTap,
+          icon: Icon(icon),
+        );
+    final pill = BoxDecoration(
+      color: HubColors.bg,
+      borderRadius: BorderRadius.circular(26),
+    );
+    if (_demo && _recording == uuid) {
+      return Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 48,
+              decoration: pill,
+              child: Row(
+                children: [
+                  IconButton(
+                    key: ValueKey('recCancel'),
+                    onPressed: _stopRecording,
+                    icon: Icon(Icons.delete_outline_rounded, color: HubColors.danger),
+                  ),
+                  Icon(Icons.circle, size: 9, color: HubColors.danger),
+                  SizedBox(width: 8),
+                  Text(_clock(_seconds)),
+                  SizedBox(width: 14),
+                  Expanded(child: _wave(HubColors.line)),
+                  SizedBox(width: 16),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(width: 8),
+          round('recSend', Icons.send_rounded, () {
+            _stopRecording();
+            _add(rows, uuid, name, {'media_kind': 'voice', 'seconds': _seconds < 1 ? 1 : _seconds});
+          }),
+        ],
+      );
+    }
+    final text = _replyOf(uuid);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Container(
+            constraints: BoxConstraints(minHeight: 48),
+            decoration: pill,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SizedBox(width: 18),
+                Expanded(
+                  child: TextField(
+                    controller: text,
+                    minLines: 1,
+                    maxLines: 5,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'رسالة…',
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                if (_demo)
+                  IconButton(
+                    onPressed: () => _photo(rows, uuid, name),
+                    icon: Icon(Icons.photo_outlined),
+                  )
+                else
+                  SizedBox(width: 18),
+                SizedBox(width: 4),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(width: 8),
+        if (_demo && text.text.trim().isEmpty)
+          round('mic', Icons.mic_rounded, () => _record(uuid))
+        else
+          round('send', Icons.send_rounded, () => _reply(s, uuid, name, rows)),
+      ],
+    );
+  }
+
+  Widget _wave(Color color) => SizedBox(
+    height: 22,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final h in const [6.0, 12.0, 9.0, 18.0, 14.0, 8.0, 20.0, 11.0, 16.0, 7.0, 13.0, 19.0, 10.0, 15.0, 8.0, 12.0])
+          Container(
+            width: 2.5,
+            height: h,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+          ),
+      ],
+    ),
+  );
+
   Widget _bubble(Map<String, dynamic> m) {
     final dev = m['from_developer'] == true;
+    final ink = dev ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface;
+    final faint = ink.withValues(alpha: .65);
+    const big = Radius.circular(20), tail = Radius.circular(5);
     return Align(
       alignment: dev
           ? AlignmentDirectional.centerEnd
           : AlignmentDirectional.centerStart,
       child: Container(
-        constraints: BoxConstraints(maxWidth: 520),
-        margin: EdgeInsets.only(bottom: 8),
-        padding: EdgeInsets.fromLTRB(14, 9, 14, 7),
+        constraints: BoxConstraints(maxWidth: 290),
+        margin: EdgeInsets.only(bottom: 6),
+        padding: EdgeInsets.fromLTRB(14, 10, 14, 7),
         decoration: BoxDecoration(
-          color: dev ? HubColors.bg : HubColors.card,
-          border: Border.all(
-            color: dev ? HubColors.outline : HubColors.line,
-            width: 1.2,
+          color: dev ? Theme.of(context).colorScheme.primary : HubColors.bg,
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: big,
+            topEnd: big,
+            bottomStart: dev ? big : tail,
+            bottomEnd: dev ? tail : big,
           ),
-          borderRadius: BorderRadius.circular(18),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              dev ? 'أنا' : '${m['email'] ?? 'صاحب المحل'}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: HubColors.label,
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (m['media_kind'] == 'image')
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(m['bytes'] as Uint8List, height: 180, fit: BoxFit.cover),
+                ),
+              if (m['media_kind'] == 'voice')
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: ink.withValues(alpha: .16),
+                      child: Icon(Icons.play_arrow_rounded, color: ink),
+                    ),
+                    SizedBox(width: 10),
+                    SizedBox(width: 120, child: _wave(faint)),
+                    SizedBox(width: 10),
+                    Text(_clock(m['seconds'] as int), style: TextStyle(color: ink, fontSize: 12)),
+                  ],
+                ),
+              if ('${m['body']}'.isNotEmpty)
+                Text('${m['body']}', style: TextStyle(color: ink, height: 1.5)),
+              SizedBox(height: 2),
+              Text(
+                fmtDate(m['created_at']),
+                textAlign: TextAlign.end,
+                style: TextStyle(color: faint, fontSize: 10.5),
               ),
-            ),
-            if (m['media_kind'] == 'image')
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.memory(m['bytes'] as Uint8List, width: 180, fit: BoxFit.cover),
-              ),
-            if (m['media_kind'] == 'voice')
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.play_arrow_rounded),
-                  SizedBox(width: 4),
-                  Container(width: 110, height: 3, color: HubColors.line),
-                  SizedBox(width: 8),
-                  muted(_clock(m['seconds'] as int)),
-                ],
-              ),
-            if ('${m['body']}'.isNotEmpty) Text('${m['body']}'),
-            SizedBox(height: 3),
-            muted(fmtDate(m['created_at'])),
-          ],
+            ],
+          ),
         ),
       ),
     );
