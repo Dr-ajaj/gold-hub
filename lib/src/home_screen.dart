@@ -176,11 +176,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Arabic: a page came in from the left, so it goes back with a swipe to
   /// the left; the next section sits on the left, so a swipe to the right.
+  /// A slow swipe counts by its way, a flick by its speed.
+  double _dx = 0;
+
   void _swipe(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 300) return;
+    final way = v.abs() >= 250 ? v : (_dx.abs() >= 48 ? _dx : 0);
+    _dx = 0;
+    if (way == 0) return;
     final forward =
-        (v > 0) == (Directionality.of(context) == TextDirection.rtl);
+        (way > 0) == (Directionality.of(context) == TextDirection.rtl);
     final nav = _nav.currentState;
     if (nav?.canPop() ?? false) {
       if (!forward) nav!.maybePop();
@@ -1615,6 +1620,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The section pages, with opened screens stacked above them.
   Widget _navigator(Widget root) => GestureDetector(
     key: ValueKey('hubSwipe'),
+    onHorizontalDragStart: (_) => _dx = 0,
+    onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
     onHorizontalDragEnd: _swipe,
     child: Navigator(
       key: _nav,
