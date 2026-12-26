@@ -433,35 +433,89 @@ class ShopLink {
 
 extension SupportDevices on ShopLink {
   // «رسائل الدعم» + «حظر الأجهزة» (shop migration v142, 2026-12-10).
-  Future<List<Map<String, dynamic>>> supportInbox() async =>
-      _list(await db.rpc('admin_support_inbox'));
-
-  Future<void> supportReply(String shopUuid, String body) async {
-    _guard();
-    await db.rpc(
-      'admin_support_reply',
-      params: {'p_shop': shopUuid, 'p_body': body},
-    );
-    await _log('support_reply', {'chars': body.length});
+  /// The last messages of every conversation: the owner's and (v182) each
+  /// employee's own (`member_id`).
+  Future<List<Map<String, dynamic>>> supportInbox() async {
+    try {
+      return _list(await db.rpc('admin_support_all'));
+    } catch (e) {
+      if (!isMissingRpc(e)) rethrow;
+      return _list(await db.rpc('admin_support_inbox'));
+    }
   }
 
-  // Pictures, voice and closing (shop migration v178).
+  /// Everyone support may write to, per shop; null = a server before v182,
+  /// where only the owner's conversation exists.
+  Future<List<Map<String, dynamic>>?> supportPeople() async {
+    try {
+      return _list(await db.rpc('admin_support_people'));
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  // Pictures and voice (shop migration v178).
   Future<String> supportMedia(String messageId) async =>
       await db.rpc('support_media', params: {'p_id': messageId}) as String;
 
-  Future<void> supportSendMedia(String shopUuid, String kind, Uint8List bytes, int seconds, [String body = '']) async {
+  /// One message to the owner ([member] null) or to an employee. [full] = the
+  /// server has v182; before that a reply and the shape of a sound are left out.
+  Future<void> supportWrite(
+    String shopUuid,
+    String? member, {
+    required bool full,
+    String body = '',
+    String? kind,
+    Uint8List? bytes,
+    int seconds = 0,
+    String wave = '',
+    String? reply,
+  }) async {
     _guard();
-    await db.rpc(
-      'admin_support_send_media',
-      params: {'p_shop': shopUuid, 'p_body': body, 'p_kind': kind, 'p_data': base64Encode(bytes), 'p_seconds': seconds},
-    );
-    await _log('support_reply', {'media': kind});
+    final media = {
+      if (kind != null) ...{'p_kind': kind, 'p_data': base64Encode(bytes!), 'p_seconds': seconds},
+    };
+    if (full) {
+      await db.rpc(
+        'admin_support_write',
+        params: {'p_shop': shopUuid, 'p_member': member, 'p_body': body, ...media, 'p_wave': wave, 'p_reply': reply},
+      );
+    } else {
+      await db.rpc(
+        kind == null ? 'admin_support_reply' : 'admin_support_send_media',
+        params: {'p_shop': shopUuid, 'p_body': body, ...media},
+      );
+    }
+    await _log('support_reply', kind == null ? {'chars': body.length} : {'media': kind});
   }
 
-  Future<void> supportClose(String shopUuid) async {
+  Future<void> supportRead(String shopUuid, String? member) async =>
+      db.rpc('admin_support_read', params: {'p_shop': shopUuid, 'p_member': member});
+
+  Future<void> supportClose(String shopUuid, String? member) async {
     _guard();
-    await db.rpc('admin_support_close', params: {'p_shop': shopUuid});
+    if (member == null) {
+      await db.rpc('admin_support_close', params: {'p_shop': shopUuid});
+    } else {
+      await db.rpc('admin_support_close_one', params: {'p_shop': shopUuid, 'p_member': member});
+    }
     await _log('support_close', const {});
+  }
+
+  /// The shop has its own translation account and its switch is open (v182).
+  Future<bool> translateOpen(String shopUuid) async {
+    try {
+      return await db.rpc('translate_open', params: {'p_shop': shopUuid}) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Through that shop's own `translate` function.
+  Future<List<String>> translate(String shopUuid, List<String> texts, String to) async {
+    final r = await db.functions.invoke('translate', body: {'shop': shopUuid, 'to': to, 'texts': texts});
+    return [for (final x in (r.data as Map)['texts'] as List) '$x'];
   }
 
   /// Push tokens of a shop's devices (v143 admin_push_tokens); [] on old servers.
@@ -573,6 +627,24 @@ extension ShopLinkFeatures on ShopLink {
     _guard();
     await db.rpc('admin_screen_theme', params: {'p_theme': theme});
     await _log('set_screen_theme', {'theme': theme});
+  }
+
+  // ---------- web: the build to skip (v184) ----------
+  /// The published web build this shop is told to skip (0 = none); null when
+  /// its server is older than v184.
+  Future<int?> webSkip() async {
+    try {
+      return (((await db.rpc('web_channel')) as Map)['skip'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sends the shop's web app back to the build before [build]; 0 undoes it.
+  Future<void> setWebSkip(int build) async {
+    _guard();
+    await db.rpc('admin_set_web_skip', params: {'p_build': build});
+    await _log('set_web_skip', {'build': build});
   }
 
   /// Big update for this shop: builds below [build] lock until they update.

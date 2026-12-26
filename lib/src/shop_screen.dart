@@ -21,6 +21,7 @@ import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
 import 'shop/records_tabs.dart';
 import 'whats_new.dart';
 import 'hub_prefs.dart';
+import 'web_rollback.dart';
 import 'widgets.dart';
 
 /// Tabs of the shop page (approved dense preview, 2026-12-15).
@@ -1535,6 +1536,17 @@ class _ShopScreenState extends State<ShopScreen> {
                     padding: EdgeInsets.fromLTRB(13, 0, 13, 0),
                     child: _tools({ShopToolsPart.update}),
                   ),
+                  if (shopWebApps[widget.shop.id] case final app? when widget.shop.id != 'dar_dahab')
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 0, 13, 0),
+                      child: WebRollbackPanel(
+                        appUrl: app,
+                        link: _preview ? null : _link,
+                        minBuild: _minBuild,
+                        onChanged: _reload,
+                        preview: _preview ? (current: (version: '1.3.34', build: 48), previous: (version: '1.3.33', build: 47), skip: 0) : null,
+                      ),
+                    ),
                 ],
               ),
             ),
