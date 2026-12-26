@@ -1,6 +1,6 @@
 import 'package:http/http.dart' as http;
 
-/// How a shop's server is doing, from `shop_pings` (v018).
+/// How a shop's server is doing, from `shop_pings` (v020).
 enum ServerState { ok, nearSleep, asleep, unknown }
 
 ServerState serverState(Map<String, dynamic>? ping, DateTime now) {

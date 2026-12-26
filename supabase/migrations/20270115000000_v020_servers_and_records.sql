@@ -1,4 +1,4 @@
--- v018: keep shop servers awake and say when one sleeps, plus «زبائن محتملين»,
+-- v020 (applied to the hub 2026-12-26): keep shop servers awake and say when one sleeps, plus «زبائن محتملين»,
 -- «المصاريف» and «تذكيرات الخدمات».
 --
 -- Supabase pauses a free project after a week of low activity. The hub calls
