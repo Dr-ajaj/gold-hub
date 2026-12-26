@@ -421,7 +421,8 @@ class _NotesScreenState extends State<NotesScreen> {
       future: _f,
       builder: (context, snap) {
         if (!snap.hasData) return Center(child: CircularProgressIndicator());
-        if (snap.data!.isEmpty) return Panel(child: muted('لا توجد ملاحظات بعد'));
+        if (snap.data!.isEmpty)
+          return Panel(child: muted('لا توجد ملاحظات بعد'));
         return Column(
           children: [
             for (final n in snap.data!)

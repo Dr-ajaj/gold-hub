@@ -1,3 +1,5 @@
+import '../discard_guard.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../preview_data.dart';
@@ -218,16 +220,20 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
 
   Future<void> _openMember(Map<String, dynamic> m) async {
     final act = await showModalBottomSheet<_SheetAction>(
+      // A drag would skip the «تجاهل التغييرات؟» question.
+      enableDrag: false,
       context: context,
       isScrollControlled: true,
       backgroundColor: HubColors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _MemberSheet(
-        member: m,
-        lastOwner: _isLastOwner(m),
-        preview: _preview,
+      builder: (_) => DiscardGuard(
+        child: _MemberSheet(
+          member: m,
+          lastOwner: _isLastOwner(m),
+          preview: _preview,
+        ),
       ),
     );
     if (act == null || !mounted) return;
@@ -552,8 +558,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     final pw = _pass.text;
     if (pw.length < adminMinPasswordLength) {
       setState(
-        () => _note =
-            'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
+        () => _note = 'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
       );
       return;
     }
@@ -581,10 +586,7 @@ class _MemberSheetState extends State<_MemberSheet> {
   Future<void> _block() async {
     if (_blocked) return _done(_SetBlock(false, ''));
     if (_ownerGuard()) return;
-    if (!await _ask(
-      'تحظر $_email؟',
-      'لا يستطيع فتح التطبيق حتى ترفع الحظر.',
-    )) {
+    if (!await _ask('تحظر $_email؟', 'لا يستطيع فتح التطبيق حتى ترفع الحظر.')) {
       return;
     }
     if (mounted) _done(_SetBlock(true, _reason.text.trim()));
@@ -675,7 +677,9 @@ class _MemberSheetState extends State<_MemberSheet> {
             ],
             _label('كلمة سر جديدة'),
             if (m['user_id'] == null)
-              mutedText('لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.')
+              mutedText(
+                'لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.',
+              )
             else ...[
               TextField(
                 key: ValueKey('newPassword'),

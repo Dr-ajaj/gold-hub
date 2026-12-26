@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'voice_note.dart';
 import '../preview_data.dart';
 import '../shop_link.dart';
 import '../theme.dart';
@@ -139,7 +140,8 @@ class _ShopDevTabState extends State<ShopDevTab> {
       await _audit(widget.hub!, 'set_maintenance', s.id, {'on': v});
       setState(() => _maintenance = v);
       await widget.onChanged();
-      if (mounted) _snack(context, v ? 'أصبح المحل في الصيانة' : 'انتهت الصيانة');
+      if (mounted)
+        _snack(context, v ? 'أصبح المحل في الصيانة' : 'انتهت الصيانة');
     });
   }
 
@@ -929,15 +931,18 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
     );
   }
 
-  Future<void> _add() async {
+  Future<void> _add({String? audio, String? mime}) async {
     if (widget.hub == null) return _snack(context, 'هذه معاينة، لا يوجد خادم');
     if (blockedByReadOnly(context)) return;
-    final t = _c.text.trim();
+    var t = _c.text.trim();
+    if (t.isEmpty && audio != null) t = 'ملاحظة صوتية';
     if (t.isEmpty) return;
     try {
       await widget.hub!.from('shop_notes').insert({
         'shop_id': widget.shop.id,
         'body': t,
+        'audio': ?audio,
+        'audio_mime': ?mime,
       });
       _c.clear();
       if (mounted) _snack(context, 'أُضيفت الملاحظة');
@@ -989,6 +994,11 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                           mutedText(fmtDate(n['created_at'])),
+                          if (n['audio'] != null)
+                            VoicePlay(
+                              base64: '${n['audio']}',
+                              mime: '${n['audio_mime'] ?? 'audio/mp4'}',
+                            ),
                         ],
                       ),
                     ),
@@ -1013,9 +1023,14 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
             ),
           ),
           SizedBox(height: 10),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ShopFillPill('أضف', onPressed: _add),
+          Row(
+            children: [
+              ShopFillPill('أضف', onPressed: _add),
+              const SizedBox(width: 8),
+              VoiceRecordButton(
+                onDone: (audio, mime) => _add(audio: audio, mime: mime),
+              ),
+            ],
           ),
         ],
       ),
