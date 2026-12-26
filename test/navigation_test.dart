@@ -33,8 +33,11 @@ void main() {
 
       await swipe(250); // Arabic: the next section is on the left
       expect(find.byKey(const ValueKey('page_settings')), findsNothing);
-      await swipe(250);
-      await swipe(250);
+      // The countries of the shops page go first, then messages, settings.
+      for (var i = 0; i < 4; i++) {
+        expect(find.byKey(const ValueKey('page_settings')), findsNothing);
+        await swipe(250);
+      }
       expect(find.byKey(const ValueKey('page_settings')), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('plansRow')));
       await t.pumpAndSettle();

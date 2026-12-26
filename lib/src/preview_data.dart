@@ -223,6 +223,7 @@ final previewBilling = (
   <Map<String, dynamic>>[
     {
       'shop_id': 'dar_dahab',
+      'kind': 'once',
       'next_due': DateTime.now().add(const Duration(days: 5)).toIso8601String(),
       'amount': 50,
       'currency': 'USD',
@@ -230,6 +231,7 @@ final previewBilling = (
     },
     {
       'shop_id': 'test_shop',
+      'kind': 'monthly',
       'next_due': DateTime.now()
           .subtract(const Duration(days: 3))
           .toIso8601String(),
