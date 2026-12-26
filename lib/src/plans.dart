@@ -73,14 +73,14 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
   (
     'مزايا الماسية',
     [
-      PlanFeature('shield', 'الدرع الذهبي', built: false),
+      PlanFeature('shield', 'الدرع الذهبي', server: 'shield'),
       PlanFeature('showcase', 'المعرض الحي', built: false),
       PlanFeature('album', 'الألبوم الخاص', built: false),
-      PlanFeature('vip', 'كبار العملاء', built: false),
-      PlanFeature('expert_eye', 'عين الخبير', built: false),
+      PlanFeature('vip', 'كبار العملاء', server: 'vip'),
+      PlanFeature('expert_eye', 'عين الخبير', server: 'expert_eye'),
       PlanFeature('seasons', 'بوصلة المواسم', built: false),
-      PlanFeature('opportunity', 'صائد الفرص', built: false),
-      PlanFeature('wealth', 'ميزان الثروة', built: false),
+      PlanFeature('opportunity', 'صائد الفرص', server: 'opportunity'),
+      PlanFeature('wealth', 'ميزان الثروة', server: 'wealth'),
     ],
   ),
   (
