@@ -3,9 +3,12 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart';
 import 'export/save_file.dart';
@@ -13,6 +16,7 @@ import 'hub_prefs.dart';
 import 'insights.dart';
 import 'mfa.dart';
 import 'mfa_screens.dart';
+import 'plans.dart';
 import 'push_setup.dart';
 import 'security.dart';
 import 'shell/ui.dart' show DRow;
@@ -561,7 +565,6 @@ class _NewShopState extends State<NewShopScreen> {
       'currency',
       'due',
       'start',
-      'end',
     ])
       k: TextEditingController(),
   };
@@ -631,10 +634,6 @@ class _NewShopState extends State<NewShopScreen> {
       setState(() => _err = 'ضع تاريخ بداية العقد');
       return;
     }
-    if (!_permanent && v('end').isEmpty) {
-      setState(() => _err = 'ضع تاريخ نهاية العقد، أو اختر «دائم»');
-      return;
-    }
     final hub = widget.hub;
     if (hub == null) return;
     setState(() {
@@ -667,14 +666,21 @@ class _NewShopState extends State<NewShopScreen> {
           'amount': double.tryParse(v('amount')),
           'currency': v('currency').toUpperCase(),
           'next_due': v('due').isEmpty ? null : v('due'),
+          'kind': _permanent ? 'once' : 'monthly',
         });
       }
-      await hub.from('contracts').upsert({
+      // Monthly ends on the payment date and follows it (v017).
+      final contract = {
         'shop_id': id,
         'starts_on': v('start'),
-        'ends_on': _permanent ? null : v('end'),
+        'ends_on': _permanent || v('due').isEmpty ? null : v('due'),
         'permanent': _permanent,
-      });
+      };
+      try {
+        await hub.from('contracts').upsert({...contract, 'auto': true});
+      } on PostgrestException {
+        await hub.from('contracts').upsert(contract); // server without v017
+      }
       await _audit(hub, 'add_shop', id, {
         'name': v('name'),
         'country': _country,
@@ -767,16 +773,7 @@ class _NewShopState extends State<NewShopScreen> {
             'due',
             _permanent ? 'تاريخ الدفعة (2026-12-31)' : 'أول دفعة (2026-12-31)',
           ),
-          if (_permanent)
-            _f('start', 'بداية العقد (2026-12-15)')
-          else
-            Row(
-              children: [
-                Expanded(child: _f('start', 'بداية العقد')),
-                SizedBox(width: 10),
-                Expanded(child: _f('end', 'نهاية العقد')),
-              ],
-            ),
+          _f('start', 'بداية العقد (2026-12-15)'),
         ],
       ),
     ),
@@ -984,7 +981,8 @@ class _ChangelogState extends State<ChangelogScreen> {
     ]);
     if (v == null || v[0].isEmpty || v[1].isEmpty) return;
     if (!RegExp(r'^\d+(\.\d+)+$').hasMatch(v[1])) {
-      if (mounted) _snack(context, 'يجب أن يكون رقم الإصدار منقّطاً مثل 1.3.13');
+      if (mounted)
+        _snack(context, 'يجب أن يكون رقم الإصدار منقّطاً مثل 1.3.13');
       return;
     }
     await widget.hub!.from('changelog').insert({
@@ -1059,10 +1057,35 @@ class _ChangelogState extends State<ChangelogScreen> {
 
 // ================================================================ contracts
 
+/// «الاحترافية · اشتراك شهري · 249 ر.س», from what the hub knows.
+String contractPackageLine(
+  String? plan,
+  Object? kind,
+  Object? amount,
+  Object? currency,
+) {
+  final a = num.tryParse('${amount ?? ''}');
+  return [
+    ?plan,
+    if (kind == 'monthly') 'اشتراك شهري',
+    if (kind == 'once') 'دفعة واحدة',
+    if (a != null)
+      '${a == a.roundToDouble() ? a.round() : a} '
+          '${currency == 'SAR' ? 'ر.س' : currency ?? ''}',
+  ].join(' · ');
+}
+
+/// The dates line of a contract.
+String contractDatesLine(Map<String, dynamic> c) => c['permanent'] == true
+    ? 'من ${dayOf(c['starts_on'])} · بلا تاريخ نهاية'
+    : 'من ${dayOf(c['starts_on'])} إلى ${dayOf(c['ends_on'])}';
+
 class ContractsScreen extends StatefulWidget {
   ContractsScreen({super.key, this.hub, this.shops = const [], this.preview});
   final SupabaseClient? hub;
   final List<HubShop> shops;
+
+  /// Preview: contract rows; `package` is the line of the shop's package.
   final List<Map<String, dynamic>>? preview;
   @override
   State<ContractsScreen> createState() => _ContractsState();
@@ -1070,8 +1093,43 @@ class ContractsScreen extends StatefulWidget {
 
 class _ContractsState extends State<ContractsScreen> {
   late Future<List<Map<String, dynamic>>> _f = _load();
-  Future<List<Map<String, dynamic>>> _load() async =>
-      widget.preview ?? _rows(await widget.hub!.from('contracts').select());
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    if (widget.preview case final p?) return p;
+    final hub = widget.hub!;
+    final rows = _rows(await hub.from('contracts').select());
+    // The package line is extra: an older hub server still shows contracts.
+    try {
+      final plans = await PlanStore(hub).load();
+      final of = _rows(await hub.from('shop_plans').select());
+      final bills = _rows(await hub.from('billing').select());
+      for (final c in rows) {
+        final s = of.where((r) => r['shop_id'] == c['shop_id']).firstOrNull;
+        final b = bills.where((r) => r['shop_id'] == c['shop_id']).firstOrNull;
+        final plan = plans.where((p) => p.id == s?['plan_id']).firstOrNull;
+        if (plan == null && c['auto'] != true) continue;
+        c['package'] = contractPackageLine(
+          plan?.name,
+          b?['kind'],
+          b?['amount'],
+          b?['currency'],
+        );
+      }
+    } catch (_) {}
+    return rows;
+  }
+
+  void _reload() {
+    if (mounted) setState(() => _f = _load());
+  }
+
+  Future<void> _save(HubShop s, Map<String, dynamic> values) async {
+    await widget.hub!.from('contracts').upsert({
+      'shop_id': s.id,
+      ...values,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
 
   Future<void> _edit(HubShop s, Map<String, dynamic>? c) async {
     if (blockedByReadOnly(context) || widget.hub == null) return;
@@ -1094,80 +1152,205 @@ class _ContractsState extends State<ContractsScreen> {
     if (v == null) return;
     try {
       final keepPermanent = c?['permanent'] == true && v[1].isEmpty;
-      await widget.hub!.from('contracts').upsert({
-        'shop_id': s.id,
+      await _save(s, {
         'starts_on': v[0].isEmpty ? null : v[0],
         'ends_on': v[1].isEmpty ? null : v[1],
         'permanent': keepPermanent,
         'remind_days': int.tryParse(v[2]) ?? 30,
         'terms': v[3],
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
       await _audit(widget.hub!, 'set_contract', s.id, {'ends_on': v[1]});
     } catch (e) {
       if (mounted)
         _snack(context, 'تعذّر الحفظ (يجب أن يكون التاريخ مثل 2027-12-01)');
     }
-    setState(() => _f = _load());
+    _reload();
+  }
+
+  Future<void> _notes(HubShop s, Map<String, dynamic> c) async {
+    if (blockedByReadOnly(context) || widget.hub == null) return;
+    final v = await askForm(
+      context,
+      'ملاحظات · ${s.name}',
+      ['ملاحظات العقد'],
+      initial: ['${c['terms'] ?? ''}'],
+    );
+    if (v == null) return;
+    try {
+      await _save(s, {'terms': v[0]});
+      await _audit(widget.hub!, 'set_contract', s.id, {'notes': true});
+    } catch (e) {
+      if (mounted) _snack(context, 'تعذّر الحفظ: $e');
+    }
+    _reload();
+  }
+
+  /// Puts the signed contract (PDF or picture) in the hub's private bucket.
+  Future<void> _attach(HubShop s, Map<String, dynamic>? c) async {
+    if (blockedByReadOnly(context) || widget.hub == null) return;
+    final f = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'PDF / صورة',
+          extensions: ['pdf', 'jpg', 'jpeg', 'png'],
+          mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+          uniformTypeIdentifiers: [
+            'com.adobe.pdf',
+            'public.jpeg',
+            'public.png',
+          ],
+        ),
+      ],
+    );
+    if (f == null) return;
+    final ext = f.name.split('.').last.toLowerCase();
+    final type = switch (ext) {
+      'pdf' => 'application/pdf',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      _ => null,
+    };
+    try {
+      final bytes = await f.readAsBytes();
+      if (type == null || bytes.length > 10 * 1024 * 1024) {
+        if (mounted) _snack(context, 'ملف PDF أو صورة، حتى 10 ميغابايت');
+        return;
+      }
+      // The path is only ascii; the file's own name is kept in the row.
+      final path = '${s.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final bucket = widget.hub!.storage.from('contracts');
+      await bucket.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: type),
+      );
+      await _save(s, {
+        'file_path': path,
+        'file_name': f.name.length > 200
+            ? f.name.substring(f.name.length - 200)
+            : f.name,
+      });
+      if (c?['file_path'] case final String old) await bucket.remove([old]);
+      await _audit(widget.hub!, 'set_contract', s.id, {'file': true});
+    } catch (e) {
+      if (mounted)
+        _snack(context, 'تعذّر رفع الملف (يلزم تحديث الخادم v017): $e');
+    }
+    _reload();
+  }
+
+  /// Opens the file through a link that dies after a minute.
+  Future<void> _open(Map<String, dynamic> c) async {
+    if (widget.hub == null) return;
+    try {
+      var url = await widget.hub!.storage
+          .from('contracts')
+          .createSignedUrl('${c['file_path']}', 60);
+      // On the web a download keeps this page open and no popup is blocked.
+      if (kIsWeb) {
+        url = '$url&download=${Uri.encodeQueryComponent('${c['file_name']}')}';
+      }
+      await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_self',
+      );
+    } catch (e) {
+      if (mounted) _snack(context, 'تعذّر فتح الملف: $e');
+    }
+  }
+
+  Widget _button(String label, VoidCallback onPressed) => Expanded(
+    child: SizedBox(
+      height: 48,
+      child: OutlinePill(label, onPressed: onPressed),
+    ),
+  );
+
+  Widget _card(HubShop s, Map<String, dynamic>? c, DateTime now) {
+    final d = c == null ? null : contractDaysLeft(c, now);
+    final auto = c?['auto'] == true;
+    final permanent = c?['permanent'] == true;
+    final terms = '${c?['terms'] ?? ''}';
+    final file = c?['file_path'] == null ? null : '${c!['file_name']}';
+    final package = '${c?['package'] ?? ''}';
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _title(s.name)),
+              if (permanent)
+                PillTag('دائم', color: HubColors.sage)
+              else if (d != null)
+                PillTag(
+                  d < 0 ? 'انتهى منذ ${-d} يوم' : 'باقي $d يوم',
+                  color: d < 0
+                      ? HubColors.danger
+                      : d <= ((c!['remind_days'] as num?) ?? 30)
+                      ? HubColors.line
+                      : HubColors.sage,
+                ),
+            ],
+          ),
+          _gap(8),
+          if (package.isNotEmpty) ...[Text(package), _gap(4)],
+          muted(c == null ? 'لا يوجد عقد مسجّل' : contractDatesLine(c)),
+          if (terms.isNotEmpty) ...[_gap(8), Text(terms)],
+          if (file != null) ...[
+            _gap(8),
+            InkWell(
+              onTap: () => _open(c!),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 20,
+                      color: HubColors.sage,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: muted(file)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          _gap(),
+          Row(
+            children: [
+              auto
+                  ? _button('ملاحظات', () => _notes(s, c!))
+                  : _button(
+                      c == null ? 'سجّل العقد' : 'عدّل العقد',
+                      () => _edit(s, c),
+                    ),
+              const SizedBox(width: 10),
+              _button(
+                file == null ? 'إرفاق ملف' : 'تغيير الملف',
+                () => _attach(s, c),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return ToolFrame2('عقود المحلات', [
-      _info('عقد كل محل مع تذكير قبل نهايته (يظهر أيضاً في التنبيهات).'),
       _future(
         _f,
         (rows) => [
-          for (final s in widget.shops)
-            ...() {
-              final c = rows.where((r) => r['shop_id'] == s.id).firstOrNull;
-              final d = c == null ? null : contractDaysLeft(c, now);
-              return [
-                Panel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: _title(s.name)),
-                          if (d != null)
-                            PillTag(
-                              d < 0 ? 'انتهى منذ ${-d} يوم' : 'باقي $d يوم',
-                              color: d < 0
-                                  ? HubColors.danger
-                                  : d <= ((c!['remind_days'] as num?) ?? 30)
-                                  ? HubColors.line
-                                  : HubColors.sage,
-                            ),
-                        ],
-                      ),
-                      _gap(6),
-                      muted(
-                        c == null
-                            ? 'لا يوجد عقد مسجّل'
-                            : c['permanent'] == true
-                            ? 'عقد دائم من ${dayOf(c['starts_on'])}'
-                            : 'من ${dayOf(c['starts_on'])} لـ ${dayOf(c['ends_on'])} · تذكير قبل ${c['remind_days']} يوم',
-                      ),
-                      if ('${c?['terms'] ?? ''}'.isNotEmpty) ...[
-                        _gap(6),
-                        Text('${c!['terms']}'),
-                      ],
-                      _gap(),
-                      SizedBox(
-                        height: 48,
-                        child: OutlinePill(
-                          c == null ? 'سجّل العقد' : 'عدّل العقد',
-                          onPressed: () => _edit(s, c),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _gap(14),
-              ];
-            }(),
+          for (final s in widget.shops) ...[
+            _card(s, rows.where((r) => r['shop_id'] == s.id).firstOrNull, now),
+            _gap(14),
+          ],
         ],
       ),
     ]);
@@ -1313,9 +1496,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('تعدد العملات', [
-    _info(
-      'الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف التي تضعها.',
-    ),
+    _info('الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف التي تضعها.'),
     _future(_f, (d) {
       final (rates, pays) = d;
       final m = {
@@ -1525,7 +1706,9 @@ class _TeamState extends State<TeamScreen> {
                         ],
                       ),
                     ),
-                    PillTag(d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير'),
+                    PillTag(
+                      d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير',
+                    ),
                     if (d['role'] == 'support')
                       IconButton(
                         tooltip: 'إزالة',
@@ -1661,9 +1844,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('وضع الصيانة', [
-    _info(
-      'يوقف المحل مؤقتاً مع رسالة صيانة لصاحبه، ويعود بضغطة كما كان.',
-    ),
+    _info('يوقف المحل مؤقتاً مع رسالة صيانة لصاحبه، ويعود بضغطة كما كان.'),
     Panel(
       child: TextField(
         controller: _msg,

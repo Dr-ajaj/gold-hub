@@ -23,6 +23,13 @@ import 'widgets.dart';
 /// Tabs of the shop page (approved dense preview, 2026-12-15).
 const shopTabLabels = ['الاشتراك', 'الموظفين', 'أكتر'];
 
+/// Where each shop's web app is published, by shop id. A shop that is not
+/// listed gets no «فتح التطبيق» button.
+const shopWebApps = {
+  'dar_dahab': 'https://dr-ajaj.github.io/dardahab/app/',
+  'saudi_base': 'https://dr-ajaj.github.io/saudibase/app/',
+};
+
 /// Folding sections of «أكتر», in order.
 const shopMoreSections = [
   'النشاط',
@@ -924,6 +931,7 @@ class _ShopScreenState extends State<ShopScreen> {
       labels: shopTabLabels,
       index: _tab,
       onTap: (i) => setState(() => _tab = i),
+      trailing: _openAppButton(),
     ),
     if (_busy) ...[LinearProgressIndicator(minHeight: 2), SizedBox(height: 10)],
     if (_error != null)
@@ -940,6 +948,27 @@ class _ShopScreenState extends State<ShopScreen> {
       _ => _moreTab(),
     },
   ];
+
+  Widget? _openAppButton() {
+    final url = shopWebApps[widget.shop.id];
+    if (url == null) return null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 6),
+      child: OutlinedButton(
+        key: const ValueKey('open_app'),
+        onPressed: () => launchUrl(Uri.parse(url)),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: HubColors.sand,
+          side: BorderSide(color: HubColors.sand),
+          shape: const StadiumBorder(),
+          padding: EdgeInsets.symmetric(horizontal: 14),
+          minimumSize: Size(0, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text('فتح التطبيق', style: TextStyle(fontSize: 12.5)),
+      ),
+    );
+  }
 
   // ---------- الاشتراك ----------
   ShopToolsTab _tools(Set<ShopToolsPart> parts) => ShopToolsTab(
