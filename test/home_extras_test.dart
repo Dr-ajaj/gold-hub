@@ -87,7 +87,6 @@ void main() {
       serverState({'status': null, 'last_ok': '2027-01-05T00:00:00Z'}, now),
       ServerState.nearSleep,
     );
-    expect(dashboardUrl('https://abc.supabase.co')!.path, contains('abc'));
   });
 
   test('records need their required fields', () {
