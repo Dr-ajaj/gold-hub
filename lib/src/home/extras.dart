@@ -20,6 +20,19 @@ extension _HomeExtras on _HomeScreenState {
         for (final s in widget.preview)
           s.id: midnight.subtract(const Duration(hours: 3)),
       };
+      // Preview: one server near sleep, one asleep.
+      _pings = {
+        for (final (i, s) in widget.preview.indexed)
+          s.id: {
+            'status': i == 2 ? 540 : 200,
+            'last_ok': now
+                .subtract(Duration(days: i == 1 ? 4 : 0))
+                .toIso8601String(),
+          },
+      };
+      _expenses = [
+        {'amount': 20, 'currency': 'USD', 'spent_on': _isoDay(now)},
+      ];
     } else {
       try {
         final rows = await hub
@@ -60,6 +73,22 @@ extension _HomeExtras on _HomeScreenState {
         _payments = null;
       }
     }
+    if (hub != null) {
+      Future<List<Map<String, dynamic>>> read(String table) async {
+        try {
+          return List<Map<String, dynamic>>.from(
+            await hub.from(table).select(),
+          );
+        } catch (_) {
+          return const [];
+        }
+      }
+
+      _pings = {for (final r in await read('shop_pings')) '${r['shop_id']}': r};
+      _leads = await read('leads');
+      _expenses = await read('expenses');
+      _reminders = await read('reminders');
+    }
     _redraw();
   }
 
@@ -83,6 +112,17 @@ extension _HomeExtras on _HomeScreenState {
       final d = DateTime.tryParse('${c['ends_on'] ?? ''}');
       if (d != null && d.isBefore(end)) {
         out.add((d, 'نهاية عقد · ${_shopName(shops, c['shop_id'])}'));
+      }
+    }
+    for (final (rows, field, label, title) in [
+      (_leads, 'follow_on', 'متابعة', 'name'),
+      (_reminders, 'due_on', 'تجديد', 'title'),
+    ]) {
+      for (final r in rows) {
+        final d = DateTime.tryParse('${r[field] ?? ''}');
+        if (r['done'] != true && d != null && d.isBefore(end)) {
+          out.add((d, '$label · ${r[title]}'));
+        }
       }
     }
     return out..sort((a, b) => a.$1.compareTo(b.$1));
@@ -232,7 +272,13 @@ extension _HomeExtras on _HomeScreenState {
         if (DateTime.tryParse('${b['next_due'] ?? ''}')?.isBefore(end) ?? false)
           b,
     ], _rates);
-    final missing = {...m1, ...m2};
+    final (spent, m3) = totalUsd([
+      for (final e in _expenses)
+        if (DateTime.tryParse('${e['spent_on']}') case final d?
+            when d.year == now.year && d.month == now.month)
+          e,
+    ], _rates);
+    final missing = {...m1, ...m2, ...m3};
     final goal = HubPrefs.monthGoal;
     final rate = HubPrefs.currency == 'USD' ? 1.0 : _rates[HubPrefs.currency];
     final shown = rate == null || rate == 0 ? got : got / rate;
@@ -246,6 +292,16 @@ extension _HomeExtras on _HomeScreenState {
           title: 'الباقي',
           sub: missing.isEmpty ? null : 'بلا سعر صرف: ${missing.join('، ')}',
           end: [EndNote(inDisplayCurrency(left, _rates))],
+        ),
+        DRow(
+          key: ValueKey('expensesRow'),
+          title: 'المصاريف',
+          onTap: () => _records(expensesKind),
+          end: [EndNote(inDisplayCurrency(spent, _rates))],
+        ),
+        DRow(
+          title: 'صافي الربح',
+          end: [EndNote(inDisplayCurrency(got - spent, _rates))],
         ),
         DRow(
           key: ValueKey('goal'),
@@ -293,7 +349,8 @@ extension _HomeExtras on _HomeScreenState {
             final old =
                 backup == null ||
                 now.difference(backup) > const Duration(days: 2);
-            return DRow(
+            final server = serverState(_pings[s.id], now);
+            final row = DRow(
               key: ValueKey('health_${s.id}'),
               dot: score == null
                   ? HubColors.outline
@@ -304,6 +361,8 @@ extension _HomeExtras on _HomeScreenState {
                   : HubColors.danger,
               title: s.name,
               sub: [
+                if (server == ServerState.asleep) 'السيرفر خامل',
+                if (server == ServerState.nearSleep) 'السيرفر قريب من الخمول',
                 if (alerts.isNotEmpty) alerts.first.title,
                 backup == null
                     ? 'بلا نسخة احتياطية'
@@ -311,8 +370,29 @@ extension _HomeExtras on _HomeScreenState {
               ].join(' · '),
               subColor: old ? HubColors.warn : null,
               onTap: () => _openShop(s),
-              end: [EndNote(healthWord(score))],
+              end: [
+                if (server == ServerState.asleep ||
+                    server == ServerState.nearSleep)
+                  ActText(
+                    'نشّط',
+                    key: ValueKey('wake_${s.id}'),
+                    onTap: () => _wake(s),
+                  )
+                else
+                  EndNote(healthWord(score)),
+              ],
             );
+            return switch (server) {
+              ServerState.asleep => ColoredBox(
+                color: HubColors.danger.withValues(alpha: .14),
+                child: row,
+              ),
+              ServerState.nearSleep => ColoredBox(
+                color: HubColors.warn.withValues(alpha: .14),
+                child: row,
+              ),
+              _ => row,
+            };
           }(),
       ],
     );
@@ -370,7 +450,7 @@ extension _HomeExtras on _HomeScreenState {
     ],
   );
 
-  /// Payment, then one more year of license, then the PDF receipt.
+  /// Payment, then one more year of license, then the PDF invoice.
   Future<void> _renew(HubShop s) async {
     if (blockedByReadOnly(context)) return;
     final hub = widget.hub;
@@ -422,13 +502,78 @@ extension _HomeExtras on _HomeScreenState {
         ('المبلغ', '${paid['amount']} ${paid['currency']}'),
         if (until != null) ('الاشتراك سارٍ حتى', dmy(until)),
       ]);
-      await saveBytesFile('receipt-${s.id}-${_isoDay(now)}.pdf', pdf);
+      await saveBytesFile('invoice-${s.id}-${_isoDay(now)}.pdf', pdf);
       if (!mounted) return;
-      _toast('جُدّد الاشتراك وحُفظ الوصل');
+      _toast('جُدّد الاشتراك وحُفظت الفاتورة');
       _reload();
     } catch (_) {
       if (mounted) _toast('لم يكتمل التجديد، راجع الدفعة والترخيص');
     }
+  }
+
+  Future<void> _wake(HubShop s) async {
+    final hub = widget.hub;
+    if (hub == null) return _toast('هذه معاينة، لا يوجد خادم');
+    final status = await pingServer(s.url, s.key);
+    if (!mounted) return;
+    if (status == 540) {
+      // Paused: only the Supabase dashboard can resume it.
+      final page = dashboardUrl(s.url);
+      if (page != null) {
+        await launchUrl(page, mode: LaunchMode.externalApplication);
+      }
+      if (mounted) _toast('السيرفر خامل: شغّله من صفحة Supabase (Resume)');
+      return;
+    }
+    if (status == null || status >= 500) {
+      return _toast('السيرفر لا يرد الآن، حاول بعد قليل');
+    }
+    if (!HubPrefs.readOnly) {
+      try {
+        await hub.from('shop_pings').upsert({
+          'shop_id': s.id,
+          'status': status,
+          'last_ok': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    _toast('السيرفر يعمل');
+    _reload();
+  }
+
+  Future<void> _records(RecordKind kind) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RecordsScreen(hub: widget.hub, kind: kind),
+      ),
+    );
+    await _readExtras();
+  }
+
+  /// «أعمالي»: the owner's own lists.
+  Widget _work() {
+    final open = _leads.where((l) => l['done'] != true).length;
+    return Sec(
+      key: ValueKey('work'),
+      title: 'أعمالي',
+      children: [
+        for (final (kind, note) in [
+          (leadsKind, open > 0 ? '$open' : ''),
+          (expensesKind, ''),
+          (remindersKind, ''),
+        ])
+          DRow(
+            key: ValueKey('work_${kind.table}'),
+            title: kind.title,
+            onTap: () => _records(kind),
+            end: [
+              if (note.isNotEmpty) EndNote(note),
+              ActText('افتح', onTap: () => _records(kind)),
+            ],
+          ),
+      ],
+    );
   }
 
   /// Emergency: pause or resume one shop, with a confirmation.

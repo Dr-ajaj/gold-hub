@@ -69,7 +69,7 @@ Future<List<int>> receiptPdf(List<(String, String)> lines) async {
     p.paint(canvas, Offset(x, y));
   }
 
-  text('وصل استلام', 110, 54, bold: true);
+  text('فاتورة', 110, 54, bold: true);
   var y = 280.0;
   for (final (label, value) in lines) {
     text(label, y, 30, end: false);

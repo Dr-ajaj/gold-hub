@@ -13,16 +13,16 @@ import '../widgets.dart';
 void _say(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-/// The lines of the receipt of one `payments` row.
+/// The lines of the invoice of one `payments` row.
 List<(String, String)> receiptLines(String shop, Map<String, dynamic> p) => [
-  ('رقم الوصل', '${p['id'] ?? '—'}'),
+  ('رقم الفاتورة', '${p['id'] ?? '—'}'),
   ('المحل', shop),
   ('التاريخ', dmy(p['paid_on'])),
   ('المبلغ', '${p['amount']} ${p['currency'] ?? 'USD'}'),
   if ('${p['period_note'] ?? ''}'.isNotEmpty) ('البيان', '${p['period_note']}'),
 ];
 
-/// «الوصولات»: every payment of this shop, each can be issued again as PDF.
+/// «الفواتير»: every payment of this shop, each can be issued again as PDF.
 class ShopReceiptsTab extends StatefulWidget {
   const ShopReceiptsTab({super.key, required this.shop, required this.hub});
   final HubShop shop;
@@ -55,12 +55,12 @@ class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
     try {
       final pdf = await receiptPdf(receiptLines(widget.shop.name, p));
       await saveBytesFile(
-        'receipt-${widget.shop.id}-${p['id'] ?? p['paid_on']}.pdf',
+        'invoice-${widget.shop.id}-${p['id'] ?? p['paid_on']}.pdf',
         pdf,
       );
-      if (mounted) _say(context, 'حُفظ الوصل');
+      if (mounted) _say(context, 'حُفظت الفاتورة');
     } catch (_) {
-      if (mounted) _say(context, 'تعذّر إنشاء الوصل');
+      if (mounted) _say(context, 'تعذّر إنشاء الفاتورة');
     }
   }
 
@@ -70,7 +70,7 @@ class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
     builder: (context, snap) {
       if (snap.hasError) return DRow(title: 'تعذّرت القراءة');
       if (!snap.hasData) return DRow(title: 'جارٍ القراءة…');
-      if (snap.data!.isEmpty) return DRow(title: 'لا توجد وصولات بعد');
+      if (snap.data!.isEmpty) return DRow(title: 'لا توجد فواتير بعد');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -83,7 +83,7 @@ class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
                 if ('${p['period_note'] ?? ''}'.isNotEmpty)
                   '${p['period_note']}',
               ].join(' · '),
-              end: [ActText('وصل PDF', onTap: () => _issue(p))],
+              end: [ActText('فاتورة PDF', onTap: () => _issue(p))],
             ),
         ],
       );

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/home/renew.dart';
+import 'package:gold_hub/src/home/records.dart';
+import 'package:gold_hub/src/home/server_state.dart';
 import 'package:gold_hub/src/shop/records_tabs.dart';
 import 'package:gold_hub/src/home_screen.dart';
 import 'package:gold_hub/src/shop_link.dart';
@@ -69,8 +71,29 @@ void main() {
       'paid_on': '2027-01-05',
       'period_note': '',
     });
-    expect(l.first, ('رقم الوصل', '7'));
+    expect(l.first, ('رقم الفاتورة', '7'));
     expect(l.length, 4);
+  });
+
+  test('server state from the last ping', () {
+    final now = DateTime.utc(2027, 1, 10);
+    expect(serverState(null, now), ServerState.unknown);
+    expect(serverState({'status': 540}, now), ServerState.asleep);
+    expect(
+      serverState({'status': 200, 'last_ok': '2027-01-09T00:00:00Z'}, now),
+      ServerState.ok,
+    );
+    expect(
+      serverState({'status': null, 'last_ok': '2027-01-05T00:00:00Z'}, now),
+      ServerState.nearSleep,
+    );
+    expect(dashboardUrl('https://abc.supabase.co')!.path, contains('abc'));
+  });
+
+  test('records need their required fields', () {
+    expect(leadsKind.parse(['', '', '', '']), isNull);
+    expect(expensesKind.parse(['خادم', '10', ''])!['currency'], 'USD');
+    expect(remindersKind.parse(['دومين', 'x']), isNull);
   });
 
   testWidgets('receipt is a PDF', (t) async {

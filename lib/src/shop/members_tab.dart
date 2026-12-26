@@ -552,8 +552,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     final pw = _pass.text;
     if (pw.length < adminMinPasswordLength) {
       setState(
-        () => _note =
-            'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
+        () => _note = 'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
       );
       return;
     }
@@ -581,10 +580,7 @@ class _MemberSheetState extends State<_MemberSheet> {
   Future<void> _block() async {
     if (_blocked) return _done(_SetBlock(false, ''));
     if (_ownerGuard()) return;
-    if (!await _ask(
-      'تحظر $_email؟',
-      'لا يستطيع فتح التطبيق حتى ترفع الحظر.',
-    )) {
+    if (!await _ask('تحظر $_email؟', 'لا يستطيع فتح التطبيق حتى ترفع الحظر.')) {
       return;
     }
     if (mounted) _done(_SetBlock(true, _reason.text.trim()));
@@ -675,7 +671,9 @@ class _MemberSheetState extends State<_MemberSheet> {
             ],
             _label('كلمة سر جديدة'),
             if (m['user_id'] == null)
-              mutedText('لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.')
+              mutedText(
+                'لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.',
+              )
             else ...[
               TextField(
                 key: ValueKey('newPassword'),

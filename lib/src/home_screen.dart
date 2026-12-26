@@ -8,7 +8,9 @@ import 'export/save_file.dart';
 import 'github_usage.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
+import 'home/records.dart';
 import 'home/renew.dart';
+import 'home/server_state.dart';
 import 'home/widgets.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
@@ -89,6 +91,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, double> _rates = const {};
   List<HubTask> _tasks = [];
   Map<String, DateTime> _backups = const {};
+  Map<String, Map<String, dynamic>> _pings = const {};
+  List<Map<String, dynamic>> _leads = const [];
+  List<Map<String, dynamic>> _expenses = const [];
+  List<Map<String, dynamic>> _reminders = const [];
   bool _searching = false;
   String _query = '';
   late final Future<String> _version = PackageInfo.fromPlatform().then(
@@ -1030,6 +1036,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     kpis,
                     _attention(shops),
                     if (HubPrefs.admin) _income(),
+                    if (HubPrefs.admin) _work(),
                     stop,
                   ],
                 ),
@@ -1048,6 +1055,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _attention(shops),
           _health(shops),
           if (HubPrefs.admin) _income(),
+          if (HubPrefs.admin) _work(),
           _shopsSec(shops),
           _recent(shops),
           stop,
