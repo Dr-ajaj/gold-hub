@@ -575,6 +575,24 @@ extension ShopLinkFeatures on ShopLink {
     await _log('set_screen_theme', {'theme': theme});
   }
 
+  // ---------- web: the build to skip (v184) ----------
+  /// The published web build this shop is told to skip (0 = none); null when
+  /// its server is older than v184.
+  Future<int?> webSkip() async {
+    try {
+      return (((await db.rpc('web_channel')) as Map)['skip'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sends the shop's web app back to the build before [build]; 0 undoes it.
+  Future<void> setWebSkip(int build) async {
+    _guard();
+    await db.rpc('admin_set_web_skip', params: {'p_build': build});
+    await _log('set_web_skip', {'build': build});
+  }
+
   /// Big update for this shop: builds below [build] lock until they update.
   Future<void> setMinBuild(int build) async {
     await _tracked(

@@ -12,7 +12,7 @@ import 'tool_screens_3.dart' show shopSettingsBackup;
 
 /// The newest SQL version of the shop app (gold-shop-app migrations).
 /// Raise it with every new shop migration (REFERENCE §59).
-const latestShopServerVersion = 180;
+const latestShopServerVersion = 184;
 
 /// Where the shops' pages are published.
 const shopsSite = 'https://dr-ajaj.github.io';
