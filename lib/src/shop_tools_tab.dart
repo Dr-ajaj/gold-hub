@@ -1,3 +1,5 @@
+import 'discard_guard.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'shell/ui.dart';
@@ -165,7 +167,8 @@ class ShopToolsTab extends StatelessWidget {
   Widget _toolsPanel(BuildContext context) {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
-        if (_shown((f as Map).cast<String, dynamic>())) f.cast<String, dynamic>(),
+        if (_shown((f as Map).cast<String, dynamic>()))
+          f.cast<String, dynamic>(),
     ];
     final open = list.where(_effective).length;
     final custom = [
@@ -465,13 +468,15 @@ Future<(int?,)?> staffLimitSheet(
   int? current, {
   String title = 'عدد الموظفين',
 }) => showModalBottomSheet<(int?,)>(
+  // A drag would skip the «تجاهل التغييرات؟» question.
+  enableDrag: false,
   context: context,
   backgroundColor: HubColors.card,
   shape: RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     side: BorderSide(color: HubColors.edge),
   ),
-  builder: (_) => _StaffLimitSheet(current, title),
+  builder: (_) => DiscardGuard(child: _StaffLimitSheet(current, title)),
 );
 
 class _StaffLimitSheet extends StatefulWidget {
