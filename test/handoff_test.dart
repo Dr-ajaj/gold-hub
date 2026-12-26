@@ -1,23 +1,57 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/handoff.dart';
+import 'package:gold_hub/src/handoff_checks.dart';
 
 void main() {
   final now = DateTime(2026, 12, 13, 12);
 
-  test('the eight §23 wires, in order', () {
-    expect(
-      [for (final w in handoffWires) w.id],
-      [
-        'folder',
-        'server',
-        'dev_email',
-        'site',
-        'firebase',
-        'android_key',
-        'first_release',
-        'ownership',
-      ],
+  test('22 wires, 15 automatic, and the server allows each', () {
+    expect(handoffWires.length, 22);
+    expect(handoffWires.where((w) => w.auto).length, 15);
+    final sql = File(
+      'supabase/migrations/20270111000000_v016_handoff_wires.sql',
+    ).readAsStringSync();
+    for (final w in handoffWires) {
+      expect(sql, contains("'${w.id}'"));
+    }
+  });
+
+  test('every automatic wire has a check, and only those', () {
+    final r = evaluateHandoff(HandoffFacts());
+    expect(r.keys.toSet(), {
+      for (final w in handoffWires)
+        if (w.auto) w.id,
+    });
+    expect(r.values.any((c) => c.done), isFalse);
+    expect(handoffActions.keys.every(r.containsKey), isTrue);
+  });
+
+  test('checks read the facts', () {
+    final r = evaluateHandoff(
+      HandoffFacts()
+        ..connected = true
+        ..serverVersion = latestShopServerVersion - 1
+        ..codes = 1
+        ..hasPlan = true
+        ..licensed = true
+        ..contract = true
+        ..payment = false,
     );
+    expect(r['dev_email']!.done, isTrue);
+    expect(r['server_version']!.done, isFalse);
+    expect(r['second_code']!.detail, '١ من ٢');
+    expect(r['plan']!.done, isTrue);
+    expect(r['contract']!.detail, 'لا توجد دفعة');
+  });
+
+  test('project ref of a server address', () {
+    expect(
+      projectRef('https://cucqucdvfmxboltpdirp.supabase.co'),
+      'cucqucdvfmxboltpdirp',
+    );
+    expect(projectRef('https://example.com'), isNull);
   });
 
   test('new shop: nothing done, next is the folder', () {
@@ -25,7 +59,7 @@ void main() {
     expect(f.doneCount, 0);
     expect(f.complete, isFalse);
     expect(f.next!.id, 'folder');
-    expect(f.summary, 'ناقص ٨ من ٨');
+    expect(f.summary, 'ناقص ٢٢ من ٢٢');
   });
 
   test('toggle marks done and back, with the time', () {
@@ -53,15 +87,11 @@ void main() {
     expect(
       [for (final w in f.missing) w.id],
       [
-        'folder',
-        'dev_email',
-        'firebase',
-        'android_key',
-        'first_release',
-        'ownership',
+        for (final w in handoffWires)
+          if (w.id != 'site' && w.id != 'server') w.id,
       ],
     );
-    expect(f.summary, 'ناقص ٦ من ٨');
+    expect(f.summary, 'ناقص ٢٠ من ٢٢');
   });
 
   test('note is trimmed and keeps done state', () {
