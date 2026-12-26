@@ -258,6 +258,24 @@ class ShopLink {
     }
   }
 
+  /// Clears the chosen records (v177). Returns the number of rows removed.
+  Future<int> cleanRecords(String shopUuid, int keepDays, List<String> what) async {
+    _guard();
+    final r = await db.rpc(
+      'storage_clean',
+      params: {'p_shop': shopUuid, 'p_keep_days': keepDays, 'p_what': what},
+    );
+    await _log('records_clean', {'keep_days': keepDays, 'what': what});
+    return ((r as Map)['total'] as num).toInt();
+  }
+
+  /// The shop's whole data as JSON, in the shape a restore takes (v177).
+  Future<String> export(String shopUuid) async {
+    final r = await db.rpc('shop_export', params: {'p_shop': shopUuid});
+    await _log('shop_export');
+    return jsonEncode(r);
+  }
+
   /// The shop's own activity log (sales, edits ...), newest first.
   Future<List<Map<String, dynamic>>> activity(
     String shopUuid, {
