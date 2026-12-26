@@ -1,4 +1,4 @@
--- v016: «ملف تسليم محل» grows from 8 to 22 wires (REFERENCE §58). Only the
+-- v016: «ملف تسليم محل» grows from 8 to 22 wires (REFERENCE §59). Only the
 -- allowed wire names widen; no row changes. Hub only.
 alter table public.shop_handoff drop constraint shop_handoff_wire_check;
 alter table public.shop_handoff add constraint shop_handoff_wire_check check (wire in (
