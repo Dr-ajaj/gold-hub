@@ -125,7 +125,11 @@ class Sec extends StatelessWidget {
                 ),
                 if (note != null)
                   Flexible(
-                    child: Text(note!, style: mutedStyle, textAlign: TextAlign.end),
+                    child: Text(
+                      note!,
+                      style: mutedStyle,
+                      textAlign: TextAlign.end,
+                    ),
                   ),
                 ?end,
               ],
@@ -520,10 +524,14 @@ class LineTabs extends StatelessWidget {
     required this.labels,
     required this.index,
     required this.onTap,
+    this.trailing,
   });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onTap;
+
+  /// Sits at the far end of the tabs row (the left in Arabic).
+  final Widget? trailing;
   @override
   Widget build(BuildContext context) => Container(
     margin: EdgeInsets.only(bottom: 14),
@@ -532,33 +540,50 @@ class LineTabs extends StatelessWidget {
     ),
     child: Row(
       children: [
-        for (var i = 0; i < labels.length; i++)
-          Padding(
-            padding: EdgeInsetsDirectional.only(end: 18),
-            child: InkWell(
-              key: ValueKey('tab_$i'),
-              onTap: () => onTap(i),
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      width: 2,
-                      color: i == index ? HubColors.sand : Colors.transparent,
+        // The tabs scroll rather than overflow beside a trailing button.
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: 18),
+                    child: InkWell(
+                      key: ValueKey('tab_$i'),
+                      onTap: () => onTap(i),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              width: 2,
+                              color: i == index
+                                  ? HubColors.sand
+                                  : Colors.transparent,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          labels[i],
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: i == index
+                                ? HubColors.text
+                                : HubColors.label,
+                            fontWeight: i == index
+                                ? FontWeight.w500
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: i == index ? HubColors.text : HubColors.label,
-                    fontWeight: i == index ? FontWeight.w500 : FontWeight.w400,
-                  ),
-                ),
-              ),
+              ],
             ),
           ),
+        ),
+        ?trailing,
       ],
     ),
   );
