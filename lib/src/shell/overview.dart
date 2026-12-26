@@ -134,6 +134,7 @@ class HubOverview {
     this.supportUnread,
     this.billingDue,
     this.bills = const [],
+    this.contracts = const [],
     this.plans = const {},
     this.support = const [],
     this.loadedAt,
@@ -158,6 +159,9 @@ class HubOverview {
 
   /// Hub `billing` rows (next payment per shop); amounts are never shown.
   final List<Map<String, dynamic>> bills;
+
+  /// Hub `contracts` rows (end dates for the calendar).
+  final List<Map<String, dynamic>> contracts;
 
   /// Saved plan value per shop id (trial / basic / full, old values too).
   final Map<String, String?> plans;
@@ -241,6 +245,7 @@ Future<HubOverview> loadOverview(
           .fold<int>(0, (a, b) => a + b),
       billingDue: billingAlerts(previewBilling.$1, names, now).length,
       bills: previewBilling.$1,
+      contracts: previewContracts(),
       plans: {
         for (final s in shops)
           s.id: s.id == 'dar_dahab'
@@ -328,6 +333,7 @@ Future<HubOverview> loadOverview(
     supportUnread: unreadKnown ? unread : null,
     billingDue: billingDue,
     bills: bills,
+    contracts: contracts,
     plans: plans,
     support: support,
     loadedAt: now,

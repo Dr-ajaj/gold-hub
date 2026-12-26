@@ -39,18 +39,28 @@ String activityText(String? entity, Map? details) {
   String of(String name, String Function(Map r) f) =>
       row == null ? name : '$name: ${f(row)}';
   return switch (entity) {
-    'sales' => of('بيع', (r) => '${n(r['weight'])} غ · ${n(r['received_usd'])} \$'),
+    'sales' => of(
+      'بيع',
+      (r) => '${n(r['weight'])} غ · ${n(r['received_usd'])} \$',
+    ),
     'purchases' => of('شراء', (r) => '${n(r['weight'])} غ عيار ${r['karat']}'),
-    'expenses' => of('مصروف', (r) => '${r['category']} · ${n(r['amount_usd'])} \$'),
+    'expenses' => of(
+      'مصروف',
+      (r) => '${r['category']} · ${n(r['amount_usd'])} \$',
+    ),
     'customers' => of('زبون', (r) => '${r['name'] ?? ''}'),
     'members' => of('عضو', (r) => '${r['email'] ?? ''}'),
     'sale_payments' => of(
       'دفعة بيع',
-      (r) => '${n(r['amount'])} ${r['currency'] == 'USD' ? '\$' : r['currency']}',
+      (r) =>
+          '${n(r['amount'])} ${r['currency'] == 'USD' ? '\$' : r['currency']}',
     ),
     'cash_closes' => of('إغلاق الصندوق', (r) => '${r['date'] ?? ''}'),
     'shop_settings' => 'إعدادات المحل',
-    'stock_opening' => of('مخزون البداية', (r) => 'عيار ${r['karat']} · ${n(r['grams'])} غ'),
+    'stock_opening' => of(
+      'مخزون البداية',
+      (r) => 'عيار ${r['karat']} · ${n(r['grams'])} غ',
+    ),
     'storage_prune' => 'تنظيف التخزين',
     'storage_reset' => 'تصفير البيانات',
     _ => entity ?? '',
@@ -73,7 +83,11 @@ class _ActivityLogState extends State<ActivityLogScreen> {
     if (mounted) setState(() => _rows = r);
   }
 
-  Future<void> _run(String title, String body, Future<void> Function() op) async {
+  Future<void> _run(
+    String title,
+    String body,
+    Future<void> Function() op,
+  ) async {
     if (blockedByReadOnly(context)) return;
     if (!await confirmDialog(context, title, body) || !mounted) return;
     setState(() => _busy = true);
@@ -101,7 +115,8 @@ class _ActivityLogState extends State<ActivityLogScreen> {
         OutlinedButton(
           onPressed: _busy
               ? null
-              : () => _run('حذف السطر؟', what, () => widget.delete('${e['id']}')),
+              : () =>
+                    _run('حذف السطر؟', what, () => widget.delete('${e['id']}')),
           child: Text('احذف', style: TextStyle(color: HubColors.danger)),
         ),
       ],
@@ -144,7 +159,8 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                         children: [
                           if (shown.isEmpty) const DRow(title: 'السجل فارغ'),
                           for (final (i, e) in shown.indexed) ...[
-                            if (i > 0) Divider(height: 1, color: HubColors.edge),
+                            if (i > 0)
+                              Divider(height: 1, color: HubColors.edge),
                             _row(e),
                           ],
                         ],
@@ -158,7 +174,9 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                               'حذف الأقدم من 6 أشهر؟',
                               widget.shopName,
                               () => widget.clear(
-                                DateTime.now().subtract(const Duration(days: 183)),
+                                DateTime.now().subtract(
+                                  const Duration(days: 183),
+                                ),
                               ),
                             ),
                       child: const Text('احذف الأقدم من 6 أشهر'),
