@@ -358,6 +358,9 @@ class _ShopScreenState extends State<ShopScreen> {
   Map<String, String> get _switchChanges =>
       _pkg == null ? const {} : planSwitchChanges(_pkg!, _features);
 
+  Map<String, Map<String, int?>> get _limitChanges =>
+      _pkg == null ? const {} : planLimitChanges(_pkg!, _features);
+
   bool get _staffPending =>
       _pkg != null &&
       _staffLimit != null &&
@@ -366,11 +369,15 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Future<void> _applyPackage(String done) async {
     if (_features == null) return _toast('حُفظت، ولم تُطبَّق على المحل بعد');
-    final changes = _switchChanges, staff = _staffPending;
-    if (changes.isEmpty && !staff) return _toast(done);
+    final changes = _switchChanges, limits = _limitChanges;
+    final staff = _staffPending;
+    if (changes.isEmpty && limits.isEmpty && !staff) return _toast(done);
     await _write((k) async {
       for (final MapEntry(:key, :value) in changes.entries) {
         await k.setFeature(_shopId, key, value);
+      }
+      for (final MapEntry(:key, :value) in limits.entries) {
+        await k.setFeatureLimits(_shopId, key, null, value);
       }
       if (staff) await k.setStaffLimit(_shopId, _pkg!.limits['users']);
     }, done);
@@ -398,18 +405,24 @@ class _ShopScreenState extends State<ShopScreen> {
       for (final f in (_features?['features'] as List? ?? const []))
         if ((f as Map)['open'] == true || f['state'] == 'on') f['key'],
     };
+    final known = {
+      for (final f in (_features?['features'] as List? ?? const []))
+        (f as Map)['key'],
+    };
+    final now = serverPlanLimits(_features);
     final start = ShopPlan.of(_plans.last);
     await _savePackage(
       start.customized(
         limits: {...start.limits}
-          ..remove('users')
+          ..removeWhere((k, _) => k == 'users' || now.known.contains(k))
           ..addAll({
+            ...now.values,
             if (_staffLimit?.limit != null) 'users': _staffLimit!.limit!,
           }),
         features: {
           for (final (_, list) in planFeatureGroups)
             for (final f in list)
-              if (f.server == null
+              if (!known.contains(f.server)
                   ? start.features.contains(f.key)
                   : open.contains(f.server))
                 f.key,
@@ -439,7 +452,12 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Future<void> _packageLimit(String key, String title) async {
     final p = _pkg!;
-    final r = await askLimit(context, title, p.limits[key]);
+    final r = await askLimit(
+      context,
+      title,
+      p.limits[key],
+      min: limitMin(key),
+    );
     if (r == null) return;
     final limits = {...p.limits}..remove(key);
     if (r.$1 != null) limits[key] = r.$1!;
@@ -927,6 +945,11 @@ class _ShopScreenState extends State<ShopScreen> {
   ShopToolsTab _tools(Set<ShopToolsPart> parts) => ShopToolsTab(
     parts: parts,
     embedded: true,
+    country: widget.shop.country,
+    onSetLimits: (key, l) => _write(
+      (k) => k.setFeatureLimits(_shopId, key, l.version, l.values),
+      'حُفظت حدود النسخة',
+    ),
     features: _features,
     featuresError: _featuresError,
     minBuild: _minBuild,
@@ -990,6 +1013,15 @@ class _ShopScreenState extends State<ShopScreen> {
             if ((f as Map)['state'] != 'auto') {
               await k.setFeature(_shopId, f['key'] as String, 'auto');
             }
+            if (((f['limits'] as Map?)?['values'] as Map? ?? const {})
+                .isNotEmpty) {
+              await k.setFeatureLimits(
+                _shopId,
+                f['key'] as String,
+                null,
+                const {},
+              );
+            }
           }
           await k.setStaffLimit(_shopId, null);
           _pkg = null;
@@ -1033,7 +1065,10 @@ class _ShopScreenState extends State<ShopScreen> {
           serverPlan: ShopToolsTab.planName(_features?['plan'] as String?),
           busy: _busy,
           pending:
-              _features != null && (_switchChanges.isNotEmpty || _staffPending),
+              _features != null &&
+              (_switchChanges.isNotEmpty ||
+                  _limitChanges.isNotEmpty ||
+                  _staffPending),
           onPick: _pickPackage,
           onCustom: _customPackage,
           onApply: () => _applyPackage('طُبّقت الباقة'),

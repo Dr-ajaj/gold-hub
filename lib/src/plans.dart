@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,7 +9,11 @@ import 'widgets.dart';
 
 /// One feature of the packages (the fees file, 2026-12-25).
 class PlanFeature {
-  const PlanFeature(this.key, this.title, {this.server, this.built = true});
+  const PlanFeature(this.key, this.title, {
+    this.server,
+    this.built = true,
+    this.always = false,
+  });
   final String key, title;
 
   /// Switch of the shop's server (admin_set_feature) that really opens or
@@ -17,41 +22,44 @@ class PlanFeature {
 
   /// False: not in the shop app yet.
   final bool built;
+
+  /// Never locked in the shop app (the calculation, rights, support).
+  final bool always;
 }
 
 const planFeatureGroups = <(String, List<PlanFeature>)>[
   (
     'مزايا الأساسية',
     [
-      PlanFeature('calc', 'الحسبة الكاملة: بيع وشراء وتبديل'),
-      PlanFeature('drafts', 'المسودات والأسعار اليومية'),
-      PlanFeature('zakat', 'حاسبة زكاة الذهب'),
+      PlanFeature('calc', 'الحسبة الكاملة: بيع وشراء وتبديل', always: true),
+      PlanFeature('drafts', 'المسودات والأسعار اليومية', server: 'sale_drafts'),
+      PlanFeature('zakat', 'حاسبة زكاة الذهب', server: 'zakat'),
       PlanFeature('qr', 'باركود ورمز QR لكل قطعة', built: false),
-      PlanFeature('reports', 'التقارير بالغرام'),
-      PlanFeature('customers', 'سجل العملاء والديون'),
-      PlanFeature('whatsapp', 'الفواتير عبر واتساب'),
-      PlanFeature('zatca', 'الفوترة الإلكترونية ZATCA'),
-      PlanFeature('permissions', 'الصلاحيات والنسخ الاحتياطي'),
-      PlanFeature('support', 'الدعم الفني'),
+      PlanFeature('reports', 'التقارير بالغرام', server: 'reports'),
+      PlanFeature('customers', 'سجل العملاء والديون', server: 'customers'),
+      PlanFeature('whatsapp', 'الفواتير عبر واتساب', server: 'whatsapp'),
+      PlanFeature('zatca', 'الفوترة الإلكترونية ZATCA', server: 'zatca'),
+      PlanFeature('permissions', 'الصلاحيات والنسخ الاحتياطي', always: true),
+      PlanFeature('support', 'الدعم الفني', always: true),
     ],
   ),
   (
     'مزايا الاحترافية',
     [
-      PlanFeature('stock', 'المخزون بالقطعة'),
+      PlanFeature('stock', 'المخزون بالقطعة', server: 'display_pieces'),
       PlanFeature('stickers', 'طباعة الملصقات', built: false),
       PlanFeature('scrap', 'حساب الكسر', server: 'scrap'),
-      PlanFeature('cashbox', 'إدارة الصندوق اليومي'),
+      PlanFeature('cashbox', 'إدارة الصندوق اليومي', server: 'cashbox'),
       PlanFeature('compare', 'مقارنة أداء الفروع والموظفين'),
     ],
   ),
   (
     'مزايا الشاملة',
     [
-      PlanFeature('expenses', 'المصروفات ودراسات الجدوى'),
+      PlanFeature('expenses', 'المصروفات ودراسات الجدوى', server: 'expenses'),
       PlanFeature('transfer', 'نقل البضاعة بين الفروع'),
       PlanFeature('owner_panel', 'لوحة تحكم المالك'),
-      PlanFeature('priority_support', 'دعم أولوية'),
+      PlanFeature('priority_support', 'دعم أولوية', always: true),
     ],
   ),
   (
@@ -97,6 +105,15 @@ const planLimits = <(String, String)>[
   ('karats', 'العيارات'),
   ('workshops', 'الورشات'),
 ];
+
+/// Limits the shop's server enforces: package limit → (switch, its number).
+/// Staff has its own call; branches are not enforced yet.
+const planServerLimits = <String, (String, String)>{
+  'pieces': ('display_pieces', 'pieces'),
+  'groups': ('display_pieces', 'categories'),
+  'karats': ('shop_limits', 'karats'),
+  'workshops': ('workshop', 'workshops'),
+};
 
 double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
 
@@ -261,6 +278,54 @@ Map<String, String> planSwitchChanges(
   return out;
 }
 
+Map<String, int?> _savedLimits(Map f) => {
+  for (final MapEntry(:key, :value)
+      in ((f['limits'] as Map?)?['values'] as Map? ?? const {}).entries)
+    if (value is num) '$key': value.toInt(),
+};
+
+/// Pure: the limits of the shop's server that differ from [p], as whole new
+/// values per switch (what the package does not set stays as it is).
+Map<String, Map<String, int?>> planLimitChanges(
+  ShopPlan p,
+  Map<String, dynamic>? features,
+) {
+  final out = <String, Map<String, int?>>{};
+  for (final f in (features?['features'] as List? ?? const []).cast<Map>()) {
+    final keys = f['limit_keys'] as List? ?? const [];
+    final saved = _savedLimits(f), next = {...saved};
+    for (final MapEntry(:key, value: (tool, what))
+        in planServerLimits.entries) {
+      if (tool != f['key'] || !keys.contains(what)) continue;
+      final v = p.limits[key];
+      v == null ? next.remove(what) : next[what] = v;
+    }
+    if (!mapEquals(saved, next)) out[f['key'] as String] = next;
+  }
+  return out;
+}
+
+/// Pure: the package limits as the shop's server has them now; a limit it
+/// does not know is left out of both sets.
+({Map<String, int> values, Set<String> known}) serverPlanLimits(
+  Map<String, dynamic>? features,
+) {
+  final values = <String, int>{}, known = <String>{};
+  for (final f in (features?['features'] as List? ?? const []).cast<Map>()) {
+    for (final MapEntry(:key, value: (tool, what))
+        in planServerLimits.entries) {
+      if (tool != f['key'] ||
+          !(f['limit_keys'] as List? ?? const []).contains(what)) {
+        continue;
+      }
+      known.add(key);
+      final v = _savedLimits(f)[what];
+      if (v != null) values[key] = v;
+    }
+  }
+  return (values: values, known: known);
+}
+
 /// The day one month later; the 31st becomes the last day of a short month.
 DateTime addMonth(DateTime d) {
   final last = DateTime(d.year, d.month + 2, 0).day;
@@ -419,7 +484,7 @@ List<Widget> featureSections({
             title: f.title,
             sub: !f.built
                 ? 'قيد الإنشاء'
-                : f.server == null
+                : f.server == null && !f.always
                 ? 'القفل قيد الإنشاء'
                 : null,
             end: [
@@ -584,7 +649,7 @@ class _PlanEditScreenState extends State<PlanEditScreen> {
   }
 
   Future<void> _limit(String key, String title) async {
-    final r = await askLimit(context, title, _p.limits[key]);
+    final r = await askLimit(context, title, _p.limits[key], min: limitMin(key));
     if (r == null) return;
     await _save({
       'limits': {..._p.limits, key: r.$1}..removeWhere((_, v) => v == null),
@@ -684,8 +749,16 @@ class _PlanEditScreenState extends State<PlanEditScreen> {
   }
 }
 
+/// The shop's server refuses 0, except for staff (the owner alone).
+int limitMin(String key) => key == 'users' ? 0 : 1;
+
 /// Asks a limit; the record holds null for «بلا حد». Null = cancelled.
-Future<(int?,)?> askLimit(BuildContext context, String title, int? now) async {
+Future<(int?,)?> askLimit(
+  BuildContext context,
+  String title,
+  int? now, {
+  int min = 0,
+}) async {
   final v = await askForm(
     context,
     title,
@@ -695,6 +768,10 @@ Future<(int?,)?> askLimit(BuildContext context, String title, int? now) async {
   if (v == null) return null;
   final n = parseLimit(v[0]);
   if (n == null && context.mounted) _say(context, 'اكتب العدد رقماً');
+  if (n?.$1 case final v? when v < min || v > 999999) {
+    if (context.mounted) _say(context, 'اكتب عدداً من $min إلى 999999');
+    return null;
+  }
   return n;
 }
 

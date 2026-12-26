@@ -673,9 +673,12 @@ class _WeeklyState extends State<WeeklyReportScreen> {
 // ================================================================ new shop
 
 class NewShopScreen extends StatefulWidget {
-  NewShopScreen({super.key, this.hub, this.onDone});
+  NewShopScreen({super.key, this.hub, this.onDone, this.country = 'SA'});
   final SupabaseClient? hub;
   final VoidCallback? onDone;
+
+  /// Country picked at first (the one open on the shops page).
+  final String country;
   @override
   State<NewShopScreen> createState() => _NewShopState();
 }
@@ -696,14 +699,14 @@ class _NewShopState extends State<NewShopScreen> {
     ])
       k: TextEditingController(),
   };
-  String _country = 'SA';
+  late String _country = widget.country;
   bool _pilot = false, _busy = false, _permanent = false;
   String? _err;
 
   @override
   void initState() {
     super.initState();
-    _c['currency']!.text = 'USD';
+    _c['currency']!.text = _currencyOf(_country);
   }
 
   @override
@@ -713,6 +716,17 @@ class _NewShopState extends State<NewShopScreen> {
     }
     super.dispose();
   }
+
+  /// Subscriptions: riyals in Saudi Arabia, dollars elsewhere.
+  static String _currencyOf(String country) => country == 'SA' ? 'SAR' : 'USD';
+
+  /// A currency typed by hand stays as it is.
+  void _setCountry(String c) => setState(() {
+    if (v('currency') == _currencyOf(_country)) {
+      _c['currency']!.text = _currencyOf(c);
+    }
+    _country = c;
+  });
 
   String v(String k) => _c[k]!.text.trim();
 
@@ -845,17 +859,20 @@ class _NewShopState extends State<NewShopScreen> {
           PillTabs(
             labels: ['السعودية', 'سوريا'],
             index: _country == 'SA' ? 0 : 1,
-            onTap: (i) => setState(() => _country = i == 0 ? 'SA' : 'SY'),
+            onTap: (i) => _setCountry(i == 0 ? 'SA' : 'SY'),
           ),
           _gap(10),
           _f('city', 'المدينة'),
           _f('url', 'رابط سيرفر المحل (https://….supabase.co)'),
           _f('key', 'المفتاح العام للسيرفر (publishable)'),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _pilot,
-            onChanged: (x) => setState(() => _pilot = x == true),
-            title: Text('محل تجربة (تصله التغييرات أولاً)'),
+          Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _pilot,
+              onChanged: (x) => setState(() => _pilot = x == true),
+              title: Text('محل تجربة (تصله التغييرات أولاً)'),
+            ),
           ),
         ],
       ),
