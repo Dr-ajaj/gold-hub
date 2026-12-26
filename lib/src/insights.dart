@@ -101,14 +101,19 @@ List<HubAlert> contractAlerts(
   DateTime now,
 ) => [
   for (final c in contracts)
-    if (contractDaysLeft(c, now) case final d?)
-      if (d <= ((c['remind_days'] as num?)?.toInt() ?? 30))
-        HubAlert(
-          shopNames[c['shop_id']] ?? '${c['shop_id']}',
-          d < 0 ? AlertLevel.danger : AlertLevel.warning,
-          d < 0 ? 'انتهى العقد' : 'العقد يقترب من الانتهاء',
-          d < 0 ? 'انتهى منذ ${-d} يوم، جدّده.' : 'باقي $d يوم، جهّز التجديد.',
-        ),
+    // A monthly contract that fills itself ends on the payment date: the
+    // payment alert already says it.
+    if (c['auto'] != true)
+      if (contractDaysLeft(c, now) case final d?)
+        if (d <= ((c['remind_days'] as num?)?.toInt() ?? 30))
+          HubAlert(
+            shopNames[c['shop_id']] ?? '${c['shop_id']}',
+            d < 0 ? AlertLevel.danger : AlertLevel.warning,
+            d < 0 ? 'انتهى العقد' : 'العقد يقترب من الانتهاء',
+            d < 0
+                ? 'انتهى منذ ${-d} يوم، جدّده.'
+                : 'باقي $d يوم، جهّز التجديد.',
+          ),
 ];
 
 /// «تقرير أسبوعي» as plain text (copy / share), for the last 7 days.
