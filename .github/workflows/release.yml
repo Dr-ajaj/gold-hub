@@ -127,6 +127,8 @@ jobs:
   publish:
     needs: [prepare, android, windows, web]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -137,6 +139,16 @@ jobs:
         with: { path: art }
       - name: Publish to the site
         run: bash tool/publish_site.sh full
+      # No SITE_TOKEN: the files wait on the branch «built» (one commit, replaced
+      # each time) for a Claude session to put them on the site.
+      - name: Keep the files on a branch
+        if: env.SITE_TOKEN == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd art && git init -q -b built && git add -A
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Hub $VERSION ($BUILD)"
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" built
       - name: Summary
         run: echo "Published $VERSION ($BUILD) → https://dr-ajaj.github.io/$SITE_PATH/" >> "$GITHUB_STEP_SUMMARY"
 

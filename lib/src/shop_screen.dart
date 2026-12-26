@@ -19,6 +19,7 @@ import 'theme.dart';
 import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
 import 'shop/records_tabs.dart';
 import 'whats_new.dart';
+import 'hub_prefs.dart';
 import 'widgets.dart';
 
 /// Tabs of the shop page (approved dense preview, 2026-12-15).
@@ -223,10 +224,12 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     _link = ShopLink(widget.shop, widget.hub!);
     _loadBill();
-    _loadPackage();
+    final package = _loadPackage();
     final ok = await _link!.restore();
     if (ok && !await _link!.mfa.check()) await _reload();
     if (mounted) setState(() => _ready = true);
+    await package;
+    await _syncPackage();
   }
 
   /// Next payment row (hub `billing`); amounts are never shown here.
@@ -359,6 +362,38 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     if (mounted) setState(() => _busy = false);
     await _applyPackage(done);
+  }
+
+  Map? _serverFeature(PlanFeature f) => (_features?['features'] as List?)
+      ?.cast<Map>()
+      .where((x) => x['key'] == f.server)
+      .firstOrNull;
+
+  /// What the shop's app really shows now; null = the server didn't say.
+  bool? _realOpen(PlanFeature f) =>
+      _preview ? null : _serverFeature(f)?['open'] as bool?;
+
+  String? _featureNote(PlanFeature f) {
+    if (_preview || f.server == null || _features == null) return null;
+    final s = _serverFeature(f);
+    if (s == null) return 'سيرفر المحل لا يعرفها بعد';
+    final want = _pkg!.features.contains(f.key);
+    if (s['open'] is! bool || s['open'] == want) return null;
+    return want ? 'في باقته، ولم تُفتح عنده بعد' : 'ليست في باقته، ومفتوحة عنده';
+  }
+
+  bool _synced = false;
+
+  /// The package reaches the shop by itself when its page opens: a change of
+  /// the package while the shop was not connected is not left behind.
+  Future<void> _syncPackage() async {
+    if (_synced || _pkg == null || !_connected || _features == null) return;
+    if (HubPrefs.readOnly || !HubPrefs.admin || _busy || !mounted) return;
+    _synced = true;
+    if (_switchChanges.isEmpty && _limitChanges.isEmpty && !_staffPending) {
+      return;
+    }
+    await _applyPackage('طُبّقت الباقة على المحل');
   }
 
   /// What the shop's server still has to change to match the package.
@@ -528,11 +563,29 @@ class _ShopScreenState extends State<ShopScreen> {
         }, onConflict: 'shop_id');
       }
       await _loadPackage();
-      _toast('حُفظت بيانات المحل');
+      _toast(key == 'name' ? await _nameToShop(t) : 'حُفظت بيانات المحل');
     } catch (e) {
       _toast('تعذّر: $e');
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  /// The app shows the name its own server gives, so a new name goes there too
+  /// (2026-12-26). Returns what to tell the developer.
+  Future<String> _nameToShop(String name) async {
+    final l = _link;
+    if (l == null || !_connected) {
+      return 'حُفظ الاسم هنا فقط. اتصل بالمحل ثم احفظه ثانيةً ليظهر في تطبيقه';
+    }
+    try {
+      if (!await l.setShopName(_shopId, name)) {
+        return 'حُفظ الاسم هنا فقط: سيرفر المحل يحتاج تحديثاً ليظهر في تطبيقه';
+      }
+      _lic = {...?_lic, 'name_ar': name};
+      return 'تغيّر الاسم هنا وفي تطبيق المحل';
+    } catch (e) {
+      return 'حُفظ الاسم هنا فقط. ${shopError(e)}';
+    }
   }
 
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
@@ -631,11 +684,15 @@ class _ShopScreenState extends State<ShopScreen> {
       return;
     }
     await _reload();
+    await _syncPackage();
   }
 
   Future<String?> _enterCode(String code) async {
     final e = await _link!.enterCode(code);
-    if (e == null) await _reload();
+    if (e == null) {
+      await _reload();
+      await _syncPackage();
+    }
     return e;
   }
 
@@ -966,8 +1023,12 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   // ---------- الاشتراك ----------
-  ShopToolsTab _tools(Set<ShopToolsPart> parts) => ShopToolsTab(
+  ShopToolsTab _tools(
+    Set<ShopToolsPart> parts, {
+    bool outsidePackages = false,
+  }) => ShopToolsTab(
     parts: parts,
+    outsidePackages: outsidePackages,
     embedded: true,
     country: widget.shop.country,
     onSetLimits: (key, l) => _write(
@@ -1238,11 +1299,15 @@ class _ShopScreenState extends State<ShopScreen> {
       ),
       if (_pkg == null)
         _tools({ShopToolsPart.tools})
-      else
+      else ...[
         ...featureSections(
-          valueOf: (f) => _pkg!.features.contains(f.key),
+          shopPage: true,
+          valueOf: (f) => _realOpen(f) ?? _pkg!.features.contains(f.key),
           onChanged: _busy ? null : _packageFeature,
+          noteOf: _featureNote,
         ),
+        _tools({ShopToolsPart.tools}, outsidePackages: true),
+      ],
     ];
   }
 

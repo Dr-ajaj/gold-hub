@@ -2,6 +2,7 @@ import 'discard_guard.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'plans.dart' show packageServerKeys;
 import 'shell/ui.dart';
 import 'shop/tool_limits.dart';
 import 'shop_link.dart';
@@ -37,7 +38,11 @@ class ShopToolsTab extends StatelessWidget {
     this.onSetStaffLimit,
     this.country,
     this.onSetLimits,
+    this.outsidePackages = false,
   });
+
+  /// Only the tools no package decides: open unless closed here (2026-12-26).
+  final bool outsidePackages;
 
   /// Country of the shop (`SA`, `SY`): Saudi shops get their own group.
   final String? country;
@@ -161,6 +166,10 @@ class ShopToolsTab extends StatelessWidget {
   /// Whether a tool is listed for this shop's country.
   bool _shown(Map<String, dynamic> f) {
     if (limitsOnlyKeys.contains(f['key'])) return false;
+    if (outsidePackages) {
+      return !packageServerKeys.contains(f['key']) &&
+          !(country == 'SA' && syrianKeys.contains(f['key']));
+    }
     if (((f['state'] as String?) ?? 'auto') != 'auto') return true;
     return !(country == 'SA' ? syrianKeys : saudiKeys).contains(f['key']);
   }
@@ -189,14 +198,16 @@ class ShopToolsTab extends StatelessWidget {
     final staff = staffLimit == null ? null : _staffRow(context, staffLimit!);
     return Sec(
       key: ValueKey('toolsPanel'),
-      title: 'الأدوات',
+      title: outsidePackages ? 'أدوات خارج الباقات' : 'الأدوات',
       note: features == null ? null : '$open من ${list.length} مفتوحة',
       end: features == null || custom.isEmpty
           ? null
           : Padding(
               padding: EdgeInsetsDirectional.only(start: 8),
               child: ActText(
-                'إعادة كل شيء إلى الخطة',
+                outsidePackages
+                    ? 'إعادتها كما كانت'
+                    : 'إعادة كل شيء إلى الخطة',
                 key: ValueKey('resetAll'),
                 onTap: busy
                     ? null
@@ -313,7 +324,8 @@ class ShopToolsTab extends StatelessWidget {
       switch ((f['state'] as String?) ?? 'auto') {
         'on' => true,
         'off' => false,
-        _ => _byPlan(f),
+        // The shop's server knows what is really open; an older one doesn't say.
+        _ => f['open'] is bool ? f['open'] == true : _byPlan(f),
       };
 
   Widget _toolRow(Map<String, dynamic> f) {
@@ -335,8 +347,12 @@ class ShopToolsTab extends StatelessWidget {
                 if (state == 'auto' || !released)
                   Text(
                     [
-                      if (state == 'auto') 'حسب الخطة',
-                      if (!released) 'قيد الإنشاء',
+                      if (state == 'auto')
+                        outsidePackages ? 'لكل الباقات' : 'حسب الخطة',
+                      if (state == 'on' && f['open'] == false)
+                        'لم تُفتح في التطبيق بعد'
+                      else if (!released && state != 'on')
+                        'قيد الإنشاء',
                     ].join(' · '),
                     style: mutedStyle,
                   ),

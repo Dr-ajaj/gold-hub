@@ -449,11 +449,11 @@ extension SupportDevices on ShopLink {
   Future<String> supportMedia(String messageId) async =>
       await db.rpc('support_media', params: {'p_id': messageId}) as String;
 
-  Future<void> supportSendMedia(String shopUuid, String kind, Uint8List bytes, int seconds) async {
+  Future<void> supportSendMedia(String shopUuid, String kind, Uint8List bytes, int seconds, [String body = '']) async {
     _guard();
     await db.rpc(
       'admin_support_send_media',
-      params: {'p_shop': shopUuid, 'p_body': '', 'p_kind': kind, 'p_data': base64Encode(bytes), 'p_seconds': seconds},
+      params: {'p_shop': shopUuid, 'p_body': body, 'p_kind': kind, 'p_data': base64Encode(bytes), 'p_seconds': seconds},
     );
     await _log('support_reply', {'media': kind});
   }
@@ -596,6 +596,23 @@ extension ShopLinkFeatures on ShopLink {
   }
 
   /// [state] is 'auto' (by plan), 'on' or 'off'.
+  /// Puts the shop's name on its own server, where its app reads it (shop
+  /// migration v180). False when that server is older and has no place for it.
+  Future<bool> setShopName(String shopId, String name) async {
+    _guard();
+    try {
+      await db.rpc(
+        'admin_set_shop_name',
+        params: {'p_shop': shopId, 'p_name': name},
+      );
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.code == '42883') return false;
+      rethrow;
+    }
+    await _log('set_shop_name', {'chars': name.length});
+    return true;
+  }
+
   Future<void> setFeature(
     String shopId,
     String key,

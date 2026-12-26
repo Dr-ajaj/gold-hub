@@ -40,7 +40,13 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('reports', 'التقارير بالغرام', server: 'reports'),
       PlanFeature('customers', 'سجل العملاء والديون', server: 'customers'),
       PlanFeature('whatsapp', 'الفواتير عبر واتساب', server: 'whatsapp'),
-      PlanFeature('zatca', 'الفوترة الإلكترونية ZATCA', server: 'zatca'),
+      // The app writes the code only on the sample account's invoices so far.
+      PlanFeature(
+        'zatca',
+        'الفوترة الإلكترونية ZATCA',
+        server: 'zatca',
+        built: false,
+      ),
       PlanFeature('permissions', 'الصلاحيات والنسخ الاحتياطي', always: true),
       PlanFeature('support', 'الدعم الفني', always: true),
     ],
@@ -97,6 +103,12 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
     ],
   ),
 ];
+
+/// Switches of the shop's server that some package decides.
+final packageServerKeys = <String>{
+  for (final (_, list) in planFeatureGroups)
+    for (final f in list) ?f.server,
+};
 
 /// Limits of a package, in order; a missing value = no limit.
 const planLimits = <(String, String)>[
@@ -472,9 +484,14 @@ DRow editRow(String key, String title, String value, VoidCallback? onTap) =>
     DRow(key: ValueKey(key), title: title, onTap: onTap, end: [_value(value)]);
 
 /// Every feature as a switch, by package. [valueOf] is what shows now.
+/// [shopPage]: on a shop's page a switch stands only where it really opens or
+/// closes something in that shop's app (2026-12-26); the catalog keeps them
+/// all, since a package also says what is sold.
 List<Widget> featureSections({
   required bool Function(PlanFeature f) valueOf,
   required void Function(PlanFeature f, bool on)? onChanged,
+  bool shopPage = false,
+  String? Function(PlanFeature f)? noteOf,
 }) => [
   for (final (title, list) in planFeatureGroups)
     Sec(
@@ -484,12 +501,19 @@ List<Widget> featureSections({
           DRow(
             key: ValueKey('feature_${f.key}'),
             title: f.title,
-            sub: !f.built
+            sub: shopPage && (!f.built || f.server == null)
+                ? null
+                : !f.built
                 ? 'قيد الإنشاء'
                 : f.server == null && !f.always
                 ? 'القفل قيد الإنشاء'
-                : null,
+                : noteOf?.call(f),
             end: [
+              if (shopPage && f.always)
+                PillTag('مفتوحة دائماً', color: HubColors.sage)
+              else if (shopPage && (!f.built || f.server == null))
+                PillTag('قريباً', color: HubColors.sand)
+              else
               MiniSwitch(
                 key: ValueKey('featureSwitch_${f.key}'),
                 label: f.title,
