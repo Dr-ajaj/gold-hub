@@ -57,7 +57,7 @@ declare r record; n integer := 0; req bigint;
 begin
   update public.shop_pings p set
     status = a.status_code,
-    last_ok = case when a.status_code between 200 and 499 then a.created else p.last_ok end,
+    last_ok = case when a.status_code between 200 and 299 then a.created else p.last_ok end,
     request_id = null
   from net._http_response a where a.id = p.request_id;
 
@@ -83,7 +83,7 @@ begin
             where coalesce(server_url, '') <> '' and coalesce(server_public_key, '') <> ''
   loop
     select net.http_post(
-      url := rtrim(r.server_url, '/') || '/rest/v1/rpc/keep_alive',
+      url := rtrim(r.server_url, '/') || '/rest/v1/rpc/screen_prices',
       headers := jsonb_build_object('Content-Type', 'application/json',
         'apikey', r.server_public_key),
       body := '{}'::jsonb,

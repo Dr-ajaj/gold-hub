@@ -20,7 +20,7 @@ Future<int?> pingServer(String url, String key) async {
     final r = await http
         .post(
           Uri.parse(
-            '${url.replaceAll(RegExp(r'/+$'), '')}/rest/v1/rpc/keep_alive',
+            '${url.replaceAll(RegExp(r'/+$'), '')}/rest/v1/rpc/screen_prices',
           ),
           headers: {'apikey': key, 'Content-Type': 'application/json'},
           body: '{}',
@@ -30,14 +30,4 @@ Future<int?> pingServer(String url, String key) async {
   } catch (_) {
     return null;
   }
-}
-
-/// The shop project's page in the Supabase dashboard (to resume it).
-Uri? dashboardUrl(String serverUrl) {
-  final host = Uri.tryParse(serverUrl)?.host ?? '';
-  return host.endsWith('.supabase.co')
-      ? Uri.parse(
-          'https://supabase.com/dashboard/project/${host.split('.').first}',
-        )
-      : null;
 }
