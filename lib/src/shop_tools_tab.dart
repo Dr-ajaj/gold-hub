@@ -113,7 +113,9 @@ class ShopToolsTab extends StatelessWidget {
   /// Keys of the «أدوات السعودية» group (shop server v160): shown for Saudi
   /// shops, and elsewhere only when the developer already changed them.
   static const saudiKeys = [
+    'app_language',
     'display_pieces',
+    'phone_landscape',
     'piece_barcode',
     'sale_drafts',
     'staff_chat',
