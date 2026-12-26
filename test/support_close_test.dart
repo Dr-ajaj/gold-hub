@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/chat_kit.dart';
 import 'package:gold_hub/src/preview_data.dart';
@@ -165,4 +166,35 @@ void main() {
     expect(find.textContaining('أصلحته'), findsOneWidget);
     expect(find.textContaining('en أهلاً'), findsNothing);
   });
+
+  testWidgets('wide: the list stays beside the conversation; Enter sends', (t) async {
+    await open(t, person: null);
+    t.view.physicalSize = const Size(1366, 800);
+    await t.pumpAndSettle();
+    await t.tap(k('person_m2'));
+    await t.pumpAndSettle();
+    expect(k('person_owner'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    await t.enterText(k('supText'), 'مرحباً ماريا');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('أنا: مرحباً ماريا'), findsOneWidget, reason: 'the list hears it');
+    await t.enterText(k('supText'), 'لم تُرسل');
+    await t.tap(k('person_m1'));
+    await t.pumpAndSettle();
+    expect(find.text('مرحباً ماريا'), findsNothing);
+    expect(find.text('لم تُرسل'), findsNothing, reason: 'words written to one person never go to another');
+    await t.tap(k('person_m2'));
+    await t.pumpAndSettle();
+    await t.tap(k('closeThread'));
+    await t.pumpAndSettle();
+    await t.tap(k('closeConfirm'));
+    await t.pumpAndSettle();
+    expect(k('supText'), findsNothing);
+    expect(k('person_m2'), findsOneWidget);
+    // Narrow again: the list alone.
+    t.view.physicalSize = const Size(420, 900);
+    await t.pumpAndSettle();
+    expect(k('person_owner'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

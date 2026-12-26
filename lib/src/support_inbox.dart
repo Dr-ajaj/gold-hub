@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'chat_kit.dart';
+import 'home_screen.dart' show hubWide;
 import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
@@ -65,7 +66,7 @@ String _when(Object? at) {
 class _Server {
   _Server(this.shop, this.rows, this.people, {this.note});
   final HubShop shop;
-  final List<Map<String, dynamic>> rows;
+  List<Map<String, dynamic>> rows;
   final List<SupportPerson> people;
   final String? note;
 }
@@ -150,37 +151,77 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     return _Server(shop, rows, people.values.toList(), note: note);
   }
 
-  Future<void> _open(SupportPerson p, List<Map<String, dynamic>> rows) async {
-    final closed = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => SupportChatScreen(person: p, hub: widget.hub, rows: rows, demo: _demo, mic: widget.mic, pick: widget.pick),
-      ),
-    );
-    if (!mounted) return;
-    setState(() {
-      if (_demo && closed != null) _closed.insert(0, (shop: p.shopName, at: DateTime.now(), title: closed));
-      _f = _load();
-    });
+  /// Wide screens: the conversation beside the list; elsewhere each on a page.
+  bool _panes = false;
+  SupportPerson? _beside;
+
+  SupportChatScreen _chat(SupportPerson p, _Server s, {bool pane = false}) => SupportChatScreen(
+    key: ValueKey('talk_${p.key}'),
+    person: p,
+    hub: widget.hub,
+    rows: s.rows,
+    demo: _demo,
+    mic: widget.mic,
+    pick: widget.pick,
+    pane: pane,
+    onRows: pane ? (rows) => setState(() => s.rows = rows) : null,
+    onClosed: pane ? (title) => _reload(p, title) : null,
+  );
+
+  void _reload(SupportPerson p, String? closed) => setState(() {
+    if (_demo && closed != null) _closed.insert(0, (shop: p.shopName, at: DateTime.now(), title: closed));
+    if (closed != null) _beside = null;
+    _f = _load();
+  });
+
+  Future<void> _open(SupportPerson p, _Server s) async {
+    if (_panes) return setState(() => _beside = p);
+    final closed = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _chat(p, s)));
+    if (mounted) _reload(p, closed);
   }
 
   @override
-  Widget build(BuildContext context) => ToolFrame2('رسائل الدعم', [
-    FutureBuilder<List<_Server>>(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FutureBuilder<List<_Server>>(
       future: _f,
       builder: (context, snap) {
-        final data = snap.data;
-        if (data == null) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        _panes = hubWide(context, box.maxWidth) && box.maxWidth >= 700;
+        final list = ToolFrame2('رسائل الدعم', [_list(snap.data)]);
+        if (!_panes) return list;
+        final open = _beside, server = snap.data?.where((s) => s.people.any((p) => p.key == open?.key)).firstOrNull;
+        return Row(
           children: [
-            for (final s in data)
-              if (s.note != null) _note(s.shop.name, s.note!) else if (s.people.isEmpty) _note(s.shop.name, 'لا توجد رسائل') else ..._shops(s),
-            for (final c in _closed) _note(c.shop, ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.title.isNotEmpty) c.title].join(' · ')),
+            SizedBox(width: box.maxWidth >= 1000 ? 380 : 320, child: list),
+            VerticalDivider(width: 1, thickness: .5, color: HubColors.edge),
+            Expanded(
+              child: open == null || server == null
+                  ? Material(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: Center(child: Icon(Icons.forum_outlined, size: 56, color: HubColors.edge)),
+                    )
+                  : _chat(open, server, pane: true),
+            ),
           ],
         );
       },
     ),
-  ]);
+  );
+
+  Widget _list(List<_Server>? data) {
+    if (data == null)
+      return const Padding(
+        padding: EdgeInsets.all(30),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final s in data)
+          if (s.note != null) _note(s.shop.name, s.note!) else if (s.people.isEmpty) _note(s.shop.name, 'لا توجد رسائل') else ..._shops(s),
+        for (final c in _closed) _note(c.shop, ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.title.isNotEmpty) c.title].join(' · ')),
+      ],
+    );
+  }
 
   List<Widget> _shops(_Server s) {
     final byShop = <String, List<SupportPerson>>{};
@@ -207,7 +248,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                 ),
                 // Latest first, then those not written to yet, the owner before the staff.
                 for (final p in [...people.where((p) => last(p) != null).toList()..sort((a, b) => last(b)!.compareTo(last(a)!)), ...people.where((p) => last(p) == null)])
-                  _row(p, s.rows),
+                  _row(p, s),
               ],
             ),
           ),
@@ -215,22 +256,37 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     ];
   }
 
-  Widget _row(SupportPerson p, List<Map<String, dynamic>> rows) {
-    final mine = rows.where(p.owns).toList();
+  Widget _row(SupportPerson p, _Server s) {
+    final open = _panes && _beside?.key == p.key;
+    final mine = s.rows.where(p.owns).toList();
     final m = mine.lastOrNull, unread = supportUnread(mine);
     return Material(
       type: MaterialType.transparency,
       child: ListTile(
         key: ValueKey('person_${p.member ?? 'owner'}'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        selected: open,
+        selectedTileColor: HubColors.card2,
         leading: CircleAvatar(
           radius: 21,
           backgroundColor: HubColors.card2,
-          child: p.member == null ? Icon(Icons.storefront_outlined, size: 21, color: HubColors.text) : Text(p.name.isEmpty ? '؟' : p.name.characters.first.toUpperCase(), style: TextStyle(color: HubColors.text, fontWeight: FontWeight.w700)),
+          child: p.member == null
+              ? Icon(Icons.storefront_outlined, size: 21, color: HubColors.text)
+              : Text(
+                  p.name.isEmpty ? '؟' : p.name.characters.first.toUpperCase(),
+                  style: TextStyle(color: HubColors.text, fontWeight: FontWeight.w700),
+                ),
         ),
         title: Row(
           children: [
-            Flexible(child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+            Flexible(
+              child: Text(
+                p.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
             if (p.member != null) ...[const SizedBox(width: 8), muted(p.roleAr)],
           ],
         ),
@@ -245,13 +301,10 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(_when(m?['created_at']), style: TextStyle(color: HubColors.label, fontSize: 11.5)),
-            if (unread > 0) ...[
-              const SizedBox(height: 4),
-              Badge.count(count: unread, backgroundColor: HubColors.danger),
-            ],
+            if (unread > 0 && !open) ...[const SizedBox(height: 4), Badge.count(count: unread, backgroundColor: HubColors.danger)],
           ],
         ),
-        onTap: () => _open(p, rows),
+        onTap: () => _open(p, s),
       ),
     );
   }
@@ -265,7 +318,14 @@ class _SupportInboxState extends State<SupportInboxScreen> {
             child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 10),
-          Flexible(flex: 2, child: Text(t, textAlign: TextAlign.end, style: TextStyle(color: HubColors.label, fontSize: 13))),
+          Flexible(
+            flex: 2,
+            child: Text(
+              t,
+              textAlign: TextAlign.end,
+              style: TextStyle(color: HubColors.label, fontSize: 13),
+            ),
+          ),
         ],
       ),
     ),
@@ -276,7 +336,19 @@ class _SupportInboxState extends State<SupportInboxScreen> {
 
 /// Pops with the title of the problem when the conversation was closed.
 class SupportChatScreen extends StatefulWidget {
-  const SupportChatScreen({super.key, required this.person, required this.rows, this.hub, this.demo = false, this.mic, this.pick, this.translate});
+  const SupportChatScreen({
+    super.key,
+    required this.person,
+    required this.rows,
+    this.hub,
+    this.demo = false,
+    this.mic,
+    this.pick,
+    this.translate,
+    this.pane = false,
+    this.onRows,
+    this.onClosed,
+  });
   final SupportPerson person;
 
   /// The messages of that server as the list has them.
@@ -288,6 +360,11 @@ class SupportChatScreen extends StatefulWidget {
 
   /// Tests and samples; otherwise the shop's own, once its switch is open.
   final Translate? translate;
+
+  /// Beside the list: no way back of its own; the list hears what is new here.
+  final bool pane;
+  final void Function(List<Map<String, dynamic>> rows)? onRows;
+  final void Function(String title)? onClosed;
   @override
   State<SupportChatScreen> createState() => _SupportChatState();
 }
@@ -355,19 +432,21 @@ class _SupportChatState extends State<SupportChatScreen> {
       if (!p.full) return;
       await _markRead(l);
       if (await l.translateOpen(p.shopUuid) && mounted) {
-        setState(() => _useTranslation((texts, to) async {
-          try {
-            return await l.translate(p.shopUuid, texts, to);
-          } on FunctionException catch (e) {
-            throw ChatError(switch (e.status) {
-              429 => 'انتهى رصيد الترجمة لهذا الشهر',
-              403 || 404 || 503 => 'الترجمة غير مفعّلة لهذا المحل بعد',
-              _ => 'تعذّرت الترجمة، حاول بعد قليل',
-            });
-          } catch (_) {
-            throw const ChatError('تعذّرت الترجمة، حاول بعد قليل');
-          }
-        }));
+        setState(
+          () => _useTranslation((texts, to) async {
+            try {
+              return await l.translate(p.shopUuid, texts, to);
+            } on FunctionException catch (e) {
+              throw ChatError(switch (e.status) {
+                429 => 'انتهى رصيد الترجمة لهذا الشهر',
+                403 || 404 || 503 => 'الترجمة غير مفعّلة لهذا المحل بعد',
+                _ => 'تعذّرت الترجمة، حاول بعد قليل',
+              });
+            } catch (_) {
+              throw const ChatError('تعذّرت الترجمة، حاول بعد قليل');
+            }
+          }),
+        );
       }
     } catch (e) {
       _toast(shopError(e));
@@ -384,8 +463,9 @@ class _SupportChatState extends State<SupportChatScreen> {
     _asking = true;
     try {
       final l = await _shop();
-      final rows = (await l.supportInbox()).where(p.owns).toList();
+      final all = await l.supportInbox(), rows = all.where(p.owns).toList();
       if (!mounted) return;
+      widget.onRows?.call(all);
       setState(() => _msgs = rows);
       await _markRead(l);
       await _fetchFiles();
@@ -450,12 +530,23 @@ class _SupportChatState extends State<SupportChatScreen> {
       };
       widget.rows.add(m);
       setState(() => (_msgs = [..._msgs, m], _replyTo = null));
+      widget.onRows?.call(widget.rows);
       return true;
     }
     if (blockedByReadOnly(context)) return false;
     try {
       final l = await _shop();
-      await l.supportWrite(p.shopUuid, p.member, full: p.full, body: text, kind: kind, bytes: voice?.bytes ?? photo, seconds: voice?.seconds ?? 0, wave: voice?.wave ?? '', reply: _replyTo?.id);
+      await l.supportWrite(
+        p.shopUuid,
+        p.member,
+        full: p.full,
+        body: text,
+        kind: kind,
+        bytes: voice?.bytes ?? photo,
+        seconds: voice?.seconds ?? 0,
+        wave: voice?.wave ?? '',
+        reply: _replyTo?.id,
+      );
     } catch (e) {
       throw ChatError(shopError(e));
     }
@@ -524,7 +615,9 @@ class _SupportChatState extends State<SupportChatScreen> {
         return _toast(shopError(e));
       }
     }
-    if (mounted) Navigator.of(context).pop(text);
+    if (!mounted) return;
+    if (widget.onClosed case final done?) return done(text);
+    Navigator.of(context).pop(text);
   }
 
   @override
@@ -533,15 +626,26 @@ class _SupportChatState extends State<SupportChatScreen> {
     final primary = Theme.of(context).colorScheme.primary, onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: MediaQuery.sizeOf(context).height < 500 ? 56 : 64,
         centerTitle: false,
-        titleSpacing: 0,
+        automaticallyImplyLeading: !widget.pane,
+        titleSpacing: widget.pane ? 18 : 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-            Text(p.member == null ? p.shopName : '${p.roleAr} · ${p.shopName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: HubColors.label, fontSize: 12.5, fontWeight: FontWeight.w400)),
+            Text(
+              p.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
+            Text(
+              p.member == null ? p.shopName : '${p.roleAr} · ${p.shopName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: HubColors.label, fontSize: 12.5, fontWeight: FontWeight.w400),
+            ),
           ],
         ),
         actions: [

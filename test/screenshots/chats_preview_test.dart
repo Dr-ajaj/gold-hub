@@ -103,5 +103,14 @@ void main() {
     await snap('hub_3record');
     await t.tap(find.byKey(const ValueKey('supDiscard')));
     await t.pumpAndSettle();
+    Navigator.of(t.element(find.byType(SupportChatScreen))).pop();
+    await t.pumpAndSettle();
+    for (final (name, size) in [('hub_4laptop', const Size(1366, 800)), ('hub_5land', const Size(915, 412))]) {
+      t.view.physicalSize = size * 2;
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('person_m2')));
+      await t.pumpAndSettle();
+      await snap(name);
+    }
   });
 }

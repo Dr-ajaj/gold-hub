@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -334,6 +335,12 @@ class QuoteBox extends StatelessWidget {
   );
 }
 
+/// How wide a bubble may grow: more on a tablet or a computer.
+double _bubbleWidth(BuildContext context) => MediaQuery.sizeOf(context).width >= 900 ? 420 : 290;
+
+/// A computer's keyboard: Enter sends, Shift+Enter makes a new line.
+bool get _enterSends => const {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
+
 class ChatBubble extends StatefulWidget {
   const ChatBubble(this.m, {super.key, required this.color, required this.ink, this.border, this.answered, this.onReply, this.translation, this.selected = false, this.onSelect});
   final ChatItem m;
@@ -373,7 +380,7 @@ class _ChatBubbleState extends State<ChatBubble> {
     final side = m.mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart;
     final words = t?.of(m.id) ?? m.text;
     final bubble = Container(
-      constraints: const BoxConstraints(maxWidth: 290),
+      constraints: BoxConstraints(maxWidth: _bubbleWidth(context)),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
       decoration: BoxDecoration(
         color: widget.color,
@@ -582,7 +589,15 @@ class ChatComposer extends StatefulWidget {
 
 class _ChatComposerState extends State<ChatComposer> {
   final _text = TextEditingController();
-  final _field = FocusNode();
+  late final _field = FocusNode(
+    onKeyEvent: (_, e) {
+      final enter = e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter;
+      // While a word is still being composed Enter belongs to the keyboard.
+      if (!_enterSends || !enter || HardwareKeyboard.instance.isShiftPressed || _text.value.composing.isValid) return KeyEventResult.ignored;
+      if (e is KeyDownEvent && !_busy) unawaited(_send());
+      return KeyEventResult.handled;
+    },
+  );
   Uint8List? _photo;
   Mic? _rec;
   Timer? _tick;
