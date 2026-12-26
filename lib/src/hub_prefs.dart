@@ -17,6 +17,14 @@ class HubPrefs {
   /// من جدول أسعار الصرف fx_rates). بلا سعر صرف للعملة، المجموع بيضل بالدولار.
   static String currency = 'USD';
 
+  /// «هدف الشهر» in the display currency (0 = none). On this device only.
+  static double monthGoal = 0;
+
+  static Future<void> setMonthGoal(double v) async {
+    monthGoal = v;
+    await (await SharedPreferences.getInstance()).setDouble('month_goal', v);
+  }
+
   static Future<void> setCurrency(String c) async {
     currency = c;
     await (await SharedPreferences.getInstance()).setString('currency', c);
@@ -26,6 +34,7 @@ class HubPrefs {
     final p = await SharedPreferences.getInstance();
     dark = p.getBool('dark') ?? true;
     currency = p.getString('currency') ?? 'USD';
+    monthGoal = p.getDouble('month_goal') ?? 0;
     autoLock = p.getBool('auto_lock') ?? true;
   }
 
@@ -87,10 +96,15 @@ String hubCurrencyName(String c) =>
     hubCurrencies.where((x) => x.$1 == c).map((x) => x.$2).firstOrNull ?? c;
 
 /// مبلغ بالدولار معروض بعملة الإعدادات (عبر usdPerUnit). بلا سعر: بالدولار.
-String inDisplayCurrency(double usd, Map<String, double> usdPerUnit, {int decimals = 2}) {
+String inDisplayCurrency(
+  double usd,
+  Map<String, double> usdPerUnit, {
+  int decimals = 2,
+}) {
   final c = HubPrefs.currency;
   final rate = usdPerUnit[c] ?? 0;
   if (c == 'USD' || rate <= 0) return '\$${usd.toStringAsFixed(decimals)}';
-  final sym = hubCurrencies.where((x) => x.$1 == c).map((x) => x.$3).firstOrNull ?? c;
+  final sym =
+      hubCurrencies.where((x) => x.$1 == c).map((x) => x.$3).firstOrNull ?? c;
   return '${(usd / rate).toStringAsFixed(decimals)} $sym';
 }

@@ -14,3 +14,15 @@ Future<String> saveTextFile(String name, String text) async {
   } catch (_) {}
   return f.path;
 }
+
+/// Same for a binary file (the PDF receipt).
+Future<String> saveBytesFile(String name, List<int> bytes) async {
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final f = File('${dir.path}${Platform.pathSeparator}$name');
+  await f.writeAsBytes(bytes);
+  try {
+    await OpenFilex.open(f.path);
+  } catch (_) {}
+  return f.path;
+}

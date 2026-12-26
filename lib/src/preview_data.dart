@@ -226,6 +226,7 @@ final previewBilling = (
       'next_due': DateTime.now().add(const Duration(days: 5)).toIso8601String(),
       'amount': 50,
       'currency': 'USD',
+      'owner_phone': '0900 000 000',
     },
     {
       'shop_id': 'test_shop',
@@ -234,6 +235,7 @@ final previewBilling = (
           .toIso8601String(),
       'amount': 300,
       'currency': 'SAR',
+      'owner_phone': '0500 000 000',
     },
   ],
   <Map<String, dynamic>>[

@@ -16,7 +16,24 @@ extension _HomeExtras on _HomeScreenState {
       _today = previewAudit.take(4).toList();
       _payments = previewBilling.$2;
       _rates = const {'SAR': 0.2667};
+      _backups = {
+        for (final s in widget.preview)
+          s.id: midnight.subtract(const Duration(hours: 3)),
+      };
     } else {
+      try {
+        final rows = await hub
+            .from('shop_backups')
+            .select('shop_id, taken_at')
+            .order('taken_at', ascending: false)
+            .limit(200);
+        final last = <String, DateTime>{};
+        for (final r in rows) {
+          final t = DateTime.tryParse('${r['taken_at']}');
+          if (t != null) last.putIfAbsent('${r['shop_id']}', () => t);
+        }
+        _backups = last;
+      } catch (_) {}
       try {
         _today = List<Map<String, dynamic>>.from(
           await hub
@@ -216,6 +233,10 @@ extension _HomeExtras on _HomeScreenState {
           b,
     ], _rates);
     final missing = {...m1, ...m2};
+    final goal = HubPrefs.monthGoal;
+    final rate = HubPrefs.currency == 'USD' ? 1.0 : _rates[HubPrefs.currency];
+    final shown = rate == null || rate == 0 ? got : got / rate;
+    final done = goal > 0 ? (shown / goal).clamp(0.0, 1.0) : 0.0;
     return Sec(
       key: ValueKey('income'),
       title: 'دخل الشهر',
@@ -225,6 +246,28 @@ extension _HomeExtras on _HomeScreenState {
           title: 'الباقي',
           sub: missing.isEmpty ? null : 'بلا سعر صرف: ${missing.join('، ')}',
           end: [EndNote(inDisplayCurrency(left, _rates))],
+        ),
+        DRow(
+          key: ValueKey('goal'),
+          title: 'هدف الشهر',
+          onTap: _setGoal,
+          end: [
+            if (goal > 0) ...[
+              SizedBox(
+                width: 110,
+                child: LinearProgressIndicator(
+                  value: done,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                  color: HubColors.sage,
+                  backgroundColor: HubColors.edge,
+                ),
+              ),
+              SizedBox(width: 8),
+              EndNote('${(done * 100).floor()}%'),
+            ] else
+              ActText('حدّد', onTap: _setGoal),
+          ],
         ),
       ],
     );
@@ -246,6 +289,10 @@ extension _HomeExtras on _HomeScreenState {
             final alerts = snap == null
                 ? const <HubAlert>[]
                 : alertsFor(snap, now);
+            final backup = _backups[s.id];
+            final old =
+                backup == null ||
+                now.difference(backup) > const Duration(days: 2);
             return DRow(
               key: ValueKey('health_${s.id}'),
               dot: score == null
@@ -256,13 +303,132 @@ extension _HomeExtras on _HomeScreenState {
                   ? HubColors.warn
                   : HubColors.danger,
               title: s.name,
-              sub: alerts.isEmpty ? null : alerts.first.title,
+              sub: [
+                if (alerts.isNotEmpty) alerts.first.title,
+                backup == null
+                    ? 'بلا نسخة احتياطية'
+                    : 'آخر نسخة ${seenAt(backup.toIso8601String(), now)}',
+              ].join(' · '),
+              subColor: old ? HubColors.warn : null,
               onTap: () => _openShop(s),
               end: [EndNote(healthWord(score))],
             );
           }(),
       ],
     );
+  }
+
+  Future<void> _setGoal() async {
+    final v = await askForm(
+      context,
+      'هدف الشهر (${hubCurrencyName(HubPrefs.currency)})',
+      ['المبلغ، أو 0 لإلغائه'],
+      initial: [
+        HubPrefs.monthGoal > 0 ? HubPrefs.monthGoal.toStringAsFixed(0) : '',
+      ],
+    );
+    final n = double.tryParse(v?[0] ?? '');
+    if (n == null || n < 0) return;
+    await HubPrefs.setMonthGoal(n);
+    _redraw();
+  }
+
+  /// WhatsApp link for a payment row «… · shop name», when we have a phone.
+  Uri? _reminder(List<HubShop> shops, String title) {
+    final s = shops.where((x) => title.endsWith('· ${x.name}')).firstOrNull;
+    final b = s == null ? null : _overview?.bill(s);
+    if (s == null || b == null) return null;
+    final amount = b['amount'];
+    return whatsappReminder(
+      b['owner_phone'] as String?,
+      s.country,
+      s.name,
+      dmy(b['next_due']),
+      amount: amount == null ? '' : '$amount ${b['currency'] ?? ''}'.trim(),
+    );
+  }
+
+  Future<void> _renewSheet(List<HubShop> shops) => detailSheet(
+    context,
+    title: 'تجديد اشتراك سنة',
+    rows: [
+      if (shops.isEmpty) DRow(title: 'لا توجد محلات'),
+      for (final s in shops)
+        DRow(
+          key: ValueKey('renew_${s.id}'),
+          title: s.name,
+          end: [
+            ActText(
+              'جدّد',
+              onTap: () {
+                Navigator.pop(context);
+                _renew(s);
+              },
+            ),
+          ],
+        ),
+    ],
+  );
+
+  /// Payment, then one more year of license, then the PDF receipt.
+  Future<void> _renew(HubShop s) async {
+    if (blockedByReadOnly(context)) return;
+    final hub = widget.hub;
+    if (hub == null) return _toast('هذه معاينة، لا يوجد خادم');
+    try {
+      final link = ShopLink(s, hub);
+      final lic = await link.restore() ? await link.license() : null;
+      final uuid = lic?['shop_id'];
+      if (uuid == null) {
+        if (mounted) _toast('تعذّر الاتصال بالمحل، لم يُنفَّذ شيء');
+        return;
+      }
+      if (!mounted) return;
+      final bill = _overview?.bill(s);
+      if (!await recordPayment(context, hub, s, bill)) return;
+      final paid = await hub
+          .from('payments')
+          .select()
+          .eq('shop_id', s.id)
+          .order('id', ascending: false)
+          .limit(1)
+          .single();
+      final now = DateTime.now();
+      String? until;
+      if (lic!['type'] != 'forever') {
+        until = _isoDay(
+          renewedUntil(DateTime.tryParse('${lic['until'] ?? ''}'), now),
+        );
+        await link.setLicense(
+          '$uuid',
+          type: 'until',
+          until: until,
+          active: true,
+          note: '${lic['note'] ?? ''}',
+        );
+      }
+      final due = DateTime.tryParse('${bill?['next_due'] ?? ''}');
+      if (due != null) {
+        await hub
+            .from('billing')
+            .update({
+              'next_due': _isoDay(DateTime(due.year + 1, due.month, due.day)),
+            })
+            .eq('shop_id', s.id);
+      }
+      final pdf = await receiptPdf([
+        ('المحل', s.name),
+        ('التاريخ', dmy(now.toIso8601String())),
+        ('المبلغ', '${paid['amount']} ${paid['currency']}'),
+        if (until != null) ('الاشتراك سارٍ حتى', dmy(until)),
+      ]);
+      await saveBytesFile('receipt-${s.id}-${_isoDay(now)}.pdf', pdf);
+      if (!mounted) return;
+      _toast('جُدّد الاشتراك وحُفظ الوصل');
+      _reload();
+    } catch (_) {
+      if (mounted) _toast('لم يكتمل التجديد، راجع الدفعة والترخيص');
+    }
   }
 
   /// Emergency: pause or resume one shop, with a confirmation.

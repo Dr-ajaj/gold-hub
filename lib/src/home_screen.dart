@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart';
+import 'export/save_file.dart';
 import 'github_usage.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
+import 'home/renew.dart';
 import 'home/widgets.dart';
 import 'hub_prefs.dart';
 import 'insights.dart';
@@ -85,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>>? _payments;
   Map<String, double> _rates = const {};
   List<HubTask> _tasks = [];
+  Map<String, DateTime> _backups = const {};
   bool _searching = false;
   String _query = '';
   late final Future<String> _version = PackageInfo.fromPlatform().then(
@@ -906,7 +910,18 @@ class _HomeScreenState extends State<HomeScreen> {
             dot: _alertColor(a.$1),
             title: a.$2,
             sub: a.$3,
-            end: [ActText(a.$4, onTap: a.$5)],
+            end: [
+              if (a.$4 == 'سجّل دفعة')
+                if (_reminder(shops, a.$2) case final link?) ...[
+                  ActText(
+                    'واتساب',
+                    onTap: () =>
+                        launchUrl(link, mode: LaunchMode.externalApplication),
+                  ),
+                  SizedBox(width: 12),
+                ],
+              ActText(a.$4, onTap: a.$5),
+            ],
           ),
       ],
     );
@@ -972,16 +987,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ok: _overview == null || _today != null,
     );
     final stop = HubPrefs.admin
-        ? Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: OutlinePill(
-                'إيقاف طارئ',
-                key: ValueKey('emergency'),
-                small: true,
-                onPressed: () => _emergency(shops),
-              ),
+        ? Padding(
+            padding: EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                OutlinePill(
+                  'تجديد اشتراك',
+                  key: ValueKey('renew'),
+                  small: true,
+                  onPressed: () => _renewSheet(shops),
+                ),
+                SizedBox(width: 8),
+                OutlinePill(
+                  'إيقاف طارئ',
+                  key: ValueKey('emergency'),
+                  small: true,
+                  onPressed: () => _emergency(shops),
+                ),
+              ],
             ),
           )
         : SizedBox.shrink();

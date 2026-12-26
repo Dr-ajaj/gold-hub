@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_hub/src/home/renew.dart';
 import 'package:gold_hub/src/home_screen.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/theme.dart';
@@ -42,6 +43,26 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('تعديلات اليوم'), findsOneWidget);
     expect(find.text('المواعيد القادمة'), findsOneWidget);
+  });
+
+  test('renewal adds one year from the later date', () {
+    final today = DateTime(2027, 1, 10);
+    expect(renewedUntil(DateTime(2027, 3, 1), today), DateTime(2028, 3, 1));
+    expect(renewedUntil(DateTime(2026, 3, 1), today), DateTime(2028, 1, 10));
+    expect(renewedUntil(null, today), DateTime(2028, 1, 10));
+  });
+
+  test('WhatsApp reminder uses the country code', () {
+    final sa = whatsappReminder('0500 000 000', 'SA', 'محل', '10-01-2027');
+    expect(sa!.path, '/966500000000');
+    final sy = whatsappReminder('+963 900 000 000', 'SY', 'محل', '-');
+    expect(sy!.path, '/963900000000');
+    expect(whatsappReminder('', 'SY', 'محل', '-'), isNull);
+  });
+
+  testWidgets('receipt is a PDF', (t) async {
+    final bytes = await t.runAsync(() => receiptPdf([('المحل', 'تجريبي')]));
+    expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
   });
 
   testWidgets('shops search finds a shop by city', (t) async {
