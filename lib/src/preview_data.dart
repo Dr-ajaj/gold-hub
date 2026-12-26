@@ -584,6 +584,14 @@ final _pvTest = HubShop('test_shop', 'محل تجربة', 'SA', '', '', city: '�
 
 String _ago(Duration d) => DateTime.now().subtract(d).toUtc().toIso8601String();
 
+/// Who support may write to in the sample shop (admin_support_people).
+const previewSupportPeople = [
+  {'shop_id': 'u1', 'shop_name': 'دار دهب', 'member_id': null, 'name': null, 'role': 'owner'},
+  {'shop_id': 'u1', 'shop_name': 'دار دهب', 'member_id': 'm1', 'name': 'salem', 'role': 'manager'},
+  {'shop_id': 'u1', 'shop_name': 'دار دهب', 'member_id': 'm2', 'name': 'maria', 'role': 'sales'},
+  {'shop_id': 'u1', 'shop_name': 'دار دهب', 'member_id': 'm3', 'name': 'raju', 'role': 'sales'},
+];
+
 List<ServerRows> previewSupport() => [
   ServerRows(_pvDar, [
     {
