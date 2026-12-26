@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'finger_pager.dart';
 import 'alerts.dart';
 import 'export/save_file.dart';
 import 'github_usage.dart';
@@ -82,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late int _page = (widget.initialSection ?? _lastPage).clamp(0, 3);
 
   /// Shop open on the shops page (phone) or selected beside the list.
-  HubShop? _shop;
+  HubShop? _shop, _lastShop;
 
   /// Country shown on the shops page (null = all of them).
   String? _country;
@@ -169,33 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   });
   bool _deep = false;
-  bool _wide = false;
 
   void _open(Widget w) =>
       _nav.currentState?.push(MaterialPageRoute(builder: (_) => w));
-
-  /// Arabic: a page came in from the left, so it goes back with a swipe to
-  /// the left; the next section sits on the left, so a swipe to the right.
-  /// A slow swipe counts by its way, a flick by its speed.
-  double _dx = 0;
-
-  void _swipe(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    final way = v.abs() >= 250 ? v : (_dx.abs() >= 48 ? _dx : 0);
-    _dx = 0;
-    if (way == 0) return;
-    final forward =
-        (way > 0) == (Directionality.of(context) == TextDirection.rtl);
-    final nav = _nav.currentState;
-    if (nav?.canPop() ?? false) {
-      if (!forward) nav!.maybePop();
-    } else if (!_wide && _page == pageShops && _shop != null) {
-      if (!forward) setState(() => _shop = null);
-    } else {
-      final next = _page + (forward ? 1 : -1);
-      if (next >= 0 && next < hubPages.length) _go(next);
-    }
-  }
 
   void _go(int page) {
     final nav = _nav.currentState;
@@ -1046,13 +1023,17 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.only(bottom: 14),
             child: Row(
               children: [
-                OutlinePill(
-                  'تجديد اشتراك',
-                  key: ValueKey('renew'),
-                  small: true,
-                  onPressed: () => _renewSheet(shops),
-                ),
-                SizedBox(width: 8),
+                // Only shops that pay by time; a permanent one has nothing
+                // to renew (2026-12-26).
+                if (_renewable(shops) case final r when r.isNotEmpty) ...[
+                  OutlinePill(
+                    'تجديد اشتراك',
+                    key: ValueKey('renew'),
+                    small: true,
+                    onPressed: () => _renewSheet(r),
+                  ),
+                  SizedBox(width: 8),
+                ],
                 OutlinePill(
                   'إيقاف طارئ',
                   key: ValueKey('emergency'),
@@ -1203,6 +1184,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// The shops of each country, moved with the finger.
+  Widget _countryPager(List<HubShop> all) {
+    const codes = [null, 'SA', 'SY'];
+    return FingerPager(
+      key: ValueKey('countryPager'),
+      tall: true,
+      gap: 32,
+      index: codes.indexOf(_country).clamp(0, 2),
+      count: codes.length,
+      onChanged: (i) => setState(() => _country = codes[i]),
+      builder: (_, i) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _shopsByCountry([
+          for (final s in all)
+            if (codes[i] == null || s.country == codes[i]) s,
+        ]),
+      ),
+    );
+  }
+
   ShopScreen _shopPage(HubShop s, {required bool wide}) => ShopScreen(
     key: ValueKey('shop_${s.id}_$_shopTab'),
     shop: s,
@@ -1223,14 +1224,33 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_country == null || s.country == _country) s,
     ];
     if (!wide) {
-      final s = _shop;
-      if (s != null) return _shopPage(s, wide: false);
-      return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
-        PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(all)),
-        if (_searching) ...[_searchField(), ..._searchResults(all)],
-        _countryBar(all),
-        ..._shopsByCountry(shops),
-      ]);
+      final s = _lastShop = _shop ?? _lastShop;
+      // The open shop goes back to the list under the finger.
+      return FingerPager(
+        key: ValueKey('shopPager'),
+        fill: true,
+        index: _shop == null ? 0 : 1,
+        count: s == null ? 1 : 2,
+        canGo: (i) => i == 0,
+        onChanged: (_) => setState(() => _shop = null),
+        builder: (_, i) => i == 1
+            ? _shopPage(s!, wide: false)
+            : _pageList(
+                wide,
+                key: ValueKey('page_shops'),
+                onRefresh: _refresh,
+                [
+                  PageHead(
+                    'المحلات',
+                    meta: _shopsMeta(shops),
+                    end: _shopsHeadEnd(all),
+                  ),
+                  if (_searching) ...[_searchField(), ..._searchResults(all)],
+                  _countryBar(all),
+                  _countryPager(all),
+                ],
+              ),
+      );
     }
     // Wide: the list beside the selected shop's page.
     final sel = shops.contains(_shop) ? _shop : shops.firstOrNull;
@@ -1610,7 +1630,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return n > 0 ? {pageMessages: n} : const {};
   }
 
-  Widget _pageFor(List<HubShop> shops, bool wide) => switch (_page) {
+  Widget _pageFor(int page, List<HubShop> shops, bool wide) => switch (page) {
     pageShops => _shopsPage(shops, wide),
     pageMessages => _messagesPage(shops, wide),
     pageSettings => _settingsPage(shops, wide),
@@ -1618,37 +1638,42 @@ class _HomeScreenState extends State<HomeScreen> {
   };
 
   /// The section pages, with opened screens stacked above them.
-  Widget _navigator(Widget root) => GestureDetector(
-    key: ValueKey('hubSwipe'),
-    onHorizontalDragStart: (_) => _dx = 0,
-    onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
-    onHorizontalDragEnd: _swipe,
-    child: Navigator(
-      key: _nav,
-      observers: [_depth],
-      pages: [
-        MaterialPage(
-          key: ValueKey('hubRoot'),
-          child: Material(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: root,
-          ),
+  Widget _navigator(Widget root) => Navigator(
+    key: _nav,
+    observers: [_depth],
+    pages: [
+      MaterialPage(
+        key: ValueKey('hubRoot'),
+        child: Material(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: root,
         ),
-      ],
-      onDidRemovePage: (_) {},
-    ),
+      ),
+    ],
+    onDidRemovePage: (_) {},
+  );
+
+  /// The sections side by side: they move with the finger.
+  Widget _sections(List<HubShop> shops, bool wide) => FingerPager(
+    key: ValueKey('hubSwipe'),
+    fill: true,
+    index: _page,
+    count: hubPages.length,
+    onChanged: _go,
+    builder: (_, i) => _pageFor(i, shops, wide),
   );
 
   Widget _loaded(List<HubShop> shops) => LayoutBuilder(
     builder: (context, c) {
       final wide = hubWide(context, c.maxWidth);
-      _wide = wide;
       if (wide) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SideRail(index: _page, onTap: _go, badges: _badges),
-            Expanded(child: _navigator(SafeArea(child: _pageFor(shops, true)))),
+            Expanded(
+              child: _navigator(SafeArea(child: _sections(shops, true))),
+            ),
           ],
         );
       }
@@ -1662,7 +1687,7 @@ class _HomeScreenState extends State<HomeScreen> {
               context: context,
               removeBottom: _deep,
               child: _navigator(
-                SafeArea(bottom: false, child: _pageFor(shops, false)),
+                SafeArea(bottom: false, child: _sections(shops, false)),
               ),
             ),
           ),
