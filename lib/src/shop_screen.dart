@@ -1,3 +1,4 @@
+import 'finger_pager.dart';
 import 'activity_log_screen.dart';
 import 'mfa_screens.dart';
 
@@ -379,7 +380,9 @@ class _ShopScreenState extends State<ShopScreen> {
     if (s == null) return 'سيرفر المحل لا يعرفها بعد';
     final want = _pkg!.features.contains(f.key);
     if (s['open'] is! bool || s['open'] == want) return null;
-    return want ? 'في باقته، ولم تُفتح عنده بعد' : 'ليست في باقته، ومفتوحة عنده';
+    return want
+        ? 'في باقته، ولم تُفتح عنده بعد'
+        : 'ليست في باقته، ومفتوحة عنده';
   }
 
   bool _synced = false;
@@ -994,11 +997,22 @@ class _ShopScreenState extends State<ShopScreen> {
           style: TextStyle(color: HubColors.danger, fontSize: 12.5),
         ),
       ),
-    ...switch (_tab) {
-      0 => _subscriptionTab(),
-      1 => [_membersTab()],
-      _ => _moreTab(),
-    },
+    FingerPager(
+      key: const ValueKey('shopTabs'),
+      tall: true,
+      gap: 32,
+      index: _tab,
+      count: shopTabLabels.length,
+      onChanged: (i) => setState(() => _tab = i),
+      builder: (_, i) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: switch (i) {
+          0 => _subscriptionTab(),
+          1 => [_membersTab()],
+          _ => _moreTab(),
+        },
+      ),
+    ),
   ];
 
   Widget? _openAppButton() {
@@ -1816,9 +1830,10 @@ class _ShopScreenState extends State<ShopScreen> {
   String _evf = 'all';
 
   Widget _signIns() {
-    final shown = [
+    const kinds = ['all', 'ok', 'bad'];
+    List<Map<String, dynamic>> shown(String f) => [
       for (final e in _events)
-        if (_evf == 'all' || (_evf == 'ok') == (e['outcome'] == 'success')) e,
+        if (f == 'all' || (f == 'ok') == (e['outcome'] == 'success')) e,
     ];
     final ok = _events.where((e) => e['outcome'] == 'success').length;
     return Column(
@@ -1837,20 +1852,32 @@ class _ShopScreenState extends State<ShopScreen> {
             onTap: (v) => setState(() => _evf = v),
           ),
         ),
-        if (shown.isEmpty) _divided(DRow(title: 'السجل فاضي')),
-        for (final e in shown)
-          _divided(
-            DRow(
-              dot: e['outcome'] == 'success'
-                  ? HubColors.sage
-                  : HubColors.danger,
-              title: '${e['email'] ?? ''}',
-              ltrTitle: true,
-              sub:
-                  '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
-              end: [EndNote(fmtDate(e['at']))],
-            ),
+        FingerPager(
+          key: const ValueKey('evfPager'),
+          clip: true,
+          index: kinds.indexOf(_evf),
+          count: kinds.length,
+          onChanged: (i) => setState(() => _evf = kinds[i]),
+          builder: (_, i) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (shown(kinds[i]).isEmpty) _divided(DRow(title: 'السجل فاضي')),
+              for (final e in shown(kinds[i]))
+                _divided(
+                  DRow(
+                    dot: e['outcome'] == 'success'
+                        ? HubColors.sage
+                        : HubColors.danger,
+                    title: '${e['email'] ?? ''}',
+                    ltrTitle: true,
+                    sub:
+                        '${_outcome(e['outcome'])} · ${e['platform'] ?? ''} ${e['app_version'] ?? ''}',
+                    end: [EndNote(fmtDate(e['at']))],
+                  ),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }

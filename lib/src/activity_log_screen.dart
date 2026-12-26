@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'finger_pager.dart';
 import 'shell/ui.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -125,9 +126,10 @@ class _ActivityLogState extends State<ActivityLogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = [
+    const kinds = ['all', 'add', 'edit', 'delete'];
+    List<Map<String, dynamic>> rows(String f) => [
       for (final e in _rows ?? const <Map<String, dynamic>>[])
-        if (_filter == 'all' || e['action'] == _filter) e,
+        if (f == 'all' || e['action'] == f) e,
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('سجل النشاط')),
@@ -153,18 +155,30 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                       onTap: (v) => setState(() => _filter = v),
                     ),
                     const SizedBox(height: 10),
-                    Panel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (shown.isEmpty) const DRow(title: 'السجل فارغ'),
-                          for (final (i, e) in shown.indexed) ...[
-                            if (i > 0)
-                              Divider(height: 1, color: HubColors.edge),
-                            _row(e),
-                          ],
-                        ],
-                      ),
+                    FingerPager(
+                      key: const ValueKey('logPager'),
+                      tall: true,
+                      gap: 32,
+                      index: kinds.indexOf(_filter),
+                      count: kinds.length,
+                      onChanged: (i) => setState(() => _filter = kinds[i]),
+                      builder: (_, k) {
+                        final shown = rows(kinds[k]);
+                        return Panel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (shown.isEmpty)
+                                const DRow(title: 'السجل فارغ'),
+                              for (final (i, e) in shown.indexed) ...[
+                                if (i > 0)
+                                  Divider(height: 1, color: HubColors.edge),
+                                _row(e),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 14),
                     FilledButton(

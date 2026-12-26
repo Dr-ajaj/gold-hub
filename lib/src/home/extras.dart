@@ -505,6 +505,12 @@ extension _HomeExtras on _HomeScreenState {
     );
   }
 
+  /// The shops with a subscription («اشتراك شهري», or the old yearly one).
+  List<HubShop> _renewable(List<HubShop> shops) => [
+    for (final s in shops)
+      if (const {'monthly', 'yearly'}.contains(_overview?.bill(s)?['kind'])) s,
+  ];
+
   Future<void> _renewSheet(List<HubShop> shops) => detailSheet(
     context,
     title: 'تجديد اشتراك سنة',
@@ -541,6 +547,9 @@ extension _HomeExtras on _HomeScreenState {
         return;
       }
       if (!mounted) return;
+      if (lic!['type'] == 'forever') {
+        return _toast('ترخيص هذا المحل دائم، لا يحتاج تجديداً');
+      }
       final bill = _overview?.bill(s);
       if (!await recordPayment(context, hub, s, bill)) return;
       final paid = await hub
@@ -551,19 +560,16 @@ extension _HomeExtras on _HomeScreenState {
           .limit(1)
           .single();
       final now = DateTime.now();
-      String? until;
-      if (lic!['type'] != 'forever') {
-        until = _isoDay(
-          renewedUntil(DateTime.tryParse('${lic['until'] ?? ''}'), now),
-        );
-        await link.setLicense(
-          '$uuid',
-          type: 'until',
-          until: until,
-          active: true,
-          note: '${lic['note'] ?? ''}',
-        );
-      }
+      final until = _isoDay(
+        renewedUntil(DateTime.tryParse('${lic['until'] ?? ''}'), now),
+      );
+      await link.setLicense(
+        '$uuid',
+        type: 'until',
+        until: until,
+        active: true,
+        note: '${lic['note'] ?? ''}',
+      );
       final due = DateTime.tryParse('${bill?['next_due'] ?? ''}');
       if (due != null) {
         await hub
@@ -577,7 +583,7 @@ extension _HomeExtras on _HomeScreenState {
         ('المحل', s.name),
         ('التاريخ', dmy(now.toIso8601String())),
         ('المبلغ', '${paid['amount']} ${paid['currency']}'),
-        if (until != null) ('الاشتراك سارٍ حتى', dmy(until)),
+        ('الاشتراك سارٍ حتى', dmy(until)),
       ]);
       await saveBytesFile('invoice-${s.id}-${_isoDay(now)}.pdf', pdf);
       if (!mounted) return;

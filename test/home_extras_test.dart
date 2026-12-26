@@ -48,6 +48,16 @@ void main() {
     expect(find.text('المواعيد القادمة'), findsOneWidget);
   });
 
+  testWidgets('a permanent shop is not offered a renewal', (t) async {
+    await open(t, 0);
+    await t.ensureVisible(find.byKey(const ValueKey('renew')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('renew')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('renew_test_shop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('renew_dar_dahab')), findsNothing);
+  });
+
   test('renewal adds one year from the later date', () {
     final today = DateTime(2027, 1, 10);
     expect(renewedUntil(DateTime(2027, 3, 1), today), DateTime(2028, 3, 1));
