@@ -1,4 +1,4 @@
--- v016 «صحة السيرفرات»: the hub's own size, and clearing its housekeeping
+-- v018 «صحة السيرفرات»: the hub's own size, and clearing its housekeeping
 -- records on demand. Shops, contracts, licences and backups are never touched.
 create or replace function private.hub_server_status() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
