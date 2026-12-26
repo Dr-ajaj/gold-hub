@@ -6,7 +6,7 @@ import '../theme.dart';
 import '../tool_screens_2.dart' show askForm;
 import '../widgets.dart';
 
-/// «زبائن محتملين»، «المصاريف»، «تذكيرات الخدمات» (hub tables of v018):
+/// «زبائن محتملين»، «المصاريف»، «تذكيرات الخدمات» (hub tables of v020):
 /// one list page, told apart by [RecordKind].
 class RecordKind {
   const RecordKind(
@@ -113,7 +113,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     try {
       await run(hub);
     } catch (_) {
-      if (mounted) say('لم تُحفظ (يحتاج سيرفر القاعدة إلى v018)');
+      if (mounted) say('لم تُحفظ (يحتاج سيرفر القاعدة إلى v020)');
     }
     if (mounted) {
       setState(() {
@@ -154,7 +154,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               return Sec(
                 children: [
                   if (snap.hasError)
-                    DRow(title: 'تعذّرت القراءة (يحتاج v018)')
+                    DRow(title: 'تعذّرت القراءة (يحتاج v020)')
                   else if (rows == null)
                     DRow(title: 'جارٍ القراءة…')
                   else if (rows.isEmpty)
