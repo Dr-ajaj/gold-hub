@@ -114,11 +114,13 @@ class ShopToolsTab extends StatelessWidget {
   /// shops, and elsewhere only when the developer already changed them.
   static const saudiKeys = [
     'app_language',
+    'chat_translate',
     'display_pieces',
     'phone_landscape',
     'piece_barcode',
     'sale_drafts',
     'staff_chat',
+    'support_staff',
     'zatca',
   ];
 

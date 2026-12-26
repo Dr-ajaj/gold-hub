@@ -1,0 +1,596 @@
+/// «رسائل الدعم» as in WhatsApp (2026-12-26): the people of every shop in a
+/// list, each conversation on a page of its own. Shops whose server has no v182
+/// keep one conversation, with their owner.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'chat_kit.dart';
+import 'shop_link.dart';
+import 'theme.dart';
+import 'tool_screens_2.dart';
+import 'tool_screens_4.dart';
+import 'voice.dart';
+import 'widgets.dart';
+
+/// Someone support may write to.
+class SupportPerson {
+  const SupportPerson({required this.shop, required this.shopUuid, required this.shopName, this.member, this.name = '', this.role = 'owner', this.full = false});
+  final HubShop shop;
+  final String shopUuid, shopName;
+
+  /// Null = the owner.
+  final String? member;
+  final String name, role;
+
+  /// The server has v182.
+  final bool full;
+
+  String get key => '$shopUuid|${member ?? ''}';
+  String get title => member == null ? 'المالك' : name;
+  String get roleAr => switch (role) {
+    'owner' => 'مالك المحل',
+    'manager' => 'مدير',
+    'sales' => 'مبيعات',
+    'viewer' => 'مشاهدة فقط',
+    _ => role,
+  };
+
+  bool owns(Map<String, dynamic> m) => '${m['shop_id']}' == shopUuid && m['member_id'] == member;
+}
+
+/// The words the server puts for a message without any.
+bool _noWords(Object? body) => body == null || body == '' || body == 'رسالة صوتية' || body == 'صورة';
+
+String _summary(Map<String, dynamic> m) => switch (m['media_kind']) {
+  'voice' => 'رسالة صوتية',
+  'image' when _noWords(m['body']) => 'صورة',
+  _ => '${m['body']}',
+};
+
+/// «10:24» today, the date before that.
+String _when(Object? at) {
+  final d = DateTime.tryParse('${at ?? ''}')?.toLocal();
+  if (d == null) return '';
+  final now = DateTime.now();
+  return d.year == now.year && d.month == now.month && d.day == now.day ? '${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}' : fmtDate(at).split(' ').first;
+}
+
+class _Server {
+  _Server(this.shop, this.rows, this.people, {this.note});
+  final HubShop shop;
+  final List<Map<String, dynamic>> rows;
+  final List<SupportPerson> people;
+  final String? note;
+}
+
+class SupportInboxScreen extends StatefulWidget {
+  SupportInboxScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewPeople, this.mic, this.pick});
+  final SupabaseClient? hub;
+  final List<HubShop> shops;
+
+  /// Sample data: everything stays on the screen.
+  final List<ServerRows>? preview;
+  final List<Map<String, dynamic>>? previewPeople;
+  final Mic? mic;
+
+  /// Picks a picture instead of the device's file window (tests).
+  final Future<Uint8List?> Function()? pick;
+  @override
+  State<SupportInboxScreen> createState() => _SupportInboxState();
+}
+
+class _SupportInboxState extends State<SupportInboxScreen> {
+  late Future<List<_Server>> _f = _load();
+  bool get _demo => widget.preview != null;
+  late final _sample = [
+    for (final s in widget.preview ?? const <ServerRows>[]) ServerRows(s.shop, [...s.rows], note: s.note),
+  ];
+
+  /// What stays of a closed conversation: one line.
+  final _closed = <({String shop, DateTime at, String title})>[];
+
+  Future<List<_Server>> _load() async {
+    if (_demo) return [for (final s in _sample) _server(s.shop, s.rows, widget.previewPeople, s.note)];
+    try {
+      final r = await widget.hub!.from('support_closed').select().order('closed_at', ascending: false).limit(50);
+      _closed
+        ..clear()
+        ..addAll([for (final c in r) (shop: '${c['shop_name']}', at: DateTime.parse('${c['closed_at']}').toLocal(), title: '${c['title']}')]);
+    } catch (_) {
+      // A hub without v019 yet simply keeps no lines.
+    }
+    final people = <String, List<Map<String, dynamic>>?>{};
+    final rows = await loadAllServers(widget.hub!, widget.shops, (l) async {
+      final (messages, who) = await (l.supportInbox(), l.supportPeople()).wait;
+      people[l.shop.id] = who;
+      return messages;
+    });
+    return [for (final s in rows) _server(s.shop, s.rows, people[s.shop.id], s.note)];
+  }
+
+  _Server _server(HubShop shop, List<Map<String, dynamic>> rows, List<Map<String, dynamic>>? who, String? note) {
+    final people = <String, SupportPerson>{};
+    void add(SupportPerson p) => people.putIfAbsent(p.key, () => p);
+    if (note == null) {
+      for (final p in who ?? const <Map<String, dynamic>>[]) {
+        add(
+          SupportPerson(
+            shop: shop,
+            shopUuid: '${p['shop_id']}',
+            shopName: '${p['shop_name'] ?? shop.name}',
+            member: p['member_id'] as String?,
+            name: '${p['name'] ?? ''}',
+            role: '${p['role'] ?? 'owner'}',
+            full: true,
+          ),
+        );
+      }
+      // A conversation with someone who is no longer in that list stays.
+      for (final m in rows) {
+        add(
+          SupportPerson(
+            shop: shop,
+            shopUuid: '${m['shop_id']}',
+            shopName: '${m['shop_name'] ?? shop.name}',
+            member: m['member_id'] as String?,
+            name: '${m['member_name'] ?? ''}',
+            role: '${m['member_role'] ?? 'owner'}',
+            full: who != null,
+          ),
+        );
+      }
+    }
+    return _Server(shop, rows, people.values.toList(), note: note);
+  }
+
+  Future<void> _open(SupportPerson p, List<Map<String, dynamic>> rows) async {
+    final closed = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => SupportChatScreen(person: p, hub: widget.hub, rows: rows, demo: _demo, mic: widget.mic, pick: widget.pick),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (_demo && closed != null) _closed.insert(0, (shop: p.shopName, at: DateTime.now(), title: closed));
+      _f = _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ToolFrame2('رسائل الدعم', [
+    FutureBuilder<List<_Server>>(
+      future: _f,
+      builder: (context, snap) {
+        final data = snap.data;
+        if (data == null) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in data)
+              if (s.note != null) _note(s.shop.name, s.note!) else if (s.people.isEmpty) _note(s.shop.name, 'لا توجد رسائل') else ..._shops(s),
+            for (final c in _closed) _note(c.shop, ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.title.isNotEmpty) c.title].join(' · ')),
+          ],
+        );
+      },
+    ),
+  ]);
+
+  List<Widget> _shops(_Server s) {
+    final byShop = <String, List<SupportPerson>>{};
+    for (final p in s.people) {
+      byShop.putIfAbsent(p.shopUuid, () => []).add(p);
+    }
+    DateTime? last(SupportPerson p) {
+      final m = s.rows.where(p.owns).lastOrNull;
+      return m == null ? null : DateTime.tryParse('${m['created_at']}');
+    }
+
+    return [
+      for (final people in byShop.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Panel(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                  child: Text(people.first.shopName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+                // Latest first, then those not written to yet, the owner before the staff.
+                for (final p in [...people.where((p) => last(p) != null).toList()..sort((a, b) => last(b)!.compareTo(last(a)!)), ...people.where((p) => last(p) == null)])
+                  _row(p, s.rows),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Widget _row(SupportPerson p, List<Map<String, dynamic>> rows) {
+    final mine = rows.where(p.owns).toList();
+    final m = mine.lastOrNull, unread = supportUnread(mine);
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        key: ValueKey('person_${p.member ?? 'owner'}'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        leading: CircleAvatar(
+          radius: 21,
+          backgroundColor: HubColors.card2,
+          child: p.member == null ? Icon(Icons.storefront_outlined, size: 21, color: HubColors.text) : Text(p.name.isEmpty ? '؟' : p.name.characters.first.toUpperCase(), style: TextStyle(color: HubColors.text, fontWeight: FontWeight.w700)),
+        ),
+        title: Row(
+          children: [
+            Flexible(child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+            if (p.member != null) ...[const SizedBox(width: 8), muted(p.roleAr)],
+          ],
+        ),
+        subtitle: Text(
+          m == null ? 'ابدأ محادثة' : '${m['from_developer'] == true ? 'أنا: ' : ''}${_summary(m)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: HubColors.label, fontSize: 13),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(_when(m?['created_at']), style: TextStyle(color: HubColors.label, fontSize: 11.5)),
+            if (unread > 0) ...[
+              const SizedBox(height: 4),
+              Badge.count(count: unread, backgroundColor: HubColors.danger),
+            ],
+          ],
+        ),
+        onTap: () => _open(p, rows),
+      ),
+    );
+  }
+
+  Widget _note(String name, String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Panel(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Flexible(flex: 2, child: Text(t, textAlign: TextAlign.end, style: TextStyle(color: HubColors.label, fontSize: 13))),
+        ],
+      ),
+    ),
+  );
+}
+
+// ================================================================ one conversation
+
+/// Pops with the title of the problem when the conversation was closed.
+class SupportChatScreen extends StatefulWidget {
+  const SupportChatScreen({super.key, required this.person, required this.rows, this.hub, this.demo = false, this.mic, this.pick, this.translate});
+  final SupportPerson person;
+
+  /// The messages of that server as the list has them.
+  final List<Map<String, dynamic>> rows;
+  final SupabaseClient? hub;
+  final bool demo;
+  final Mic? mic;
+  final Future<Uint8List?> Function()? pick;
+
+  /// Tests and samples; otherwise the shop's own, once its switch is open.
+  final Translate? translate;
+  @override
+  State<SupportChatScreen> createState() => _SupportChatState();
+}
+
+class _SupportChatState extends State<SupportChatScreen> {
+  SupportPerson get p => widget.person;
+  late List<Map<String, dynamic>> _msgs = widget.rows.where(p.owns).toList();
+  late final _mic = widget.mic ?? Mic();
+
+  /// Downloaded pictures and recordings, by message.
+  final _files = <String, Uint8List>{};
+  Future<ShopLink>? _link;
+  Timer? _poll;
+  bool _asking = false;
+  ChatItem? _replyTo;
+  String? _selected;
+  ChatTranslation? _translation;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.translate case final t?) _useTranslation(t);
+    if (widget.demo) {
+      for (final m in _msgs) {
+        if (m['from_developer'] != true) m['read_at'] ??= DateTime.now().toIso8601String();
+      }
+      return;
+    }
+    unawaited(_start());
+    _poll = Timer.periodic(const Duration(seconds: 6), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _translation?.dispose();
+    super.dispose();
+  }
+
+  void _toast(String t) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  void _useTranslation(Translate t) => _translation = ChatTranslation(t)..addListener(_translate);
+
+  Future<void> _translate() async {
+    if (mounted) setState(() {});
+    try {
+      await _translation?.fill([for (final m in _msgs) _item(m)]);
+    } on ChatError catch (e) {
+      _toast(e.message);
+    }
+  }
+
+  Future<ShopLink> _shop() => _link ??= () async {
+    final l = ShopLink(p.shop, widget.hub!);
+    await l.restore();
+    return l;
+  }();
+
+  Future<void> _start() async {
+    unawaited(_fetchFiles());
+    try {
+      final l = await _shop();
+      if (!p.full) return;
+      await _markRead(l);
+      if (await l.translateOpen(p.shopUuid) && mounted) {
+        setState(() => _useTranslation((texts, to) async {
+          try {
+            return await l.translate(p.shopUuid, texts, to);
+          } on FunctionException catch (e) {
+            throw ChatError(switch (e.status) {
+              429 => 'انتهى رصيد الترجمة لهذا الشهر',
+              403 || 404 || 503 => 'الترجمة غير مفعّلة لهذا المحل بعد',
+              _ => 'تعذّرت الترجمة، حاول بعد قليل',
+            });
+          } catch (_) {
+            throw const ChatError('تعذّرت الترجمة، حاول بعد قليل');
+          }
+        }));
+      }
+    } catch (e) {
+      _toast(shopError(e));
+    }
+  }
+
+  Future<void> _markRead(ShopLink l) async {
+    if (p.full && supportUnread(_msgs) > 0) await l.supportRead(p.shopUuid, p.member);
+  }
+
+  /// Reads the conversation again; a refresh that fails leaves what is shown.
+  Future<void> _refresh() async {
+    if (_asking || widget.demo) return;
+    _asking = true;
+    try {
+      final l = await _shop();
+      final rows = (await l.supportInbox()).where(p.owns).toList();
+      if (!mounted) return;
+      setState(() => _msgs = rows);
+      await _markRead(l);
+      await _fetchFiles();
+      await _translate();
+    } catch (_) {
+    } finally {
+      _asking = false;
+    }
+  }
+
+  /// Newest first: those are on the screen.
+  Future<void> _fetchFiles() async {
+    if (widget.demo) return;
+    for (final m in _msgs.reversed.toList()) {
+      final id = '${m['id']}';
+      if (m['media_kind'] == null || _files.containsKey(id)) continue;
+      try {
+        final bytes = base64Decode(await (await _shop()).supportMedia(id));
+        if (!mounted) return;
+        setState(() => _files[id] = bytes);
+      } catch (_) {
+        return; // asked again with the next refresh
+      }
+    }
+  }
+
+  ChatItem _item(Map<String, dynamic> m) {
+    final id = '${m['id'] ?? identityHashCode(m)}', kind = m['media_kind'];
+    final bytes = m['bytes'] as Uint8List? ?? _files[id] ?? (widget.demo && kind != null ? Uint8List(0) : null);
+    final dev = m['from_developer'] == true;
+    return ChatItem(
+      id: id,
+      mine: dev,
+      time: _when(m['created_at']),
+      text: kind != null && _noWords(m['body']) ? '' : '${m['body'] ?? ''}',
+      photo: kind == 'image' ? bytes : null,
+      voice: kind == 'voice' && bytes != null ? Voice(bytes, (m['seconds'] as num? ?? m['media_seconds'] as num? ?? 0).toInt(), '${m['media_wave'] ?? ''}') : null,
+      loading: kind != null && bytes == null,
+      seen: dev ? m['read_at'] != null : null,
+      replyTo: m['reply_to'] as String?,
+    );
+  }
+
+  Future<bool> _send(String text, Uint8List? photo, Voice? voice) async {
+    final kind = voice != null ? 'voice' : (photo != null ? 'image' : null);
+    if (widget.demo) {
+      final m = <String, dynamic>{
+        'id': 'demo${DateTime.now().microsecondsSinceEpoch}',
+        'shop_id': p.shopUuid,
+        'shop_name': p.shopName,
+        'member_id': p.member,
+        'member_name': p.name,
+        'member_role': p.role,
+        'from_developer': true,
+        'body': text,
+        'created_at': DateTime.now().toIso8601String(),
+        'media_kind': kind,
+        'bytes': voice?.bytes ?? photo,
+        'seconds': voice?.seconds,
+        'media_wave': voice?.wave,
+        'reply_to': _replyTo?.id,
+      };
+      widget.rows.add(m);
+      setState(() => (_msgs = [..._msgs, m], _replyTo = null));
+      return true;
+    }
+    if (blockedByReadOnly(context)) return false;
+    try {
+      final l = await _shop();
+      await l.supportWrite(p.shopUuid, p.member, full: p.full, body: text, kind: kind, bytes: voice?.bytes ?? photo, seconds: voice?.seconds ?? 0, wave: voice?.wave ?? '', reply: _replyTo?.id);
+    } catch (e) {
+      throw ChatError(shopError(e));
+    }
+    if (mounted) setState(() => _replyTo = null);
+    await _refresh();
+    return true;
+  }
+
+  Future<Uint8List?> _pick() async {
+    final Uint8List? bytes;
+    if (widget.pick != null) {
+      bytes = await widget.pick!();
+    } else {
+      final f = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'صور', extensions: ['jpg', 'jpeg', 'png', 'webp'], mimeTypes: ['image/jpeg', 'image/png', 'image/webp']),
+        ],
+      );
+      bytes = await f?.readAsBytes();
+    }
+    // The picker gives the file as it is: keep a message a sensible size.
+    if (bytes != null && bytes.length > 8 * 1024 * 1024) throw const ChatError('الصورة كبيرة جداً (الحد 8 ميغا)');
+    return bytes;
+  }
+
+  Future<void> _close() async {
+    final title = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('إغلاق المحادثة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('تُحذف الرسائل والصور والتسجيلات من الطرفين، ولا يمكن استرجاعها.'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('closeTitle'),
+              controller: title,
+              decoration: const InputDecoration(labelText: 'عنوان المشكلة (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('تراجع')),
+          FilledButton(
+            key: const ValueKey('closeConfirm'),
+            style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('إغلاق وحذف'),
+          ),
+        ],
+      ),
+    );
+    final text = title.text.trim();
+    if (ok != true || !mounted) return;
+    if (widget.demo) {
+      widget.rows.removeWhere(p.owns);
+    } else {
+      if (blockedByReadOnly(context)) return;
+      try {
+        await (await _shop()).supportClose(p.shopUuid, p.member);
+        await widget.hub!.from('support_closed').insert({'shop_name': p.shopName, 'title': text});
+      } catch (e) {
+        return _toast(shopError(e));
+      }
+    }
+    if (mounted) Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [for (final m in _msgs) _item(m)], byId = {for (final i in items) i.id: i};
+    final primary = Theme.of(context).colorScheme.primary, onPrimary = Theme.of(context).colorScheme.onPrimary;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 64,
+        centerTitle: false,
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+            Text(p.member == null ? p.shopName : '${p.roleAr} · ${p.shopName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: HubColors.label, fontSize: 12.5, fontWeight: FontWeight.w400)),
+          ],
+        ),
+        actions: [
+          if (_translation case final t?) TranslateButton(t),
+          if (items.isNotEmpty) IconButton(key: const ValueKey('closeThread'), tooltip: 'إغلاق المحادثة', onPressed: _close, icon: const Icon(Icons.task_alt_rounded)),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              children: [
+                Expanded(
+                  child: items.isEmpty
+                      ? Center(child: muted('اكتب أول رسالة'))
+                      // Newest at the bottom, where the list opens.
+                      : ListView.builder(
+                          reverse: true,
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                          itemCount: items.length,
+                          itemBuilder: (context, i) {
+                            final m = items[items.length - 1 - i];
+                            return ChatBubble(
+                              key: ValueKey('msg_${m.id}'),
+                              m,
+                              color: m.mine ? primary : HubColors.card,
+                              ink: m.mine ? onPrimary : HubColors.text,
+                              border: m.mine ? null : HubColors.edge,
+                              answered: byId[m.replyTo],
+                              translation: _translation,
+                              selected: _selected == m.id,
+                              onSelect: () => setState(() => _selected = _selected == m.id ? null : m.id),
+                              onReply: p.full || widget.demo ? () => setState(() => (_replyTo = m, _selected = null)) : null,
+                            );
+                          },
+                        ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  child: ChatComposer(name: 'sup', recorder: _mic, onPickPhoto: _pick, onSend: _send, reply: _replyTo, onCancelReply: () => setState(() => _replyTo = null)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

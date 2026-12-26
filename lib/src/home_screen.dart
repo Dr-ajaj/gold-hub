@@ -439,6 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
         hub: hub,
         shops: shops,
         preview: prev ? previewSupport() : null,
+        previewPeople: previewSupportPeople,
       ),
       'حظر الأجهزة' => DevicesScreen(
         hub: hub,
@@ -1316,7 +1317,7 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final srv in o.support) {
         final byShop = <String, List<Map<String, dynamic>>>{};
         for (final m in srv.rows) {
-          byShop.putIfAbsent('${m['shop_id']}', () => []).add(m);
+          byShop.putIfAbsent('${m['shop_id']}|${m['member_id'] ?? ''}', () => []).add(m);
         }
         for (final msgs in byShop.values) {
           final n = supportUnread(msgs);
@@ -1324,7 +1325,10 @@ class _HomeScreenState extends State<HomeScreen> {
           rows.add(
             DRow(
               dot: n > 0 ? HubColors.warn : HubColors.outline,
-              title: '${msgs.first['shop_name'] ?? srv.shop.name}',
+              title: [
+                '${msgs.first['shop_name'] ?? srv.shop.name}',
+                if (msgs.first['member_name'] != null) '${msgs.first['member_name']}',
+              ].join(' · '),
               sub:
                   '${last['from_developer'] == true ? 'أنا: ' : ''}${last['body']}',
               onTap: () => _openTool('رسائل الدعم', shops),

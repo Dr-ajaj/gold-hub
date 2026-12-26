@@ -112,7 +112,10 @@ class _HubAppState extends State<HubApp> {
       home: p == 'crashes'
           ? CrashReportsScreen(preview: previewCrashes())
           : p == 'support'
-          ? SupportInboxScreen(preview: previewSupport())
+          ? SupportInboxScreen(
+              preview: previewSupport(),
+              previewPeople: previewSupportPeople,
+            )
           : p == 'devices'
           ? DevicesScreen(preview: previewDevices())
           : p == 'prices'
