@@ -19,7 +19,7 @@ import 'mfa_screens.dart';
 import 'plans.dart';
 import 'push_setup.dart';
 import 'security.dart';
-import 'shell/ui.dart' show DRow;
+import 'shell/ui.dart' show DRow, SegBar;
 import 'shop/restore.dart' show shopSnapshot;
 import 'shop_link.dart';
 import 'theme.dart';
@@ -2198,6 +2198,78 @@ class GoldPricesScreen extends StatefulWidget {
 
 class _GoldPricesState extends State<GoldPricesScreen> {
   late Future<Map<String, dynamic>> _f = _load();
+  // Syria: the hub server's own fetch. Saudi: the world price, the same
+  // source the Saudi shop app reads.
+  String _country = 'SY';
+  Future<double>? _world;
+  Future<double> _loadWorld() async {
+    final given = widget.preview?['world_oz'] as num?;
+    if (given != null) return given.toDouble();
+    final r = await http
+        .get(Uri.parse('https://xaus.com/api/v1/spot'))
+        .timeout(const Duration(seconds: 15));
+    final v = (jsonDecode(r.body) as Map)['spot_usd_oz'] as num;
+    return v.toDouble();
+  }
+
+  List<Widget> _saudi() => [
+    FutureBuilder<double>(
+      future: _world ??= _loadWorld(),
+      builder: (context, a) {
+        if (a.hasError) return muted('تعذّر جلب السعر');
+        final oz = a.data;
+        if (oz == null) return muted('جارٍ الجلب…');
+        String sar(double usd) => (usd * 3.75).toStringAsFixed(2);
+        Widget line(String k, String v) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(k, style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              Text(v),
+            ],
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _title('الذهب (ريال للجرام)'),
+                  _gap(),
+                  for (final k in const [24, 22, 21, 18, 14])
+                    line('عيار $k', sar(oz / 31.1034768 * k / 24)),
+                ],
+              ),
+            ),
+            _gap(14),
+            Panel(
+              child: Column(
+                children: [
+                  line('الأونصة بالدولار', oz.toStringAsFixed(2)),
+                  line('الأونصة بالريال', sar(oz)),
+                ],
+              ),
+            ),
+            _gap(8),
+            muted('السعر العالمي · xaus.com'),
+          ],
+        );
+      },
+    ),
+    _gap(14),
+    SizedBox(
+      height: 50,
+      child: OutlinePill(
+        'تحديث',
+        onPressed: () => setState(() => _world = _loadWorld()),
+      ),
+    ),
+  ];
+
   Future<Map<String, dynamic>> _load() async =>
       widget.preview ??
       ((await widget.hub!.rpc('hub_prices', params: {'p_hours': 48})) as Map)
@@ -2211,115 +2283,127 @@ class _GoldPricesState extends State<GoldPricesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('أسعار الدهب', [
-    _info(
-      'من جلب السيرفر كل ربع ساعة (sp-today للدهب، وتلغرام للدولار)، نفس مصادر دار دهب.',
+    SegBar(
+      keyPrefix: 'prices',
+      options: const [('SY', 'سوريا'), ('SA', 'السعودية')],
+      selected: _country,
+      onTap: (c) => setState(() => _country = c),
     ),
-    _future(_f, (d) {
-      final gold =
-          ((d['gold'] as Map?)?['gold'] as Map?)?.cast<String, dynamic>() ?? {};
-      final fx = (d['fx'] as Map?)?.cast<String, dynamic>();
-      final hist = [
-        for (final h in (d['history'] as List? ?? const []))
-          double.tryParse('${(h as Map)['g21']}') ?? 0,
-      ];
-      final run = (d['last_run'] as Map?)?.cast<String, dynamic>();
-      final ok = run != null && run['gold_status'] == 'ok';
-      final karats = gold.keys.toList()
-        ..sort((a, b) => int.parse(b).compareTo(int.parse(a)));
-      return [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _title('الدهب (دولار للغرام)')),
-                  PillTag(
-                    ok ? 'يعمل' : 'متوقف',
-                    color: ok ? HubColors.sage : HubColors.danger,
-                  ),
-                ],
-              ),
-              _gap(6),
-              muted('آخر سعر: ${fmtDate((d['gold'] as Map?)?['taken_at'])}'),
-              _gap(),
-              Row(
-                children: [
-                  Expanded(child: muted('العيار')),
-                  SizedBox(width: 90, child: muted('شراء')),
-                  SizedBox(width: 90, child: muted('مبيع')),
-                ],
-              ),
-              for (final k in karats)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'عيار $k',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 90,
-                        child: Text(_num((gold[k] as Map)['usd_buy'])),
-                      ),
-                      SizedBox(
-                        width: 90,
-                        child: Text(_num((gold[k] as Map)['usd_sell'])),
-                      ),
-                    ],
-                  ),
-                ),
-              if (karats.isEmpty) muted('لا توجد أسعار بعد'),
-            ],
-          ),
-        ),
-        _gap(14),
-        Panel(
-          child: Row(
-            children: [
-              Icon(Icons.attach_money, color: HubColors.line),
-              SizedBox(width: 10),
-              Expanded(child: _title('الدولار')),
-              Text(
-                'شراء ${_num(fx?['usd_buy'])} · مبيع ${_num(fx?['usd_sell'])}',
-              ),
-            ],
-          ),
-        ),
-        _gap(14),
-        if (hist.length > 1)
+    _gap(14),
+    if (_country == 'SA')
+      ..._saudi()
+    else ...[
+      _info(
+        'من جلب السيرفر كل ربع ساعة (sp-today للدهب، وتلغرام للدولار)، نفس مصادر دار دهب.',
+      ),
+      _future(_f, (d) {
+        final gold =
+            ((d['gold'] as Map?)?['gold'] as Map?)?.cast<String, dynamic>() ??
+            {};
+        final fx = (d['fx'] as Map?)?.cast<String, dynamic>();
+        final hist = [
+          for (final h in (d['history'] as List? ?? const []))
+            double.tryParse('${(h as Map)['g21']}') ?? 0,
+        ];
+        final run = (d['last_run'] as Map?)?.cast<String, dynamic>();
+        final ok = run != null && run['gold_status'] == 'ok';
+        final karats = gold.keys.toList()
+          ..sort((a, b) => int.parse(b).compareTo(int.parse(a)));
+        return [
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _title('عيار 21 آخر 48 ساعة'),
-                _gap(6),
-                muted(
-                  'من ${_num(hist.reduce(min))} لـ ${_num(hist.reduce(max))}',
+                Row(
+                  children: [
+                    Expanded(child: _title('الدهب (دولار للغرام)')),
+                    PillTag(
+                      ok ? 'يعمل' : 'متوقف',
+                      color: ok ? HubColors.sage : HubColors.danger,
+                    ),
+                  ],
                 ),
+                _gap(6),
+                muted('آخر سعر: ${fmtDate((d['gold'] as Map?)?['taken_at'])}'),
                 _gap(),
-                SizedBox(
-                  height: 120,
-                  child: CustomPaint(
-                    painter: _LinePainter(hist, HubColors.line),
+                Row(
+                  children: [
+                    Expanded(child: muted('العيار')),
+                    SizedBox(width: 90, child: muted('شراء')),
+                    SizedBox(width: 90, child: muted('مبيع')),
+                  ],
+                ),
+                for (final k in karats)
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'عيار $k',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 90,
+                          child: Text(_num((gold[k] as Map)['usd_buy'])),
+                        ),
+                        SizedBox(
+                          width: 90,
+                          child: Text(_num((gold[k] as Map)['usd_sell'])),
+                        ),
+                      ],
+                    ),
                   ),
+                if (karats.isEmpty) muted('لا توجد أسعار بعد'),
+              ],
+            ),
+          ),
+          _gap(14),
+          Panel(
+            child: Row(
+              children: [
+                Icon(Icons.attach_money, color: HubColors.line),
+                SizedBox(width: 10),
+                Expanded(child: _title('الدولار')),
+                Text(
+                  'شراء ${_num(fx?['usd_buy'])} · مبيع ${_num(fx?['usd_sell'])}',
                 ),
               ],
             ),
           ),
-        _gap(14),
-        SizedBox(
-          height: 50,
-          child: OutlinePill(
-            'حدّث',
-            onPressed: () => setState(() => _f = _load()),
+          _gap(14),
+          if (hist.length > 1)
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _title('عيار 21 آخر 48 ساعة'),
+                  _gap(6),
+                  muted(
+                    'من ${_num(hist.reduce(min))} لـ ${_num(hist.reduce(max))}',
+                  ),
+                  _gap(),
+                  SizedBox(
+                    height: 120,
+                    child: CustomPaint(
+                      painter: _LinePainter(hist, HubColors.line),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          _gap(14),
+          SizedBox(
+            height: 50,
+            child: OutlinePill(
+              'حدّث',
+              onPressed: () => setState(() => _f = _load()),
+            ),
           ),
-        ),
-      ];
-    }),
+        ];
+      }),
+    ],
   ]);
 }
 
