@@ -511,20 +511,28 @@ extension _HomeExtras on _HomeScreenState {
     }
   }
 
+  /// A paused server: ask the hub to restore it; when it cannot (role, token,
+  /// not deployed) open the shop's page in Supabase instead.
+  Future<void> _restore(SupabaseClient hub, HubShop s) async {
+    if (HubPrefs.readOnly) return _toast('وضع القراءة فقط');
+    try {
+      await hub.functions.invoke('restore-shop', body: {'shop_id': s.id});
+      if (mounted) _toast('بدأ تشغيل السيرفر، يحتاج إلى بضع دقائق');
+      return;
+    } catch (_) {}
+    final page = dashboardUrl(s.url);
+    if (page != null) {
+      await launchUrl(page, mode: LaunchMode.externalApplication);
+    }
+    if (mounted) _toast('تعذّر التشغيل من هنا: شغّله من صفحة Supabase');
+  }
+
   Future<void> _wake(HubShop s) async {
     final hub = widget.hub;
     if (hub == null) return _toast('هذه معاينة، لا يوجد خادم');
     final status = await pingServer(s.url, s.key);
     if (!mounted) return;
-    if (status == 540) {
-      // Paused: only the Supabase dashboard can resume it.
-      final page = dashboardUrl(s.url);
-      if (page != null) {
-        await launchUrl(page, mode: LaunchMode.externalApplication);
-      }
-      if (mounted) _toast('السيرفر خامل: شغّله من صفحة Supabase (Resume)');
-      return;
-    }
+    if (status == 540) return _restore(hub, s);
     if (status == null || status >= 500) {
       return _toast('السيرفر لا يرد الآن، حاول بعد قليل');
     }
