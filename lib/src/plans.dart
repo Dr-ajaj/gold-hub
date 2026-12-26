@@ -40,7 +40,13 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('reports', 'التقارير بالغرام', server: 'reports'),
       PlanFeature('customers', 'سجل العملاء والديون', server: 'customers'),
       PlanFeature('whatsapp', 'الفواتير عبر واتساب', server: 'whatsapp'),
-      PlanFeature('zatca', 'الفوترة الإلكترونية ZATCA', server: 'zatca'),
+      // The app writes the code only on the sample account's invoices so far.
+      PlanFeature(
+        'zatca',
+        'الفوترة الإلكترونية ZATCA',
+        server: 'zatca',
+        built: false,
+      ),
       PlanFeature('permissions', 'الصلاحيات والنسخ الاحتياطي', always: true),
       PlanFeature('support', 'الدعم الفني', always: true),
     ],
