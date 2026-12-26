@@ -30,7 +30,15 @@ extension _HomeExtras on _HomeScreenState {
                 ? null
                 : 200,
             'last_ok': now
-                .subtract(Duration(days: i == 1 ? 4 : 0))
+                .subtract(
+                  Duration(
+                    days: i == 1
+                        ? 4
+                        : i == 2
+                        ? 9
+                        : 0,
+                  ),
+                )
                 .toIso8601String(),
           },
       };
