@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -436,6 +437,25 @@ extension SupportDevices on ShopLink {
       params: {'p_shop': shopUuid, 'p_body': body},
     );
     await _log('support_reply', {'chars': body.length});
+  }
+
+  // Pictures, voice and closing (shop migration v178).
+  Future<String> supportMedia(String messageId) async =>
+      await db.rpc('support_media', params: {'p_id': messageId}) as String;
+
+  Future<void> supportSendMedia(String shopUuid, String kind, Uint8List bytes, int seconds) async {
+    _guard();
+    await db.rpc(
+      'admin_support_send_media',
+      params: {'p_shop': shopUuid, 'p_body': '', 'p_kind': kind, 'p_data': base64Encode(bytes), 'p_seconds': seconds},
+    );
+    await _log('support_reply', {'media': kind});
+  }
+
+  Future<void> supportClose(String shopUuid) async {
+    _guard();
+    await db.rpc('admin_support_close', params: {'p_shop': shopUuid});
+    await _log('support_close', const {});
   }
 
   /// Push tokens of a shop's devices (v143 admin_push_tokens); [] on old servers.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'dart:typed_data';
 import 'dart:async';
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'shop_devices.dart';
 import 'shop_link.dart';
 import 'theme.dart';
+import 'voice.dart';
 import 'tool_screens_2.dart';
 import 'widgets.dart';
 
@@ -65,10 +67,12 @@ class SupportInboxScreen extends StatefulWidget {
     this.hub,
     this.shops = const [],
     this.preview,
+    this.mic,
   });
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<ServerRows>? preview;
+  final Mic? mic;
   @override
   State<SupportInboxScreen> createState() => _SupportInboxState();
 }
@@ -81,9 +85,12 @@ int supportUnread(List<Map<String, dynamic>> rows) => rows
 class _SupportInboxState extends State<SupportInboxScreen> {
   late Future<List<ServerRows>> _f = _load();
 
-  // Voice, pictures and closing are the demo stage (no server yet), so they
-  // show on sample data only; live servers keep text replies.
+  /// Sample data: everything stays on the screen.
   bool get _demo => widget.preview != null;
+  late final _mic = widget.mic ?? Mic();
+
+  /// Downloaded pictures and recordings, by message.
+  final _files = <String, Uint8List>{};
   late final _sample = [
     for (final srv in widget.preview ?? const <ServerRows>[])
       ServerRows(srv.shop, [...srv.rows], note: srv.note),
@@ -118,7 +125,12 @@ class _SupportInboxState extends State<SupportInboxScreen> {
         }),
       );
 
-  void _record(String uuid) {
+  Future<void> _record(String uuid) async {
+    if (!await _mic.start()) {
+      if (mounted) _toast(context, 'اسمح للتطبيق باستخدام الميكروفون');
+      return;
+    }
+    if (!mounted) return _mic.cancel();
     _tick?.cancel();
     _tick = Timer.periodic(Duration(seconds: 1), (_) => setState(() => _seconds++));
     setState(() {
@@ -132,7 +144,23 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     setState(() => _recording = null);
   }
 
-  Future<void> _photo(List<Map<String, dynamic>> rows, String uuid, String name) async {
+  Future<void> _sendVoice(HubShop s, String uuid, String name, List<Map<String, dynamic>> rows) async {
+    final seconds = _seconds < 1 ? 1 : _seconds;
+    _stopRecording();
+    final bytes = await _mic.stop();
+    if (bytes == null || !mounted) return;
+    await _sendMedia(s, uuid, name, rows, 'voice', bytes, seconds);
+  }
+
+  Future<void> _sendMedia(HubShop s, String uuid, String name, List<Map<String, dynamic>> rows, String kind, Uint8List bytes, int seconds) async {
+    if (_demo) {
+      _add(rows, uuid, name, {'media_kind': kind, 'bytes': bytes, 'seconds': seconds});
+    } else {
+      await _onShop(s, (l) => l.supportSendMedia(uuid, kind, bytes, seconds));
+    }
+  }
+
+  Future<void> _photo(HubShop s, List<Map<String, dynamic>> rows, String uuid, String name) async {
     final f = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(label: 'صور', extensions: ['jpg', 'jpeg', 'png', 'webp']),
@@ -140,10 +168,15 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     );
     if (f == null) return;
     final bytes = await f.readAsBytes();
-    if (mounted) _add(rows, uuid, name, {'media_kind': 'image', 'bytes': bytes});
+    // The picker gives the file as it is: keep a message a sensible size.
+    if (bytes.length > 8 * 1024 * 1024) {
+      if (mounted) _toast(context, 'الصورة كبيرة جداً (الحد 8 ميغا)');
+      return;
+    }
+    if (mounted) await _sendMedia(s, uuid, name, rows, 'image', bytes, 0);
   }
 
-  Future<void> _close(List<Map<String, dynamic>> rows, String uuid, String name) async {
+  Future<void> _close(HubShop s, List<Map<String, dynamic>> rows, String uuid, String name) async {
     final title = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -175,15 +208,63 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     );
     final text = title.text.trim();
     if (ok != true || !mounted) return;
-    setState(() {
-      rows.removeWhere((m) => '${m['shop_id']}' == uuid);
-      _closed.insert(0, (shop: name, at: DateTime.now(), title: text));
+    if (_demo) {
+      setState(() {
+        rows.removeWhere((m) => '${m['shop_id']}' == uuid);
+        _closed.insert(0, (shop: name, at: DateTime.now(), title: text));
+      });
+      return;
+    }
+    await _onShop(s, (l) async {
+      await l.supportClose(uuid);
+      await widget.hub!.from('support_closed').insert({'shop_name': name, 'title': text});
     });
   }
 
   Future<List<ServerRows>> _load() => widget.preview != null
       ? Future.value(_sample)
-      : _loadAll(widget.hub!, widget.shops, (l) => l.supportInbox());
+      : _live();
+
+  Future<List<ServerRows>> _live() async {
+    final hub = widget.hub!;
+    try {
+      final r = await hub.from('support_closed').select().order('closed_at', ascending: false).limit(50);
+      _closed
+        ..clear()
+        ..addAll([
+          for (final c in r)
+            (shop: '${c['shop_name']}', at: DateTime.parse('${c['closed_at']}').toLocal(), title: '${c['title']}'),
+        ]);
+    } catch (_) {
+      // A hub without v019 yet simply keeps no lines.
+    }
+    return _loadAll(hub, widget.shops, (l) async {
+      final rows = await l.supportInbox();
+      for (final m in rows) {
+        if (m['media_kind'] == null) continue;
+        final id = '${m['id']}';
+        m['bytes'] = _files[id] ??= base64Decode(await l.supportMedia(id));
+        m['seconds'] = m['media_seconds'];
+        if (m['body'] == 'رسالة صوتية' || m['body'] == 'صورة') m['body'] = '';
+      }
+      return rows;
+    });
+  }
+
+  /// Runs [op] on the shop's server, then reads the conversations again.
+  Future<bool> _onShop(HubShop s, Future<void> Function(ShopLink l) op) async {
+    if (blockedByReadOnly(context) || widget.hub == null) return false;
+    try {
+      final l = ShopLink(s, widget.hub!);
+      await l.restore();
+      await op(l);
+      if (mounted) setState(() => _f = _load());
+      return true;
+    } catch (e) {
+      if (mounted) _toast(context, shopError(e));
+      return false;
+    }
+  }
 
   /// The reply field of each conversation.
   final _replies = <String, TextEditingController>{};
@@ -296,13 +377,12 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                 ),
                 if (unread > 0)
                   PillTag('$unread جديدة', color: HubColors.danger),
-                if (_demo)
-                  IconButton(
-                    key: ValueKey('closeThread'),
-                    tooltip: 'إغلاق المحادثة',
-                    onPressed: () => _close(rows, uuid, name),
-                    icon: Icon(Icons.task_alt_rounded),
-                  ),
+                IconButton(
+                  key: ValueKey('closeThread'),
+                  tooltip: 'إغلاق المحادثة',
+                  onPressed: () => _close(s, rows, uuid, name),
+                  icon: Icon(Icons.task_alt_rounded),
+                ),
               ],
             ),
             SizedBox(height: 10),
@@ -332,7 +412,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
       color: HubColors.bg,
       borderRadius: BorderRadius.circular(26),
     );
-    if (_demo && _recording == uuid) {
+    if (_recording == uuid) {
       return Row(
         children: [
           Expanded(
@@ -343,24 +423,24 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                 children: [
                   IconButton(
                     key: ValueKey('recCancel'),
-                    onPressed: _stopRecording,
+                    onPressed: () {
+                      _stopRecording();
+                      _mic.cancel();
+                    },
                     icon: Icon(Icons.delete_outline_rounded, color: HubColors.danger),
                   ),
                   Icon(Icons.circle, size: 9, color: HubColors.danger),
                   SizedBox(width: 8),
-                  Text(_clock(_seconds)),
+                  Text(clockOf(_seconds)),
                   SizedBox(width: 14),
-                  Expanded(child: _wave(HubColors.line)),
+                  Expanded(child: Wave(HubColors.line)),
                   SizedBox(width: 16),
                 ],
               ),
             ),
           ),
           SizedBox(width: 8),
-          round('recSend', Icons.send_rounded, () {
-            _stopRecording();
-            _add(rows, uuid, name, {'media_kind': 'voice', 'seconds': _seconds < 1 ? 1 : _seconds});
-          }),
+          round('recSend', Icons.send_rounded, () => _sendVoice(s, uuid, name, rows)),
         ],
       );
     }
@@ -393,41 +473,23 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                     ),
                   ),
                 ),
-                if (_demo)
-                  IconButton(
-                    onPressed: () => _photo(rows, uuid, name),
-                    icon: Icon(Icons.photo_outlined),
-                  )
-                else
-                  SizedBox(width: 18),
+                IconButton(
+                  onPressed: () => _photo(s, rows, uuid, name),
+                  icon: Icon(Icons.photo_outlined),
+                ),
                 SizedBox(width: 4),
               ],
             ),
           ),
         ),
         SizedBox(width: 8),
-        if (_demo && text.text.trim().isEmpty)
+        if (text.text.trim().isEmpty)
           round('mic', Icons.mic_rounded, () => _record(uuid))
         else
           round('send', Icons.send_rounded, () => _reply(s, uuid, name, rows)),
       ],
     );
   }
-
-  Widget _wave(Color color) => SizedBox(
-    height: 22,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final h in const [6.0, 12.0, 9.0, 18.0, 14.0, 8.0, 20.0, 11.0, 16.0, 7.0, 13.0, 19.0, 10.0, 15.0, 8.0, 12.0])
-          Container(
-            width: 2.5,
-            height: h,
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
-          ),
-      ],
-    ),
-  );
 
   Widget _bubble(Map<String, dynamic> m) {
     final dev = m['from_developer'] == true;
@@ -461,18 +523,10 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                   child: Image.memory(m['bytes'] as Uint8List, height: 180, fit: BoxFit.cover),
                 ),
               if (m['media_kind'] == 'voice')
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: ink.withValues(alpha: .16),
-                      child: Icon(Icons.play_arrow_rounded, color: ink),
-                    ),
-                    SizedBox(width: 10),
-                    SizedBox(width: 120, child: _wave(faint)),
-                    SizedBox(width: 10),
-                    Text(_clock(m['seconds'] as int), style: TextStyle(color: ink, fontSize: 12)),
-                  ],
+                VoiceNote(
+                  bytes: m['bytes'] as Uint8List? ?? Uint8List(0),
+                  seconds: (m['seconds'] as num? ?? 0).toInt(),
+                  ink: ink,
                 ),
               if ('${m['body']}'.isNotEmpty)
                 Text('${m['body']}', style: TextStyle(color: ink, height: 1.5)),
@@ -489,8 +543,6 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     );
   }
 }
-
-String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 
 // ================================================================ devices
 
