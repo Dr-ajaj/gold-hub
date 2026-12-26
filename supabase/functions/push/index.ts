@@ -140,8 +140,9 @@ Deno.serve(async (req) => {
         : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
       // kind 'notify' = the shop's developer panel sent a message/theme/update
       // with «إشعار للموبايل» on: it carries its own title.
+      // kind 'device' = a device signed in to the shop for the first time.
       const title = toDev
-        ? `رسالة دعم · ${k.name}`
+        ? (b.kind === "device" ? `جهاز جديد · ${k.name}` : `رسالة دعم · ${k.name}`)
         : b.kind === "notify" ? (clip(b.title, 80) || String(k.name)) : "ردّ من الدعم";
       const r = await send(tokens, title, clip(b.text, 180));
       if (toDev && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;

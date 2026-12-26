@@ -69,6 +69,6 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>يستخدم التطبيق الميكروفون للرد الصوتي على رسائل الدعم.</string>
+	<string>يستخدم التطبيق الميكروفون للرد الصوتي على رسائل الدعم وللملاحظات الصوتية عن المحلات.</string>
 </dict>
 </plist>

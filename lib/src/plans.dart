@@ -9,7 +9,9 @@ import 'widgets.dart';
 
 /// One feature of the packages (the fees file, 2026-12-25).
 class PlanFeature {
-  const PlanFeature(this.key, this.title, {
+  const PlanFeature(
+    this.key,
+    this.title, {
     this.server,
     this.built = true,
     this.always = false,
@@ -649,7 +651,12 @@ class _PlanEditScreenState extends State<PlanEditScreen> {
   }
 
   Future<void> _limit(String key, String title) async {
-    final r = await askLimit(context, title, _p.limits[key], min: limitMin(key));
+    final r = await askLimit(
+      context,
+      title,
+      _p.limits[key],
+      min: limitMin(key),
+    );
     if (r == null) return;
     await _save({
       'limits': {..._p.limits, key: r.$1}..removeWhere((_, v) => v == null),
