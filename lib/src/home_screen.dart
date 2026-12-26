@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
 import 'github_usage.dart';
+import 'handoff_checks.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
 import 'hub_prefs.dart';
@@ -324,6 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
         hub: hub,
         shops: prev ? previewHandoffShops : shops,
         store: prev ? previewHandoffStore() : SupabaseHandoffStore(hub),
+        checker: prev ? null : HubHandoffChecker(hub),
       ),
       'نسخ احتياطي' => BackupScreen(
         hub: hub,

@@ -1,14 +1,24 @@
 /// «ملف تسليم محل جديد» (REFERENCE.md §23): one checklist per client that
 /// tracks each «wire» a new shop needs on top of the same app base.
 ///
-/// Pure logic, no Flutter and no server: the store is a «socket». Stage 1
-/// uses [MemoryHandoffStore] (demo mode); the server store comes later,
-/// alone, on a test server first (§23 stage 2).
+/// Pure logic, no Flutter and no server: the store is a «socket». [MemoryHandoffStore]
+/// is the demo mode; the automatic wires are checked in `handoff_checks.dart`.
+/// Every new step a shop needs is added here (and to a hub migration).
 library;
 
 /// One wire of §23 that a new shop needs.
 class HandoffWire {
-  const HandoffWire(this.id, this.title, this.hint);
+  const HandoffWire(
+    this.id,
+    this.title,
+    this.hint, {
+    this.group = '',
+    this.auto = false,
+  });
+  final String group;
+
+  /// Checked by the hub itself, not ticked by hand.
+  final bool auto;
   final String id;
   final String title;
 
@@ -16,48 +26,150 @@ class HandoffWire {
   final String hint;
 }
 
-/// The wires, in the order they are done (§23).
+/// The wires, in the order they are done (§23, §56).
 const handoffWires = <HandoffWire>[
   HandoffWire(
     'folder',
     'مجلد المحل',
-    'ملف المحل بالتطبيق: الاسم، الألوان، اللوغو، الأيقونة',
+    'الاسم والشعار والألوان والأيقونة',
+    group: 'التجهيز',
   ),
   HandoffWire(
     'server',
-    'سيرفر Supabase خاص',
-    'مشروع على إيميل المحل نفسه، وكل ترقيات الجداول مطبّقة',
+    'سيرفر المحل',
+    'السيرفر يردّ',
+    group: 'التجهيز',
+    auto: true,
+  ),
+  HandoffWire(
+    'server_version',
+    'ترقيات السيرفر',
+    'كلها مطبّقة',
+    group: 'التجهيز',
+    auto: true,
   ),
   HandoffWire(
     'dev_email',
-    'إيميل المطوّر',
-    'إيميل المطوّر مضاف بجدول developers بسيرفر المحل',
+    'اتصال القاعدة بالمحل',
+    'حساب المطوّر يدخل',
+    group: 'التجهيز',
+    auto: true,
+  ),
+  HandoffWire(
+    'email_sender',
+    'خدمة الإيميل',
+    'المرسل المجاني مربوط',
+    group: 'التجهيز',
+  ),
+  HandoffWire(
+    'second_code',
+    'رمز الدخول الثاني',
+    'مفعّل على موبايلين',
+    group: 'التجهيز',
+    auto: true,
+  ),
+  HandoffWire(
+    'owner',
+    'حساب صاحب المحل',
+    'مضاف ودخل التطبيق',
+    group: 'المالك والاشتراك',
+    auto: true,
+  ),
+  HandoffWire(
+    'profile',
+    'بيانات المحل',
+    'الهاتف والعنوان',
+    group: 'المالك والاشتراك',
+    auto: true,
+  ),
+  HandoffWire(
+    'plan',
+    'الباقة والترخيص',
+    'محددة وسارية',
+    group: 'المالك والاشتراك',
+    auto: true,
+  ),
+  HandoffWire(
+    'contract',
+    'العقد والدفعة',
+    'مسجّلان',
+    group: 'المالك والاشتراك',
+    auto: true,
+  ),
+  HandoffWire(
+    'features',
+    'أقسام الباقة',
+    'مطابقة لما هو مفعّل',
+    group: 'المالك والاشتراك',
+    auto: true,
+  ),
+  HandoffWire(
+    'pieces',
+    'المعروضات والقطع',
+    'أُدخلت وراجعها المالك',
+    group: 'المالك والاشتراك',
   ),
   HandoffWire(
     'site',
-    'مسار الموقع',
-    'مجلد المحل بالموقع: صفحة التنزيل ونسخة الويب',
-  ),
-  HandoffWire(
-    'firebase',
-    'تطبيق Firebase',
-    'تطبيق ويب للمحل بمشروع Firebase، والإشعارات مربوطة بالقاعدة',
+    'صفحة المحل ونسخة الويب',
+    'منشورتان',
+    group: 'النسخة',
+    auto: true,
   ),
   HandoffWire(
     'android_key',
     'مفتاح توقيع أندرويد',
-    'مفتاح خاص بالمحل محفوظ كسر (لا في الكود)، وهو نفسه لكل إصدار',
+    'محفوظ كسرّ',
+    group: 'النسخة',
   ),
   HandoffWire(
     'first_release',
-    'أول نسخة للمحل',
-    'بُني التطبيق ونُزّل عند صاحب المحل وفُتح معه',
+    'أول دخول من جهاز المحل',
+    'ظهر جهاز للمحل',
+    group: 'النسخة',
+    auto: true,
+  ),
+  HandoffWire(
+    'firebase',
+    'الإشعارات',
+    'مربوطة بالقاعدة',
+    group: 'النسخة',
+    auto: true,
+  ),
+  HandoffWire(
+    'devices',
+    'حماية الأجهزة',
+    'الأعداد مضبوطة',
+    group: 'النسخة',
+    auto: true,
+  ),
+  HandoffWire(
+    'trial_data',
+    'مسح بيانات التجربة',
+    'لا مبيعات ولا حسابات تجريبية',
+    group: 'التسليم',
+  ),
+  HandoffWire(
+    'backup',
+    'نسخة احتياطية من الإعدادات',
+    'محفوظة بالقاعدة',
+    group: 'التسليم',
+    auto: true,
   ),
   HandoffWire(
     'ownership',
-    'تسليم ملكية السيرفر',
-    'أصبح مشروع Supabase باسم صاحب المحل، ويدخل المطوّر ببريده فقط',
+    'نقل السيرفر لحساب المالك',
+    'تم النقل',
+    group: 'التسليم',
   ),
+  HandoffWire(
+    'dev_access',
+    'بقاء المطوّر والقفل',
+    'الفحص الدوري ناجح',
+    group: 'التسليم',
+    auto: true,
+  ),
+  HandoffWire('lock_test', 'تجربة القفل', 'جُرّبت فعلياً', group: 'التسليم'),
 ];
 
 /// The saved state of one wire for one shop.

@@ -882,8 +882,8 @@ List<WnServer> previewWhatsNewServers() => [
 // «ملف تسليم محل جديد» demo: Dar Dahab has every wire; a made-up new shop
 // is half way.
 final previewHandoffShops = [
+  HubShop('gold_riyadh', 'المحل الأول', 'SA', '', ''),
   HubShop('dar_dahab', 'دار دهب', 'SY', '', ''),
-  HubShop('gold_riyadh', 'محل تجربة', 'SA', '', ''),
 ];
 
 MemoryHandoffStore previewHandoffStore() {
@@ -892,10 +892,16 @@ MemoryHandoffStore previewHandoffStore() {
   for (final w in handoffWires) {
     dd = dd.toggle(w.id, at);
   }
-  final demo = HandoffFile('gold_riyadh')
-      .toggle('folder', at)
-      .toggle('server', at)
-      .setNote('dev_email', 'بانتظار صاحب المحل يأكد الإيميل', at);
+  var demo = HandoffFile('gold_riyadh');
+  for (final id in [
+    'folder', 'server', 'server_version', 'dev_email', 'owner', 'plan',
+    'features', 'site',
+  ]) {
+    demo = demo.toggle(id, at);
+  }
+  demo = demo
+      .setNote('server_version', 'النسخة ١٧٢', at)
+      .setNote('second_code', 'موبايل واحد من ٢', at);
   return MemoryHandoffStore({'dar_dahab': dd, 'gold_riyadh': demo});
 }
 
