@@ -1,3 +1,6 @@
+import 'package:file_selector/file_selector.dart';
+import 'dart:typed_data';
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -78,8 +81,105 @@ int supportUnread(List<Map<String, dynamic>> rows) => rows
 class _SupportInboxState extends State<SupportInboxScreen> {
   late Future<List<ServerRows>> _f = _load();
 
+  // Voice, pictures and closing are the demo stage (no server yet), so they
+  // show on sample data only; live servers keep text replies.
+  bool get _demo => widget.preview != null;
+  late final _sample = [
+    for (final srv in widget.preview ?? const <ServerRows>[])
+      ServerRows(srv.shop, [...srv.rows], note: srv.note),
+  ];
+
+  /// What stays of a closed conversation: one line.
+  final _closed = <({String shop, DateTime at, String title})>[];
+
+  /// The conversation being recorded in, and for how long.
+  String? _recording;
+  Timer? _tick;
+  int _seconds = 0;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  void _add(List<Map<String, dynamic>> rows, String uuid, String name, Map<String, dynamic> m) =>
+      setState(
+        () => rows.add({
+          'shop_id': uuid,
+          'shop_name': name,
+          'from_developer': true,
+          'body': '',
+          'created_at': DateTime.now().toIso8601String(),
+          ...m,
+        }),
+      );
+
+  void _record(String uuid) {
+    _tick?.cancel();
+    _tick = Timer.periodic(Duration(seconds: 1), (_) => setState(() => _seconds++));
+    setState(() {
+      _recording = uuid;
+      _seconds = 0;
+    });
+  }
+
+  void _stopRecording() {
+    _tick?.cancel();
+    setState(() => _recording = null);
+  }
+
+  Future<void> _photo(List<Map<String, dynamic>> rows, String uuid, String name) async {
+    final f = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'صور', extensions: ['jpg', 'jpeg', 'png', 'webp']),
+      ],
+    );
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (mounted) _add(rows, uuid, name, {'media_kind': 'image', 'bytes': bytes});
+  }
+
+  Future<void> _close(List<Map<String, dynamic>> rows, String uuid, String name) async {
+    final title = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('إغلاق المحادثة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('تُحذف الرسائل والصور والتسجيلات من الطرفين، ولا يمكن استرجاعها.'),
+            SizedBox(height: 12),
+            TextField(
+              key: ValueKey('closeTitle'),
+              controller: title,
+              decoration: InputDecoration(labelText: 'عنوان المشكلة (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('تراجع')),
+          FilledButton(
+            key: ValueKey('closeConfirm'),
+            style: FilledButton.styleFrom(minimumSize: Size(120, 44)),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('إغلاق وحذف'),
+          ),
+        ],
+      ),
+    );
+    final text = title.text.trim();
+    if (ok != true || !mounted) return;
+    setState(() {
+      rows.removeWhere((m) => '${m['shop_id']}' == uuid);
+      _closed.insert(0, (shop: name, at: DateTime.now(), title: text));
+    });
+  }
+
   Future<List<ServerRows>> _load() => widget.preview != null
-      ? Future.value(widget.preview)
+      ? Future.value(_sample)
       : _loadAll(widget.hub!, widget.shops, (l) => l.supportInbox());
 
   Future<void> _reply(HubShop s, String shopUuid, String name) async {
@@ -124,8 +224,16 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           }
           if (byShop.isEmpty) out.add(_note(srv.shop.name, 'لا توجد رسائل'));
           for (final e in byShop.entries) {
-            out.add(_thread(srv.shop, e.key, e.value));
+            out.add(_thread(srv.shop, e.key, e.value, srv.rows));
           }
+        }
+        for (final c in _closed) {
+          out.add(
+            _note(
+              c.shop,
+              ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.title.isNotEmpty) c.title].join(' · '),
+            ),
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,7 +257,12 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     ),
   );
 
-  Widget _thread(HubShop s, String uuid, List<Map<String, dynamic>> msgs) {
+  Widget _thread(
+    HubShop s,
+    String uuid,
+    List<Map<String, dynamic>> msgs,
+    List<Map<String, dynamic>> rows,
+  ) {
     final name = '${msgs.first['shop_name'] ?? s.name}';
     final unread = supportUnread(msgs);
     final last = msgs.length > 8 ? msgs.sublist(msgs.length - 8) : msgs;
@@ -174,15 +287,57 @@ class _SupportInboxState extends State<SupportInboxScreen> {
             SizedBox(height: 10),
             for (final m in last) _bubble(m),
             SizedBox(height: 6),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
-                onPressed: () => _reply(s, uuid, name),
-                icon: Icon(Icons.reply),
-                label: Text('رد'),
+            if (_demo && _recording == uuid)
+              Row(
+                children: [
+                  IconButton(
+                    key: ValueKey('recCancel'),
+                    onPressed: _stopRecording,
+                    icon: Icon(Icons.delete_outline, color: HubColors.danger),
+                  ),
+                  Icon(Icons.circle, size: 10, color: HubColors.danger),
+                  SizedBox(width: 6),
+                  Text(_clock(_seconds)),
+                  Spacer(),
+                  FilledButton(
+                    key: ValueKey('recSend'),
+                    style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
+                    onPressed: () {
+                      _stopRecording();
+                      _add(rows, uuid, name, {'media_kind': 'voice', 'seconds': _seconds < 1 ? 1 : _seconds});
+                    },
+                    child: Text('إرسال'),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  if (_demo) ...[
+                    IconButton(
+                      key: ValueKey('mic'),
+                      onPressed: () => _record(uuid),
+                      icon: Icon(Icons.mic_none_rounded),
+                    ),
+                    IconButton(
+                      onPressed: () => _photo(rows, uuid, name),
+                      icon: Icon(Icons.add_photo_alternate_outlined),
+                    ),
+                    TextButton(
+                      key: ValueKey('closeThread'),
+                      onPressed: () => _close(rows, uuid, name),
+                      child: Text('إغلاق'),
+                    ),
+                  ],
+                  Spacer(),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: Size(130, 46)),
+                    onPressed: () => _reply(s, uuid, name),
+                    icon: Icon(Icons.reply),
+                    label: Text('رد'),
+                  ),
+                ],
               ),
-            ),
           ],
         ),
       ),
@@ -218,7 +373,23 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                 color: HubColors.label,
               ),
             ),
-            Text('${m['body']}'),
+            if (m['media_kind'] == 'image')
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(m['bytes'] as Uint8List, width: 180, fit: BoxFit.cover),
+              ),
+            if (m['media_kind'] == 'voice')
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.play_arrow_rounded),
+                  SizedBox(width: 4),
+                  Container(width: 110, height: 3, color: HubColors.line),
+                  SizedBox(width: 8),
+                  muted(_clock(m['seconds'] as int)),
+                ],
+              ),
+            if ('${m['body']}'.isNotEmpty) Text('${m['body']}'),
             SizedBox(height: 3),
             muted(fmtDate(m['created_at'])),
           ],
@@ -227,6 +398,8 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     );
   }
 }
+
+String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 
 // ================================================================ devices
 
