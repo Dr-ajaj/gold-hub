@@ -4,8 +4,10 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
+  audioplayers_windows
   firebase_core
   local_auth_windows
+  record_windows
   url_launcher_windows
 )
 

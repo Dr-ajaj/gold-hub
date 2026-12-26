@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart';
+import 'export/save_file.dart';
 import 'github_usage.dart';
 import 'handoff_checks.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
+import 'home/renew.dart';
+import 'home/widgets.dart';
 import 'hub_prefs.dart';
+import 'insights.dart';
 import 'plans.dart';
 import 'preview_data.dart';
 import 'push.dart';
@@ -16,6 +22,7 @@ import 'shell/nav.dart';
 import 'shell/overview.dart';
 import 'shell/sections.dart';
 import 'shell/ui.dart';
+import 'shop/shop_ui.dart' show ovalInput;
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'shop_tools_tab.dart';
@@ -28,6 +35,8 @@ import 'tool_screens_5.dart';
 import 'update/update_banner.dart';
 import 'whats_new.dart';
 import 'widgets.dart';
+
+part 'home/extras.dart';
 
 /// The hub as a dense admin dashboard (approved preview «hub-simple»,
 /// 2026-12-15): 4 pages (الرئيسية، المحلات، الرسائل، الإعدادات) in a compact
@@ -75,6 +84,22 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Country shown on the shops page (null = all of them).
   String? _country;
 
+  /// Home extras: today's changes, month payments, my tasks, shops search.
+  List<Map<String, dynamic>>? _today = const [];
+  List<Map<String, dynamic>>? _payments;
+  Map<String, double> _rates = const {};
+  List<HubTask> _tasks = [];
+  Map<String, DateTime> _backups = const {};
+  bool _searching = false;
+  String _query = '';
+  late final Future<String> _version = PackageInfo.fromPlatform().then(
+    (i) => i.version,
+  );
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
   /// Older 8-tab index to open the shop page on (see `shopTabFor`).
   int _shopTab = 0;
 
@@ -83,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hub == null) {
       _audit = previewAudit;
       _readOverview(widget.preview);
+      _readExtras();
       return widget.preview;
     }
     await HubPrefs.refresh(hub);
@@ -100,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final shops = [for (final r in rows) HubShop.fromRow(r)];
     autoBackup(hub, shops); // daily, quiet, never blocks the screen
     _readOverview(shops);
+    _readExtras();
     return shops;
   }
 
@@ -885,7 +912,18 @@ class _HomeScreenState extends State<HomeScreen> {
             dot: _alertColor(a.$1),
             title: a.$2,
             sub: a.$3,
-            end: [ActText(a.$4, onTap: a.$5)],
+            end: [
+              if (a.$4 == 'سجّل دفعة')
+                if (_reminder(shops, a.$2) case final link?) ...[
+                  ActText(
+                    'واتساب',
+                    onTap: () =>
+                        launchUrl(link, mode: LaunchMode.externalApplication),
+                  ),
+                  SizedBox(width: 12),
+                ],
+              ActText(a.$4, onTap: a.$5),
+            ],
           ),
       ],
     );
@@ -929,7 +967,49 @@ class _HomeScreenState extends State<HomeScreen> {
         dayAr(now),
         at == null ? 'جارٍ قراءة المحلات…' : 'آخر تحديث ${hm(at)}',
       ].join(' · '),
+      end: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CalendarButton(
+            key: ValueKey('calendar'),
+            count:
+                (_today?.length ?? 0) +
+                _tasks
+                    .where((t) => !t.done && t.day.compareTo(_isoDay(now)) <= 0)
+                    .length,
+            onTap: () => _calendar(shops),
+          ),
+          SizedBox(width: 10),
+          HomeClock(),
+        ],
+      ),
     );
+    final server = ServerLine(
+      key: ValueKey('serverLine'),
+      ok: _overview == null || _today != null,
+    );
+    final stop = HubPrefs.admin
+        ? Padding(
+            padding: EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                OutlinePill(
+                  'تجديد اشتراك',
+                  key: ValueKey('renew'),
+                  small: true,
+                  onPressed: () => _renewSheet(shops),
+                ),
+                SizedBox(width: 8),
+                OutlinePill(
+                  'إيقاف طارئ',
+                  key: ValueKey('emergency'),
+                  small: true,
+                  onPressed: () => _emergency(shops),
+                ),
+              ],
+            ),
+          )
+        : SizedBox.shrink();
     final kpis = KpiGrid(_kpis(shops), onTap: (i) => _kpiDetails(i, shops));
     return _pageList(
       wide,
@@ -940,6 +1020,7 @@ class _HomeScreenState extends State<HomeScreen> {
         UpdateBanner(),
         if (HubPrefs.readOnly && HubPrefs.admin) _readOnlyBanner(),
         head,
+        server,
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -947,14 +1028,19 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [kpis, _attention(shops)],
+                  children: [
+                    kpis,
+                    _attention(shops),
+                    if (HubPrefs.admin) _income(),
+                    stop,
+                  ],
                 ),
               ),
               SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [_shopsSec(shops), _recent(shops)],
+                  children: [_health(shops), _shopsSec(shops), _recent(shops)],
                 ),
               ),
             ],
@@ -962,8 +1048,11 @@ class _HomeScreenState extends State<HomeScreen> {
         else ...[
           kpis,
           _attention(shops),
+          _health(shops),
+          if (HubPrefs.admin) _income(),
           _shopsSec(shops),
           _recent(shops),
+          stop,
         ],
       ],
     );
@@ -1003,6 +1092,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _shopsHeadEnd(List<HubShop> shops) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
+      IconButton(
+        key: ValueKey('search'),
+        tooltip: 'بحث',
+        visualDensity: VisualDensity.compact,
+        icon: Icon(_searching ? Icons.close : Icons.search, size: 21),
+        onPressed: () => setState(() {
+          _searching = !_searching;
+          _query = '';
+        }),
+      ),
       OutlinePill(
         'ملف التسليم',
         key: ValueKey('handoff'),
@@ -1012,6 +1111,17 @@ class _HomeScreenState extends State<HomeScreen> {
       SizedBox(width: 8),
       _newShopButton(),
     ],
+  );
+
+  Widget _searchField() => Padding(
+    padding: EdgeInsets.only(bottom: 10),
+    child: TextField(
+      key: ValueKey('searchField'),
+      autofocus: true,
+      style: TextStyle(fontSize: 13),
+      decoration: ovalInput('اسم المحل'),
+      onChanged: (v) => setState(() => _query = v),
+    ),
   );
 
   /// «الكل، السعودية، سوريا» with the number of shops in each.
@@ -1056,6 +1166,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (s != null) return _shopPage(s, wide: false);
       return _pageList(wide, key: ValueKey('page_shops'), onRefresh: _refresh, [
         PageHead('المحلات', meta: _shopsMeta(shops), end: _shopsHeadEnd(all)),
+        if (_searching) ...[_searchField(), ..._searchResults(all)],
         _countryBar(all),
         ..._shopsByCountry(shops),
       ]);
@@ -1080,6 +1191,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     meta: _shopsMeta(shops),
                     end: _shopsHeadEnd(all),
                   ),
+                  if (_searching) ...[_searchField(), ..._searchResults(all)],
                   _countryBar(all),
                   ..._shopsByCountry(shops, compact: true, selected: sel),
                 ],
@@ -1344,6 +1456,15 @@ class _HomeScreenState extends State<HomeScreen> {
       Sec(
         title: 'الإصدارات',
         children: [
+          DRow(
+            title: 'قاعدة البيانات',
+            end: [
+              FutureBuilder<String>(
+                future: _version,
+                builder: (c, v) => EndNote(v.data ?? '—'),
+              ),
+            ],
+          ),
           DRow(
             title: 'تطبيق المحلات',
             sub: [

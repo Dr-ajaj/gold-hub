@@ -1,0 +1,90 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_hub/src/home/renew.dart';
+import 'package:gold_hub/src/shop/records_tabs.dart';
+import 'package:gold_hub/src/home_screen.dart';
+import 'package:gold_hub/src/shop_link.dart';
+import 'package:gold_hub/src/theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  final shops = [
+    HubShop('dar_dahab', 'دار دهب', 'SY', '', '', city: 'دمشق'),
+    HubShop('test_shop', 'محل تجريبي', 'SA', '', '', city: 'الرياض'),
+  ];
+
+  Future<void> open(WidgetTester t, int section) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: hubTheme(),
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: HomeScreen(
+          hub: null,
+          preview: shops,
+          onSignOut: () {},
+          initialSection: section,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('home shows the server line, health, income and stop', (t) async {
+    await open(t, 0);
+    for (final k in ['serverLine', 'health', 'income', 'emergency']) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+    }
+    await t.tap(find.byKey(const ValueKey('calendar')));
+    await t.pumpAndSettle();
+    expect(find.text('تعديلات اليوم'), findsOneWidget);
+    expect(find.text('المواعيد القادمة'), findsOneWidget);
+  });
+
+  test('renewal adds one year from the later date', () {
+    final today = DateTime(2027, 1, 10);
+    expect(renewedUntil(DateTime(2027, 3, 1), today), DateTime(2028, 3, 1));
+    expect(renewedUntil(DateTime(2026, 3, 1), today), DateTime(2028, 1, 10));
+    expect(renewedUntil(null, today), DateTime(2028, 1, 10));
+  });
+
+  test('WhatsApp reminder uses the country code', () {
+    final sa = whatsappReminder('0500 000 000', 'SA', 'محل', '10-01-2027');
+    expect(sa!.path, '/966500000000');
+    final sy = whatsappReminder('+963 900 000 000', 'SY', 'محل', '-');
+    expect(sy!.path, '/963900000000');
+    expect(whatsappReminder('', 'SY', 'محل', '-'), isNull);
+  });
+
+  test('receipt lines of a payment', () {
+    final l = receiptLines('محل', {
+      'id': 7,
+      'amount': 50,
+      'currency': 'USD',
+      'paid_on': '2027-01-05',
+      'period_note': '',
+    });
+    expect(l.first, ('رقم الوصل', '7'));
+    expect(l.length, 4);
+  });
+
+  testWidgets('receipt is a PDF', (t) async {
+    final bytes = await t.runAsync(() => receiptPdf([('المحل', 'تجريبي')]));
+    expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
+  });
+
+  testWidgets('shops search finds a shop by city', (t) async {
+    await open(t, 1);
+    await t.tap(find.byKey(const ValueKey('search')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('searchField')), 'الرياض');
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('found_test_shop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('found_dar_dahab')), findsNothing);
+  });
+}
