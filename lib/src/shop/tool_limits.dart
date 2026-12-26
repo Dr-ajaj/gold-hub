@@ -1,3 +1,5 @@
+import '../discard_guard.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,6 +62,8 @@ Future<ToolLimits?> toolLimitsSheet(
   String title,
   ToolLimits current,
 ) => showModalBottomSheet<ToolLimits>(
+  // A drag would skip the «تجاهل التغييرات؟» question.
+  enableDrag: false,
   context: context,
   isScrollControlled: true,
   backgroundColor: HubColors.card,
@@ -67,7 +71,7 @@ Future<ToolLimits?> toolLimitsSheet(
     borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     side: BorderSide(color: HubColors.edge),
   ),
-  builder: (_) => _LimitsSheet(tool, title, current),
+  builder: (_) => DiscardGuard(child: _LimitsSheet(tool, title, current)),
 );
 
 class _LimitsSheet extends StatefulWidget {

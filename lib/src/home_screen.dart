@@ -124,14 +124,55 @@ class _HomeScreenState extends State<HomeScreen> {
     await _shops;
   }
 
-  void _open(Widget w) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-
-  void _go(int page) => setState(() {
-    if (page == pageShops && _page == pageShops) _shop = null;
-    _page = page;
-    _lastPage = page;
+  /// Screens open above a section, on their own navigator so the section
+  /// bar stays visible and can take the user back.
+  final _nav = GlobalKey<NavigatorState>();
+  late final _depth = _Depth(() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final deep = _nav.currentState?.canPop() ?? false;
+      if (mounted && deep != _deep) setState(() => _deep = deep);
+    });
   });
+  bool _deep = false;
+  bool _wide = false;
+
+  void _open(Widget w) =>
+      _nav.currentState?.push(MaterialPageRoute(builder: (_) => w));
+
+  /// Arabic: a page came in from the left, so it goes back with a swipe to
+  /// the left; the next section sits on the left, so a swipe to the right.
+  void _swipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 300) return;
+    final forward =
+        (v > 0) == (Directionality.of(context) == TextDirection.rtl);
+    final nav = _nav.currentState;
+    if (nav?.canPop() ?? false) {
+      if (!forward) nav!.maybePop();
+    } else if (!_wide && _page == pageShops && _shop != null) {
+      if (!forward) setState(() => _shop = null);
+    } else {
+      final next = _page + (forward ? 1 : -1);
+      if (next >= 0 && next < hubPages.length) _go(next);
+    }
+  }
+
+  void _go(int page) {
+    final nav = _nav.currentState;
+    if (nav?.canPop() ?? false) {
+      // The open section tapped again: one step back.
+      if (page == _page) {
+        nav!.maybePop();
+        return;
+      }
+      nav!.popUntil((r) => r.isFirst);
+    }
+    setState(() {
+      if (page == pageShops && _page == pageShops) _shop = null;
+      _page = page;
+      _lastPage = page;
+    });
+  }
 
   /// Opens a shop's page inside the shops page (tab: older 8-tab index).
   void _openShop(HubShop s, [int tab = 0]) => setState(() {
@@ -150,7 +191,9 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final c in hubCurrencies)
             ListTile(
               leading: Icon(
-                c.$1 == HubPrefs.currency ? Icons.radio_button_checked : Icons.radio_button_off,
+                c.$1 == HubPrefs.currency
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
               ),
               title: Text(c.$2),
               trailing: Text(c.$3),
@@ -378,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'بصمة و PIN' => HubSettingsScreen(
         hub: hub,
         onTheme: () {
-          if (!inPlace) Navigator.of(context).popUntil((r) => r.isFirst);
+          if (!inPlace) _nav.currentState?.popUntil((r) => r.isFirst);
           widget.onTheme?.call();
         },
       ),
@@ -1221,7 +1264,7 @@ class _HomeScreenState extends State<HomeScreen> {
       HubSettingsScreen(
         hub: widget.hub,
         onTheme: () {
-          Navigator.of(context).popUntil((r) => r.isFirst);
+          _nav.currentState?.popUntil((r) => r.isFirst);
           widget.onTheme?.call();
         },
       ),
@@ -1274,7 +1317,9 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'العملة',
             sub: 'لعرض مجاميع الدفعات (حسب أسعار الصرف)',
             onTap: _pickCurrency,
-            end: [ActText(hubCurrencyName(HubPrefs.currency), onTap: _pickCurrency)],
+            end: [
+              ActText(hubCurrencyName(HubPrefs.currency), onTap: _pickCurrency),
+            ],
           ),
           DRow(
             title: 'الشكل',
@@ -1300,10 +1345,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'الباقات',
             onTap: () => _open(PlansScreen(hub: widget.hub)),
             end: [
-              ActText(
-                'افتح',
-                onTap: () => _open(PlansScreen(hub: widget.hub)),
-              ),
+              ActText('افتح', onTap: () => _open(PlansScreen(hub: widget.hub))),
             ],
           ),
         ],
@@ -1402,15 +1444,36 @@ class _HomeScreenState extends State<HomeScreen> {
     _ => _home(shops, wide),
   };
 
+  /// The section pages, with opened screens stacked above them.
+  Widget _navigator(Widget root) => GestureDetector(
+    key: ValueKey('hubSwipe'),
+    onHorizontalDragEnd: _swipe,
+    child: Navigator(
+      key: _nav,
+      observers: [_depth],
+      pages: [
+        MaterialPage(
+          key: ValueKey('hubRoot'),
+          child: Material(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: root,
+          ),
+        ),
+      ],
+      onDidRemovePage: (_) {},
+    ),
+  );
+
   Widget _loaded(List<HubShop> shops) => LayoutBuilder(
     builder: (context, c) {
       final wide = hubWide(context, c.maxWidth);
+      _wide = wide;
       if (wide) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SideRail(index: _page, onTap: _go, badges: _badges),
-            Expanded(child: SafeArea(child: _pageFor(shops, true))),
+            Expanded(child: _navigator(SafeArea(child: _pageFor(shops, true)))),
           ],
         );
       }
@@ -1418,7 +1481,15 @@ class _HomeScreenState extends State<HomeScreen> {
       return Stack(
         children: [
           Positioned.fill(
-            child: SafeArea(bottom: false, child: _pageFor(shops, false)),
+            // Opened screens stop above the bar.
+            bottom: _deep ? 19 + 54 + 8 + bottom : 0,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: _deep,
+              child: _navigator(
+                SafeArea(bottom: false, child: _pageFor(shops, false)),
+              ),
+            ),
           ),
           Positioned(
             left: 0,
@@ -1436,9 +1507,15 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _shop == null || _page != pageShops,
+      canPop: !_deep && (_shop == null || _page != pageShops),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _shop = null);
+        if (didPop) return;
+        final nav = _nav.currentState;
+        if (nav?.canPop() ?? false) {
+          nav!.maybePop();
+        } else {
+          setState(() => _shop = null);
+        }
       },
       child: Scaffold(
         body: FutureBuilder<List<HubShop>>(
@@ -1472,4 +1549,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _Depth extends NavigatorObserver {
+  _Depth(this.changed);
+  final VoidCallback changed;
+  @override
+  void didPush(Route route, Route? previousRoute) => changed();
+  @override
+  void didPop(Route route, Route? previousRoute) => changed();
+  @override
+  void didRemove(Route route, Route? previousRoute) => changed();
 }
