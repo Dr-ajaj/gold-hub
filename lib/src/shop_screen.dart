@@ -17,6 +17,7 @@ import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
+import 'shop/records_tabs.dart';
 import 'whats_new.dart';
 import 'widgets.dart';
 
@@ -34,6 +35,8 @@ const shopMoreSections = [
   'ملاحظة داخلية',
   'الثيم',
   'ما الجديد',
+  'الوصولات',
+  'الزيارات',
 ];
 
 /// The tab (and the open «أكتر» section) for an index of the older 8-tab
@@ -243,10 +246,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   /// Payment type of the shop (hub `billing.kind`, v009): permanent or
   /// monthly (2026-12-25); an older «yearly» still shows its name.
-  static const payKinds = [
-    ('once', 'دائم'),
-    ('monthly', 'اشتراك شهري'),
-  ];
+  static const payKinds = [('once', 'دائم'), ('monthly', 'اشتراك شهري')];
 
   static String? payKindName(Object? k) => k == 'yearly'
       ? 'اشتراك سنوي'
@@ -452,12 +452,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Future<void> _packageLimit(String key, String title) async {
     final p = _pkg!;
-    final r = await askLimit(
-      context,
-      title,
-      p.limits[key],
-      min: limitMin(key),
-    );
+    final r = await askLimit(context, title, p.limits[key], min: limitMin(key));
     if (r == null) return;
     final limits = {...p.limits}..remove(key);
     if (r.$1 != null) limits[key] = r.$1!;
@@ -988,53 +983,53 @@ class _ShopScreenState extends State<ShopScreen> {
     if (plan != 'trial') {
       return _write((k) => k.setPlan(_shopId, plan), 'حُفظت الخطة');
     }
-      // «تجربة»: everything open for 7 days, then the license date locks it.
-      const n = ShopToolsTab.trialDays;
-      final now = DateTime.now();
-      final until = dayOf(
-        DateTime(now.year, now.month, now.day + n).toIso8601String(),
-      );
-      if (!await confirmDialog(
-        context,
-        'تجربة $n أيام',
-        'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
-            'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
-      )) {
-        return;
-      }
-      await _write((k) async {
-        if (_pkg != null) {
-          // The trial opens everything: drop the package and its switches.
-          await widget.hub!
-              .from('shop_plans')
-              .delete()
-              .eq('shop_id', widget.shop.id);
-          for (final f in (_features?['features'] as List? ?? const [])) {
-            if ((f as Map)['state'] != 'auto') {
-              await k.setFeature(_shopId, f['key'] as String, 'auto');
-            }
-            if (((f['limits'] as Map?)?['values'] as Map? ?? const {})
-                .isNotEmpty) {
-              await k.setFeatureLimits(
-                _shopId,
-                f['key'] as String,
-                null,
-                const {},
-              );
-            }
+    // «تجربة»: everything open for 7 days, then the license date locks it.
+    const n = ShopToolsTab.trialDays;
+    final now = DateTime.now();
+    final until = dayOf(
+      DateTime(now.year, now.month, now.day + n).toIso8601String(),
+    );
+    if (!await confirmDialog(
+      context,
+      'تجربة $n أيام',
+      'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
+          'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
+    )) {
+      return;
+    }
+    await _write((k) async {
+      if (_pkg != null) {
+        // The trial opens everything: drop the package and its switches.
+        await widget.hub!
+            .from('shop_plans')
+            .delete()
+            .eq('shop_id', widget.shop.id);
+        for (final f in (_features?['features'] as List? ?? const [])) {
+          if ((f as Map)['state'] != 'auto') {
+            await k.setFeature(_shopId, f['key'] as String, 'auto');
           }
-          await k.setStaffLimit(_shopId, null);
-          _pkg = null;
+          if (((f['limits'] as Map?)?['values'] as Map? ?? const {})
+              .isNotEmpty) {
+            await k.setFeatureLimits(
+              _shopId,
+              f['key'] as String,
+              null,
+              const {},
+            );
+          }
         }
-        await k.setPlan(_shopId, 'trial');
-        await k.setLicense(
-          _shopId,
-          type: 'until',
-          until: until,
-          active: true,
-          note: 'تجربة $n أيام',
-        );
-      }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
+        await k.setStaffLimit(_shopId, null);
+        _pkg = null;
+      }
+      await k.setPlan(_shopId, 'trial');
+      await k.setLicense(
+        _shopId,
+        type: 'until',
+        until: until,
+        active: true,
+        note: 'تجربة $n أيام',
+      );
+    }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
   }
 
   List<Widget> _subscriptionTab() {
@@ -1547,6 +1542,8 @@ class _ShopScreenState extends State<ShopScreen> {
               preview: _preview ? previewWhatsNew : null,
             ),
           ),
+          fold(9, ShopReceiptsTab(shop: widget.shop, hub: widget.hub)),
+          fold(10, ShopVisitsTab(shop: widget.shop, hub: widget.hub)),
         ],
       ),
       Sec(

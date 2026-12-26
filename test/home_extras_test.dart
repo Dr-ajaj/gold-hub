@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/home/renew.dart';
+import 'package:gold_hub/src/shop/records_tabs.dart';
 import 'package:gold_hub/src/home_screen.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/theme.dart';
@@ -58,6 +59,18 @@ void main() {
     final sy = whatsappReminder('+963 900 000 000', 'SY', 'محل', '-');
     expect(sy!.path, '/963900000000');
     expect(whatsappReminder('', 'SY', 'محل', '-'), isNull);
+  });
+
+  test('receipt lines of a payment', () {
+    final l = receiptLines('محل', {
+      'id': 7,
+      'amount': 50,
+      'currency': 'USD',
+      'paid_on': '2027-01-05',
+      'period_note': '',
+    });
+    expect(l.first, ('رقم الوصل', '7'));
+    expect(l.length, 4);
   });
 
   testWidgets('receipt is a PDF', (t) async {
