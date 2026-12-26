@@ -563,6 +563,8 @@ class AuditScreen extends StatefulWidget {
 String auditActionAr(Object? a) => switch (a) {
   'connect' => 'اتصال بالسيرفر',
   'set_license' => 'تعديل الترخيص',
+  'records_clean' => 'تنظيف السجلات',
+  'shop_export' => 'نسخة كاملة من المحل',
   'set_pause' => 'إيقاف/تشغيل',
   'set_owner_message' => 'رسالة للمالك',
   'set_lock_grace' => 'مهلة',

@@ -16,6 +16,7 @@ import 'shell/nav.dart';
 import 'shell/overview.dart';
 import 'shell/sections.dart';
 import 'shell/ui.dart';
+import 'server_care.dart';
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'shop_tools_tab.dart';
