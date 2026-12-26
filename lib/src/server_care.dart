@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'finger_pager.dart';
 import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'shell/ui.dart' show MiniSwitch, SegBar;
@@ -250,6 +251,7 @@ class _ServerHealthState extends State<ServerHealthScreen> {
           );
         }
         int n(String c) => all.where((x) => x.shop.country == c).length;
+        const codes = ['', 'SY', 'SA'];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -269,35 +271,49 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                 ),
               ),
             ),
-            for (final x in all)
-              if (_country.isEmpty || x.shop.country == _country)
-                Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: InkWell(
-                    key: ValueKey('server_${x.shop.id}'),
-                    onTap: x.snap.connected
-                        ? () =>
-                              _open(ShopServerScreen(hub: widget.hub, shop: x))
-                        : null,
-                    child: Panel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _head(x.shop.name, x.snap.connected),
-                          SizedBox(height: 8),
-                          if (x.storage != null)
-                            _size(x.storage!)
-                          else
-                            muted(
-                              x.snap.connected
-                                  ? 'يلزم تحديث خادم المحل'
-                                  : 'صِل المحل من لوحة مطوّر المحل',
+            FingerPager(
+              key: const ValueKey('carePager'),
+              tall: true,
+              gap: 32,
+              index: codes.indexOf(_country),
+              count: codes.length,
+              onChanged: (i) => setState(() => _country = codes[i]),
+              builder: (_, i) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final x in all)
+                    if (codes[i].isEmpty || x.shop.country == codes[i])
+                      Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: InkWell(
+                          key: ValueKey('server_${x.shop.id}'),
+                          onTap: x.snap.connected
+                              ? () => _open(
+                                  ShopServerScreen(hub: widget.hub, shop: x),
+                                )
+                              : null,
+                          child: Panel(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _head(x.shop.name, x.snap.connected),
+                                SizedBox(height: 8),
+                                if (x.storage != null)
+                                  _size(x.storage!)
+                                else
+                                  muted(
+                                    x.snap.connected
+                                        ? 'يلزم تحديث خادم المحل'
+                                        : 'صِل المحل من لوحة مطوّر المحل',
+                                  ),
+                              ],
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
+                ],
+              ),
+            ),
           ],
         );
       },

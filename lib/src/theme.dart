@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'finger_pager.dart';
+
 /// Hub colours: flat, no gradients or glow.
 /// «لوحة التحكم» (2026-12-15): dark graphite palette of the approved dense
 /// admin preview (hub-simple). Dark is the default; light keeps the cream
@@ -106,6 +108,9 @@ ThemeData hubTheme() {
     canvasColor: HubColors.bg,
     dividerColor: HubColors.edge,
     visualDensity: VisualDensity.compact,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {for (final p in TargetPlatform.values) p: const SlidePages()},
+    ),
     colorScheme: (HubColors.dark ? ColorScheme.dark : ColorScheme.light)(
       surface: HubColors.bg,
       primary: HubColors.sand,
