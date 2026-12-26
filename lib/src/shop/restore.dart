@@ -559,6 +559,7 @@ String actionLabel(String a) => switch (a) {
   'activity_clear' => 'حذف من سجل المحل',
   'set_block' => 'حظر موظف',
   'set_min_build' => 'أقل نسخة مسموحة',
+  'set_web_skip' => 'نسخة الويب',
   'set_feature' => 'أداة',
   'set_staff_limit' => 'حد الموظفين',
   'set_plan' => 'الخطة',
