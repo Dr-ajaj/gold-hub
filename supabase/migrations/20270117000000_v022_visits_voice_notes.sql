@@ -4,7 +4,6 @@
 alter table public.shop_notes
   add column if not exists audio text,      -- base64, about a minute at most
   add column if not exists audio_mime text;
-alter table public.shop_notes drop constraint if exists shop_notes_audio_len;
 alter table public.shop_notes add constraint shop_notes_audio_len
   check (audio is null or length(audio) <= 2000000);
 
