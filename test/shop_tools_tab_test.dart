@@ -58,7 +58,9 @@ void main() {
     ]) {
       expect(find.text(n), findsOneWidget);
     }
-    expect(find.textContaining('قيد الإنشاء'), findsNWidgets(5));
+    expect(find.textContaining('قيد الإنشاء'), findsNWidgets(4));
+    // Switched on, but the shop's server doesn't open it: said plainly.
+    expect(find.text('لم تُفتح في التطبيق بعد'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('switch_scrap')));
     await t.tap(
       find.descendant(
@@ -115,6 +117,23 @@ void main() {
       onSetStaffLimit: (n) => calls?.add('staff=$n'),
     ),
   );
+
+  testWidgets('a tool on «حسب الخطة» shows what the shop server really opens', (t) async {
+    await t.pumpWidget(
+      tab(
+        features: {
+          'plan': 'basic',
+          'full': false,
+          'features': [
+            {'key': 'cashbox', 'title_ar': 'الصندوق', 'released': true, 'state': 'auto', 'open': true},
+            {'key': 'scrap', 'title_ar': 'الكسر', 'released': true, 'state': 'auto', 'open': false},
+          ],
+        },
+      ),
+    );
+    bool on(String k) => t.widget<MiniSwitch>(find.byKey(ValueKey('switch_$k'))).value;
+    expect((on('cashbox'), on('scrap')), (true, false));
+  });
 
   testWidgets('two groups: tools (unknown keys too), prices and settings', (
     t,

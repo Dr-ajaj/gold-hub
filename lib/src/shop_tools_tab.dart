@@ -310,7 +310,8 @@ class ShopToolsTab extends StatelessWidget {
       switch ((f['state'] as String?) ?? 'auto') {
         'on' => true,
         'off' => false,
-        _ => _byPlan(f),
+        // The shop's server knows what is really open; an older one doesn't say.
+        _ => f['open'] is bool ? f['open'] == true : _byPlan(f),
       };
 
   Widget _toolRow(Map<String, dynamic> f) {
@@ -333,7 +334,10 @@ class ShopToolsTab extends StatelessWidget {
                   Text(
                     [
                       if (state == 'auto') 'حسب الخطة',
-                      if (!released) 'قيد الإنشاء',
+                      if (state == 'on' && f['open'] == false)
+                        'لم تُفتح في التطبيق بعد'
+                      else if (!released && state != 'on')
+                        'قيد الإنشاء',
                     ].join(' · '),
                     style: mutedStyle,
                   ),

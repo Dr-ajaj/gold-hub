@@ -68,11 +68,15 @@ class SupportInboxScreen extends StatefulWidget {
     this.shops = const [],
     this.preview,
     this.mic,
+    this.pick,
   });
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<ServerRows>? preview;
   final Mic? mic;
+
+  /// Picks a picture instead of the device's file window (tests).
+  final Future<Uint8List?> Function()? pick;
   @override
   State<SupportInboxScreen> createState() => _SupportInboxState();
 }
@@ -149,31 +153,41 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     _stopRecording();
     final bytes = await _mic.stop();
     if (bytes == null || !mounted) return;
+    // A picture or words waiting in the field go out first (2026-12-26).
+    if (_photos.containsKey(uuid) || _replyOf(uuid).text.trim().isNotEmpty) {
+      if (!await _reply(s, uuid, name, rows) || !mounted) return;
+    }
     await _sendMedia(s, uuid, name, rows, 'voice', bytes, seconds);
   }
 
-  Future<void> _sendMedia(HubShop s, String uuid, String name, List<Map<String, dynamic>> rows, String kind, Uint8List bytes, int seconds) async {
+  Future<bool> _sendMedia(HubShop s, String uuid, String name, List<Map<String, dynamic>> rows, String kind, Uint8List bytes, int seconds, [String body = '']) async {
     if (_demo) {
-      _add(rows, uuid, name, {'media_kind': kind, 'bytes': bytes, 'seconds': seconds});
-    } else {
-      await _onShop(s, (l) => l.supportSendMedia(uuid, kind, bytes, seconds));
+      _add(rows, uuid, name, {'media_kind': kind, 'bytes': bytes, 'seconds': seconds, 'body': body});
+      return true;
     }
+    return _onShop(s, (l) => l.supportSendMedia(uuid, kind, bytes, seconds, body));
   }
 
-  Future<void> _photo(HubShop s, List<Map<String, dynamic>> rows, String uuid, String name) async {
-    final f = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'صور', extensions: ['jpg', 'jpeg', 'png', 'webp']),
-      ],
-    );
-    if (f == null) return;
-    final bytes = await f.readAsBytes();
+  /// Puts a picture in the reply field; it goes out with the words beside it.
+  Future<void> _photo(String uuid) async {
+    final Uint8List? bytes;
+    if (widget.pick != null) {
+      bytes = await widget.pick!();
+    } else {
+      final f = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'صور', extensions: ['jpg', 'jpeg', 'png', 'webp']),
+        ],
+      );
+      bytes = await f?.readAsBytes();
+    }
+    if (bytes == null) return;
     // The picker gives the file as it is: keep a message a sensible size.
     if (bytes.length > 8 * 1024 * 1024) {
       if (mounted) _toast(context, 'الصورة كبيرة جداً (الحد 8 ميغا)');
       return;
     }
-    if (mounted) await _sendMedia(s, uuid, name, rows, 'image', bytes, 0);
+    if (mounted) setState(() => _photos[uuid] = bytes!);
   }
 
   Future<void> _close(HubShop s, List<Map<String, dynamic>> rows, String uuid, String name) async {
@@ -272,26 +286,29 @@ class _SupportInboxState extends State<SupportInboxScreen> {
   TextEditingController _replyOf(String uuid) =>
       _replies.putIfAbsent(uuid, TextEditingController.new);
 
-  Future<void> _reply(HubShop s, String shopUuid, String name, List<Map<String, dynamic>> rows) async {
-    final text = _replyOf(shopUuid).text.trim();
-    if (text.isEmpty) return;
-    if (_demo) {
+  /// Pictures waiting in a reply field, by conversation.
+  final _photos = <String, Uint8List>{};
+
+  /// Sends the waiting picture and the words together; true once they are gone.
+  Future<bool> _reply(HubShop s, String shopUuid, String name, List<Map<String, dynamic>> rows) async {
+    final text = _replyOf(shopUuid).text.trim(), photo = _photos[shopUuid];
+    if (photo == null && text.isEmpty) return false;
+    final bool sent;
+    if (photo != null) {
+      sent = await _sendMedia(s, shopUuid, name, rows, 'image', photo, 0, text);
+    } else if (_demo) {
       _add(rows, shopUuid, name, {'body': text});
-      _replyOf(shopUuid).clear();
-      return;
+      sent = true;
+    } else {
+      sent = await _onShop(s, (l) => l.supportReply(shopUuid, text));
     }
-    if (blockedByReadOnly(context) || widget.hub == null) return;
-    try {
-      final l = ShopLink(s, widget.hub!);
-      await l.restore();
-      await l.supportReply(shopUuid, text);
-      if (mounted) {
+    if (sent && mounted) {
+      setState(() {
+        _photos.remove(shopUuid);
         _replyOf(shopUuid).clear();
-        setState(() => _f = _load());
-      }
-    } catch (e) {
-      if (mounted) _toast(context, shopError(e));
+      });
     }
+    return sent;
   }
 
   @override
@@ -444,8 +461,9 @@ class _SupportInboxState extends State<SupportInboxScreen> {
         ],
       );
     }
-    final text = _replyOf(uuid);
-    return Row(
+    final text = _replyOf(uuid), photo = _photos[uuid];
+    final ready = photo != null || text.text.trim().isNotEmpty;
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
@@ -463,7 +481,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                     maxLines: 5,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: 'رسالة…',
+                      hintText: photo == null ? 'رسالة…' : 'أضف تعليقاً…',
                       isDense: true,
                       filled: false,
                       border: InputBorder.none,
@@ -474,19 +492,58 @@ class _SupportInboxState extends State<SupportInboxScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _photo(s, rows, uuid, name),
+                  onPressed: () => _photo(uuid),
                   icon: Icon(Icons.photo_outlined),
                 ),
+                // With words or a picture waiting, the round button sends; the
+                // microphone stays within reach here (2026-12-26).
+                if (ready)
+                  IconButton(
+                    key: ValueKey('mic'),
+                    onPressed: () => _record(uuid),
+                    icon: Icon(Icons.mic_none_rounded),
+                  ),
                 SizedBox(width: 4),
               ],
             ),
           ),
         ),
         SizedBox(width: 8),
-        if (text.text.trim().isEmpty)
-          round('mic', Icons.mic_rounded, () => _record(uuid))
+        if (ready)
+          round('send', Icons.send_rounded, () => _reply(s, uuid, name, rows))
         else
-          round('send', Icons.send_rounded, () => _reply(s, uuid, name, rows)),
+          round('mic', Icons.mic_rounded, () => _record(uuid)),
+      ],
+    );
+    if (photo == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Stack(
+          key: ValueKey('pendingPhoto'),
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(photo, width: 84, height: 84, fit: BoxFit.cover),
+            ),
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: IconButton(
+                key: ValueKey('dropPhoto'),
+                tooltip: 'إزالة الصورة',
+                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  backgroundColor: HubColors.bg.withValues(alpha: .85),
+                ),
+                onPressed: () => setState(() => _photos.remove(uuid)),
+                icon: Icon(Icons.close_rounded, size: 16),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 8),
+        row,
       ],
     );
   }

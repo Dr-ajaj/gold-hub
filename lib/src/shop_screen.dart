@@ -533,11 +533,29 @@ class _ShopScreenState extends State<ShopScreen> {
         }, onConflict: 'shop_id');
       }
       await _loadPackage();
-      _toast('حُفظت بيانات المحل');
+      _toast(key == 'name' ? await _nameToShop(t) : 'حُفظت بيانات المحل');
     } catch (e) {
       _toast('تعذّر: $e');
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  /// The app shows the name its own server gives, so a new name goes there too
+  /// (2026-12-26). Returns what to tell the developer.
+  Future<String> _nameToShop(String name) async {
+    final l = _link;
+    if (l == null || !_connected) {
+      return 'حُفظ الاسم هنا فقط. اتصل بالمحل ثم احفظه ثانيةً ليظهر في تطبيقه';
+    }
+    try {
+      if (!await l.setShopName(_shopId, name)) {
+        return 'حُفظ الاسم هنا فقط: سيرفر المحل يحتاج تحديثاً ليظهر في تطبيقه';
+      }
+      _lic = {...?_lic, 'name_ar': name};
+      return 'تغيّر الاسم هنا وفي تطبيق المحل';
+    } catch (e) {
+      return 'حُفظ الاسم هنا فقط. ${shopError(e)}';
+    }
   }
 
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
