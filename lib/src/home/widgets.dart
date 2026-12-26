@@ -186,73 +186,86 @@ class _HomeClockState extends State<HomeClock> {
   }
 }
 
-/// Calendar with today's number and a circle counting today's changes.
+/// Calendar drawn as a tear-off page: month on a sand band, big day number.
+/// A small dot under it means there is something today (no counter badge, so
+/// it is not read as an unread message).
 class CalendarButton extends StatelessWidget {
   const CalendarButton({super.key, required this.count, required this.onTap});
   final int count;
   final VoidCallback onTap;
 
+  static const _months = [
+    'كانون٢', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+    'تموز', 'آب', 'أيلول', 'تشرين١', 'تشرين٢', 'كانون١',
+  ];
+
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'اليوم',
-    child: InkResponse(
-      onTap: onTap,
-      radius: 24,
-      child: SizedBox(
-        width: 40,
-        height: 36,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Center(
-              child: Icon(
-                Icons.calendar_today_outlined,
-                size: 26,
-                color: HubColors.label,
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 12,
-              child: Text(
-                '${DateTime.now().day}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Tooltip(
+      message: 'التقويم',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          width: 36,
+          height: 38,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: HubColors.card,
+            border: Border.all(color: HubColors.edge),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                height: 12,
+                color: HubColors.sand,
+                alignment: Alignment.center,
+                child: Text(
+                  _months[now.month - 1],
+                  style: TextStyle(
+                    fontSize: 7,
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                    color: HubColors.onSand,
+                  ),
                 ),
               ),
-            ),
-            if (count > 0)
-              Positioned(
-                left: 0,
-                top: -1,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 16),
-                  height: 16,
+              Expanded(
+                child: Stack(
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: HubColors.sand,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      height: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: HubColors.onSand,
+                  children: [
+                    Text(
+                      '${now.day}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                    if (count > 0)
+                      Positioned(
+                        bottom: 1.5,
+                        child: Container(
+                          width: 3.5,
+                          height: 3.5,
+                          decoration: BoxDecoration(
+                            color: HubColors.sage,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// «مهامي»: the owner's own reminders, one per line, optionally on a shop.
