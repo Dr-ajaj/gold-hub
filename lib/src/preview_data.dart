@@ -532,6 +532,13 @@ List<Map<String, dynamic>> previewContracts() => [
     'remind_days': 30,
     'terms': 'اشتراك سنوي، 50\$ بالشهر، دعم فني.',
   },
+  {
+    'shop_id': 'test_shop',
+    'auto': true,
+    'permanent': true,
+    'starts_on': '2026-12-26',
+    'package': 'الشاملة · دفعة واحدة · 15120 ر.س',
+  },
 ];
 
 final previewRates = <Map<String, dynamic>>[
