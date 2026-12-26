@@ -576,6 +576,27 @@ extension ShopLinkFeatures on ShopLink {
     );
   }
 
+  /// How much of a tool [shopId] gets (v162): [version] is a ready version
+  /// of the hub or null for its own numbers, a null number = no limit.
+  Future<void> setFeatureLimits(
+    String shopId,
+    String key,
+    String? version,
+    Map<String, int?> limits,
+  ) async {
+    _guard();
+    await db.rpc(
+      'admin_set_feature_limits',
+      params: {
+        'p_shop': shopId,
+        'p_key': key,
+        'p_version': version,
+        'p_limits': limits,
+      },
+    );
+    await _log('set_feature_limits', {'key': key, 'limits': limits});
+  }
+
   /// Releases a tool to this server (until then it stays closed for all).
   Future<void> setFeatureReleased(String key, bool released) async {
     _guard();

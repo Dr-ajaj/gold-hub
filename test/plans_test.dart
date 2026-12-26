@@ -68,6 +68,61 @@ void main() {
     expect(planSwitchChanges(ShopPlan.of(plan('pro')), null), isEmpty);
   });
 
+  test('limits: only what the shop server knows; its other numbers stay', () {
+    final server = {
+      'features': [
+        {
+          'key': 'display_pieces',
+          'limit_keys': ['categories', 'pieces', 'designs'],
+          'limits': {
+            'values': {'categories': 5, 'pieces': 1000, 'designs': 40},
+          },
+        },
+        {
+          'key': 'workshop',
+          'limit_keys': ['workshops'],
+          'limits': null,
+        },
+        {
+          'key': 'shop_limits',
+          'limit_keys': ['karats'],
+          'limits': {
+            'values': {'karats': 2},
+          },
+        },
+      ],
+    };
+    expect(planLimitChanges(ShopPlan.of(plan('basic')), server), {
+      'workshop': {'workshops': 5},
+    });
+    expect(planLimitChanges(ShopPlan.of(plan('complete')), server), {
+      'display_pieces': {'categories': 20, 'pieces': 5000, 'designs': 40},
+      'workshop': {'workshops': 20},
+      'shop_limits': <String, int?>{},
+    });
+    final now = serverPlanLimits(server);
+    expect(now.values, {'pieces': 1000, 'groups': 5, 'karats': 2});
+    expect(now.known, {'pieces', 'groups', 'karats', 'workshops'});
+    // An older shop server: nothing to change.
+    expect(
+      planLimitChanges(ShopPlan.of(plan('basic')), {
+        'features': [
+          {'key': 'workshop', 'state': 'on'},
+        ],
+      }),
+      isEmpty,
+    );
+  });
+
+  test('every feature is linked, never locked, or marked as not ready', () {
+    final waiting = {
+      for (final (_, l) in planFeatureGroups)
+        for (final f in l)
+          if (f.server == null && !f.always && f.built) f.key,
+    };
+    expect(waiting, {'compare', 'transfer', 'owner_panel'});
+  });
+
   test('a shop row: follows the package, or keeps its own when custom', () {
     final p = ShopPlan.fromRow({'plan_id': 'pro'}, previewPlans)!;
     expect(p.priceFor('monthly'), 249);

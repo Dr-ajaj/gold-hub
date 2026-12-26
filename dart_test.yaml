@@ -1,0 +1,3 @@
+tags:
+  screenshots:
+    skip: "Preview pictures; run with --run-skipped --tags screenshots"

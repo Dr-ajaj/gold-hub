@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'shell/ui.dart';
+import 'shop/tool_limits.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'widgets.dart' show PillTag;
@@ -32,7 +33,15 @@ class ShopToolsTab extends StatelessWidget {
     this.embedded = false,
     this.staffLimit,
     this.onSetStaffLimit,
+    this.country,
+    this.onSetLimits,
   });
+
+  /// Country of the shop (`SA`, `SY`): Saudi shops get their own group.
+  final String? country;
+
+  /// Saves the limits of a tool (shop servers from v162).
+  final void Function(String key, ToolLimits limits)? onSetLimits;
 
   /// admin_features: {plan, full, features:[{key,title_ar,released,full_plan,state,open}]}.
   final Map<String, dynamic>? features;
@@ -83,7 +92,28 @@ class ShopToolsTab extends StatelessWidget {
 
   /// Keys of the «الأسعار والإعدادات» group, in order; every other key
   /// (unknown future ones too) goes under «الأدوات».
-  static const settingsKeys = ['auto_prices', 'pma_prices', 'settings_tools'];
+  static const settingsKeys = [
+    'auto_prices',
+    'pma_prices',
+    'settings_tools',
+    'cashbox',
+    'expenses',
+  ];
+
+  /// Only carries limits (v172): not a tool to open or close.
+  static const limitsOnlyKeys = ['shop_limits'];
+
+  /// Keys of the «أدوات السعودية» group (shop server v160): shown for Saudi
+  /// shops, and elsewhere only when the developer already changed them.
+  static const saudiKeys = [
+    'display_pieces',
+    'piece_barcode',
+    'sale_drafts',
+    'zatca',
+  ];
+
+  /// Keys that mean nothing in Saudi Arabia (prices of the Syrian pound).
+  static const syrianKeys = ['pma_prices'];
 
   /// Reads the staff limit without throwing: an older shop server without
   /// the function gives [StaffLimit.missing], any other failure null.
@@ -125,17 +155,30 @@ class ShopToolsTab extends StatelessWidget {
   bool _byPlan(Map<String, dynamic> f) =>
       features?['full'] == true && f['full_plan'] != false;
 
+  /// Whether a tool is listed for this shop's country.
+  bool _shown(Map<String, dynamic> f) {
+    if (limitsOnlyKeys.contains(f['key'])) return false;
+    if (((f['state'] as String?) ?? 'auto') != 'auto') return true;
+    return !(country == 'SA' ? syrianKeys : saudiKeys).contains(f['key']);
+  }
+
   Widget _toolsPanel(BuildContext context) {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
-        (f as Map).cast<String, dynamic>(),
+        if (_shown((f as Map).cast<String, dynamic>())) f.cast<String, dynamic>(),
     ];
     final open = list.where(_effective).length;
     final custom = [
       for (final f in list)
         if (((f['state'] as String?) ?? 'auto') != 'auto') f['key'] as String,
     ];
-    final tools = list.where((f) => !settingsKeys.contains(f['key'])).toList();
+    final tools = list
+        .where(
+          (f) =>
+              !settingsKeys.contains(f['key']) && !saudiKeys.contains(f['key']),
+        )
+        .toList();
+    final saudi = list.where((f) => saudiKeys.contains(f['key'])).toList();
     final settings = [
       for (final k in settingsKeys) ...list.where((f) => f['key'] == k),
     ];
@@ -185,6 +228,10 @@ class ShopToolsTab extends StatelessWidget {
           _groupHead('group_tools', 'الأدوات'),
           for (final f in tools) _toolRow(f),
         ],
+        if (featuresError == null && saudi.isNotEmpty) ...[
+          _groupHead('group_saudi', 'أدوات السعودية'),
+          for (final f in saudi) ...[_toolRow(f), ?_limitsRow(context, f)],
+        ],
         if (features != null && featuresError == null && settings.isNotEmpty ||
             staff != null) ...[
           _groupHead('group_settings', 'الأسعار والإعدادات'),
@@ -225,6 +272,35 @@ class ShopToolsTab extends StatelessWidget {
               final r = await staffLimitSheet(context, s.limit);
               if (r != null && r.$1 != s.limit) set(r.$1);
             },
+    );
+  }
+
+  /// The numbers of an open tool that has limits; a tap changes them.
+  Widget? _limitsRow(BuildContext context, Map<String, dynamic> f) {
+    final key = f['key'] as String;
+    final l = ToolLimits.of(f);
+    final set = onSetLimits;
+    if (l == null || !_effective(f)) {
+      return null;
+    }
+    Future<void> open() async {
+      final r = await toolLimitsSheet(
+        context,
+        key,
+        'حدود ${f['title_ar'] ?? key}',
+        l,
+      );
+      if (r != null) set!(key, r);
+    }
+
+    final tap = busy || set == null ? null : open;
+    return DRow(
+      key: ValueKey('limits_$key'),
+      title: 'حدود النسخة',
+      titleStyle: TextStyle(fontSize: 13),
+      sub: l.line(key),
+      onTap: tap,
+      end: [ActText('تعديل', onTap: tap)],
     );
   }
 
