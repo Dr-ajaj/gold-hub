@@ -518,7 +518,8 @@ final previewChangelog = <Map<String, dynamic>>[
     'app': 'dar_dahab',
     'version': '1.3.12',
     'released_on': '2026-12-09',
-    'notes': 'قفل القراءة فقط عند إزالة المطوّر + مهلة 10 أيام دون اتصال + المساحة.',
+    'notes':
+        'قفل القراءة فقط عند إزالة المطوّر + مهلة 10 أيام دون اتصال + المساحة.',
   },
 ];
 
@@ -903,9 +904,34 @@ MemoryHandoffStore previewHandoffStore() {
 
 /// Sample rows of a shop's «سجل النشاط» for the preview.
 List<Map<String, dynamic>> previewActivity() => [
-  {'id': '1', 'email': 'owner@example.com', 'action': 'add', 'entity': 'sale_payments', 'at': '2026-11-05T12:01:00', 'details': {'new': {'amount': 500, 'currency': 'USD'}}},
-  {'id': '2', 'email': 'owner@example.com', 'action': 'delete', 'entity': 'sale_payments', 'at': '2026-11-05T12:02:00', 'details': {'old': {'amount': 500, 'currency': 'USD'}}},
-  {'id': '3', 'email': 'owner@example.com', 'action': 'edit', 'entity': 'shop_settings', 'at': '2026-11-05T12:04:00', 'details': {}},
+  {
+    'id': '1',
+    'email': 'owner@example.com',
+    'action': 'add',
+    'entity': 'sale_payments',
+    'at': '2026-11-05T12:01:00',
+    'details': {
+      'new': {'amount': 500, 'currency': 'USD'},
+    },
+  },
+  {
+    'id': '2',
+    'email': 'owner@example.com',
+    'action': 'delete',
+    'entity': 'sale_payments',
+    'at': '2026-11-05T12:02:00',
+    'details': {
+      'old': {'amount': 500, 'currency': 'USD'},
+    },
+  },
+  {
+    'id': '3',
+    'email': 'owner@example.com',
+    'action': 'edit',
+    'entity': 'shop_settings',
+    'at': '2026-11-05T12:04:00',
+    'details': {},
+  },
 ];
 
 /// Sample «بيانات المحل».

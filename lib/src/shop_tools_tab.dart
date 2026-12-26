@@ -165,7 +165,8 @@ class ShopToolsTab extends StatelessWidget {
   Widget _toolsPanel(BuildContext context) {
     final list = [
       for (final f in (features?['features'] as List? ?? const []))
-        if (_shown((f as Map).cast<String, dynamic>())) f.cast<String, dynamic>(),
+        if (_shown((f as Map).cast<String, dynamic>()))
+          f.cast<String, dynamic>(),
     ];
     final open = list.where(_effective).length;
     final custom = [

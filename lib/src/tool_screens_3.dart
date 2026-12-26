@@ -1118,7 +1118,8 @@ class _ChangelogState extends State<ChangelogScreen> {
     ]);
     if (v == null || v[0].isEmpty || v[1].isEmpty) return;
     if (!RegExp(r'^\d+(\.\d+)+$').hasMatch(v[1])) {
-      if (mounted) _snack(context, 'يجب أن يكون رقم الإصدار منقّطاً مثل 1.3.13');
+      if (mounted)
+        _snack(context, 'يجب أن يكون رقم الإصدار منقّطاً مثل 1.3.13');
       return;
     }
     await widget.hub!.from('changelog').insert({
@@ -1447,9 +1448,7 @@ class _CurrenciesState extends State<CurrenciesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('تعدد العملات', [
-    _info(
-      'الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف التي تضعها.',
-    ),
+    _info('الدفعات بأي عملة، والمجموع بالدولار حسب أسعار الصرف التي تضعها.'),
     _future(_f, (d) {
       final (rates, pays) = d;
       final m = {
@@ -1659,7 +1658,9 @@ class _TeamState extends State<TeamScreen> {
                         ],
                       ),
                     ),
-                    PillTag(d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير'),
+                    PillTag(
+                      d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير',
+                    ),
                     if (d['role'] == 'support')
                       IconButton(
                         tooltip: 'إزالة',
@@ -1795,9 +1796,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('وضع الصيانة', [
-    _info(
-      'يوقف المحل مؤقتاً مع رسالة صيانة لصاحبه، ويعود بضغطة كما كان.',
-    ),
+    _info('يوقف المحل مؤقتاً مع رسالة صيانة لصاحبه، ويعود بضغطة كما كان.'),
     Panel(
       child: TextField(
         controller: _msg,

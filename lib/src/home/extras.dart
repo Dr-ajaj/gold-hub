@@ -24,7 +24,11 @@ extension _HomeExtras on _HomeScreenState {
       _pings = {
         for (final (i, s) in widget.preview.indexed)
           s.id: {
-            'status': i == 2 ? 540 : 200,
+            'status': i == 2
+                ? 540
+                : i == 1
+                ? null
+                : 200,
             'last_ok': now
                 .subtract(Duration(days: i == 1 ? 4 : 0))
                 .toIso8601String(),
@@ -325,6 +329,71 @@ extension _HomeExtras on _HomeScreenState {
               ActText('حدّد', onTap: _setGoal),
           ],
         ),
+      ],
+    );
+  }
+
+  /// Every server: the last automatic call, when the week counted from the
+  /// last answer ends, and the days left. An estimate: Supabase does not
+  /// publish its own counter.
+  Widget _servers(List<HubShop> shops) {
+    final now = DateTime.now();
+    DRow row(String key, String title, Map<String, dynamic>? ping) {
+      final state = serverState(ping, now);
+      final last = DateTime.tryParse('${ping?['last_ok'] ?? ''}')?.toLocal();
+      final ends = last?.add(const Duration(days: 7));
+      final left = ends == null
+          ? 0
+          : (ends.difference(now).inMinutes / (24 * 60)).ceil();
+      return DRow(
+        key: ValueKey('server_$key'),
+        dot: switch (state) {
+          ServerState.ok => HubColors.sage,
+          ServerState.nearSleep => HubColors.warn,
+          ServerState.asleep => HubColors.danger,
+          ServerState.unknown => HubColors.outline,
+        },
+        title: title,
+        sub: [
+          if (last == null)
+            'لم يبدأ القياس بعد'
+          else ...[
+            'آخر رد: ${seenAt(last.toIso8601String(), now)} (${agoAr(last, now)})',
+            if (state != ServerState.asleep)
+              'ينطفئ بلا نشاط: ${fmtDate(ends!.toIso8601String())}',
+          ],
+          if (ping != null && key != 'hub')
+            switch (ping['status']) {
+              540 => 'النداء الآلي: السيرفر خامل',
+              final int c when c >= 200 && c < 300 => 'النداء الآلي: ناجح',
+              null => 'النداء الآلي: بلا رد',
+              final c => 'النداء الآلي: فشل ($c)',
+            },
+        ].join('\n'),
+        end: [
+          EndNote(
+            state == ServerState.asleep
+                ? 'خامل'
+                : last == null
+                ? '—'
+                : left <= 0
+                ? 'انتهت المهلة'
+                : 'باقي $left أيام',
+          ),
+        ],
+      );
+    }
+
+    return Sec(
+      key: const ValueKey('servers'),
+      title: 'السيرفرات (تقدير)',
+      children: [
+        // The hub itself has just answered this page.
+        row('hub', 'سيرفر القاعدة', {
+          'status': 200,
+          'last_ok': now.toIso8601String(),
+        }),
+        for (final s in shops) row(s.id, s.name, _pings[s.id]),
       ],
     );
   }

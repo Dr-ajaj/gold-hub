@@ -280,7 +280,9 @@ class _DevicesState extends State<DevicesScreen> {
         shopId: id,
         rules: rules,
         plain: plain,
-        note: rules == null && plain.isEmpty ? 'لا توجد أجهزة مسجّلة بعد' : null,
+        note: rules == null && plain.isEmpty
+            ? 'لا توجد أجهزة مسجّلة بعد'
+            : null,
       );
     } catch (e) {
       return ShopDevicesData(

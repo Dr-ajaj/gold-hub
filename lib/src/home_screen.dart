@@ -1045,7 +1045,12 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [_health(shops), _shopsSec(shops), _recent(shops)],
+                  children: [
+                    _servers(shops),
+                    _health(shops),
+                    _shopsSec(shops),
+                    _recent(shops),
+                  ],
                 ),
               ),
             ],
@@ -1053,6 +1058,7 @@ class _HomeScreenState extends State<HomeScreen> {
         else ...[
           kpis,
           _attention(shops),
+          _servers(shops),
           _health(shops),
           if (HubPrefs.admin) _income(),
           if (HubPrefs.admin) _work(),
