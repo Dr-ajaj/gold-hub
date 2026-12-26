@@ -1,3 +1,5 @@
+import 'discard_guard.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'shell/ui.dart';
@@ -467,13 +469,15 @@ Future<(int?,)?> staffLimitSheet(
   int? current, {
   String title = 'عدد الموظفين',
 }) => showModalBottomSheet<(int?,)>(
+  // A drag would skip the «تجاهل التغييرات؟» question.
+  enableDrag: false,
   context: context,
   backgroundColor: HubColors.card,
   shape: RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     side: BorderSide(color: HubColors.edge),
   ),
-  builder: (_) => _StaffLimitSheet(current, title),
+  builder: (_) => DiscardGuard(child: _StaffLimitSheet(current, title)),
 );
 
 class _StaffLimitSheet extends StatefulWidget {

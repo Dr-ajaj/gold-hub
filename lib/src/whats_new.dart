@@ -1,3 +1,5 @@
+import 'discard_guard.dart';
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -441,6 +443,8 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
                 : fetchPublishedVersions())
             .then((p) => wnOfferable(p, existing));
     final r = await showModalBottomSheet<(String, int, String, String)>(
+      // A drag would skip the «تجاهل التغييرات؟» question.
+      enableDrag: false,
       context: context,
       isScrollControlled: true,
       backgroundColor: HubColors.card,
@@ -448,7 +452,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         side: BorderSide(color: HubColors.edge),
       ),
-      builder: (_) => WnAddSheet(versions: offered),
+      builder: (_) => DiscardGuard(child: WnAddSheet(versions: offered)),
     );
     if (r == null || !mounted) return;
     await _onAll(
