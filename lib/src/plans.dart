@@ -36,7 +36,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('calc', 'الحسبة الكاملة: بيع وشراء وتبديل', always: true),
       PlanFeature('drafts', 'المسودات والأسعار اليومية', server: 'sale_drafts'),
       PlanFeature('zakat', 'حاسبة زكاة الذهب', server: 'zakat'),
-      PlanFeature('qr', 'باركود ورمز QR لكل قطعة', built: false),
+      PlanFeature('qr', 'باركود ورمز QR لكل قطعة', server: 'piece_qr'),
       PlanFeature('reports', 'التقارير بالغرام', server: 'reports'),
       PlanFeature('customers', 'سجل العملاء والديون', server: 'customers'),
       PlanFeature('whatsapp', 'الفواتير عبر واتساب', server: 'whatsapp'),
@@ -55,32 +55,40 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
     'مزايا الاحترافية',
     [
       PlanFeature('stock', 'المخزون بالقطعة', server: 'display_pieces'),
-      PlanFeature('stickers', 'طباعة الملصقات', built: false),
+      PlanFeature('stickers', 'طباعة الملصقات', server: 'stickers'),
       PlanFeature('scrap', 'حساب الكسر', server: 'scrap'),
       PlanFeature('cashbox', 'إدارة الصندوق اليومي', server: 'cashbox'),
-      PlanFeature('compare', 'مقارنة أداء الفروع والموظفين'),
+      PlanFeature(
+        'compare',
+        'مقارنة أداء الفروع والموظفين',
+        server: 'branches',
+      ),
     ],
   ),
   (
     'مزايا الشاملة',
     [
       PlanFeature('expenses', 'المصروفات ودراسات الجدوى', server: 'expenses'),
-      PlanFeature('transfer', 'نقل البضاعة بين الفروع'),
-      PlanFeature('owner_panel', 'لوحة تحكم المالك'),
+      PlanFeature(
+        'transfer',
+        'نقل البضاعة بين الفروع',
+        server: 'branch_transfer',
+      ),
+      PlanFeature('owner_panel', 'لوحة تحكم المالك', server: 'owner_panel'),
       PlanFeature('priority_support', 'دعم أولوية', always: true),
     ],
   ),
   (
     'مزايا الماسية',
     [
-      PlanFeature('shield', 'الدرع الذهبي', built: false),
-      PlanFeature('showcase', 'المعرض الحي', built: false),
-      PlanFeature('album', 'الألبوم الخاص', built: false),
-      PlanFeature('vip', 'كبار العملاء', built: false),
-      PlanFeature('expert_eye', 'عين الخبير', built: false),
-      PlanFeature('seasons', 'بوصلة المواسم', built: false),
-      PlanFeature('opportunity', 'صائد الفرص', built: false),
-      PlanFeature('wealth', 'ميزان الثروة', built: false),
+      PlanFeature('shield', 'الدرع الذهبي', server: 'shield'),
+      PlanFeature('showcase', 'المعرض الحي', server: 'showcase'),
+      PlanFeature('album', 'الألبوم الخاص', server: 'album'),
+      PlanFeature('vip', 'كبار العملاء', server: 'vip'),
+      PlanFeature('expert_eye', 'القطع الراكدة', server: 'expert_eye'),
+      PlanFeature('seasons', 'بوصلة المواسم', server: 'seasons'),
+      PlanFeature('opportunity', 'تنبيه السعر', server: 'opportunity'),
+      PlanFeature('wealth', 'ميزان الثروة', server: 'wealth'),
     ],
   ),
   (
@@ -121,8 +129,9 @@ const planLimits = <(String, String)>[
 ];
 
 /// Limits the shop's server enforces: package limit → (switch, its number).
-/// Staff has its own call; branches are not enforced yet.
+/// Staff has its own call.
 const planServerLimits = <String, (String, String)>{
+  'branches': ('branches', 'branches'),
   'pieces': ('display_pieces', 'pieces'),
   'groups': ('display_pieces', 'categories'),
   'karats': ('shop_limits', 'karats'),

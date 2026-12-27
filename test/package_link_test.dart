@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// The switches of a shop's page are the ones its app obeys (2026-12-26).
 void main() {
-  /// Every tool of a Saudi shop's server (v181), nothing decided yet.
+  /// Every tool of a Saudi shop's server (v188), nothing decided yet.
   const keys = [
     'scrap', 'workshop', 'custom_orders', 'repairs', 'price_alerts', 'auto_prices', 'pma_prices', 'settings_tools', //
     'cashbox', 'expenses', 'customers', 'reports', 'zakat', 'whatsapp', 'zatca', 'shop_limits', 'staff_confirm',
     'display_pieces', 'piece_barcode', 'photo_webp', 'sale_drafts', 'staff_chat',
     'phone_landscape', 'app_language',
+    'wealth', 'shield', 'expert_eye', 'opportunity', 'vip', 'showcase', 'album', 'stickers', 'piece_qr',
+    'seasons', 'price_screen', 'branches', 'branch_transfer', 'owner_panel',
   ];
   Map<String, dynamic> server({Map<String, String> states = const {}}) => {
     'features': [
@@ -89,9 +91,9 @@ void main() {
       for (final k in keys)
         if (find.byKey(ValueKey('switch_$k')).evaluate().isNotEmpty) k,
     ];
-    expect(shown.toSet(), {'staff_confirm', 'piece_barcode', 'photo_webp', 'staff_chat', 'phone_landscape', 'app_language'});
+    expect(shown.toSet(), {'staff_confirm', 'piece_barcode', 'photo_webp', 'staff_chat', 'phone_landscape', 'app_language', 'price_screen'});
     await t.tap(find.byKey(const ValueKey('switch_staff_chat')));
     expect(asked, ['staff_chat=on']);
-    expect(find.byType(MiniSwitch), findsNWidgets(6));
+    expect(find.byType(MiniSwitch), findsNWidgets(7));
   });
 }
