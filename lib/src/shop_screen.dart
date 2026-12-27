@@ -1315,7 +1315,9 @@ class _ShopScreenState extends State<ShopScreen> {
                 ? HubColors.sage
                 : HubColors.warn,
           ),
-          if (admin || l['type'] != null)
+          if (admin ||
+          l['type'] != null &&
+              HubPrefs.canAny(const ['license.extend', 'money.view']))
           DRow(
             title: type == 'until' && until != null
                 ? 'ينتهي ${dmy(until)}'

@@ -629,7 +629,7 @@ class _StaffEditorState extends State<StaffEditor> {
 
   Widget _group((String, List<Perm>) g) => Sec(
     title: g.$1,
-    note: _count(g.$2),
+    end: EndNote(_count(g.$2)),
     children: [for (final b in g.$2) _row(b)],
   );
 

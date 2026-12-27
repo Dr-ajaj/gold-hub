@@ -308,6 +308,12 @@ class _StaffHomeState extends State<StaffHome> {
           title: 'إشعارات هذا الجهاز',
           sub: 'رسائل المحلات والأجهزة الجديدة بحسب صلاحياتك',
           end: [
+            if (HubPrefs.can('care.push'))
+              ActText(
+                'تجربة',
+                key: const ValueKey('staffPushTest'),
+                onTap: _demo ? null : _tryPush,
+              ),
             ActText(
               'تفعيل',
               key: const ValueKey('staffPush'),
@@ -360,6 +366,21 @@ class _StaffHomeState extends State<StaffHome> {
       ],
     ),
   ]);
+
+  /// «تجربة إشعارات الموبايل»: to this person's own phones.
+  Future<void> _tryPush() async {
+    final say = ScaffoldMessenger.of(context).showSnackBar;
+    try {
+      final (sent, _) = await HubPush.send(
+        widget.hub!,
+        title: 'تجربة من قاعدة البيانات',
+        text: 'إذا وصلك هذا الإشعار فكل شيء سليم',
+      );
+      say(SnackBar(content: Text('أُرسل إلى $sent جهاز')));
+    } catch (_) {
+      say(const SnackBar(content: Text('لم يُرسل، حاول بعد قليل')));
+    }
+  }
 
   // ------------------------------------------------------------ frame
 

@@ -3,7 +3,7 @@
 // from the shop's Supabase, the shop app goes read-only until it is restored.
 //
 // Callers: pg_cron hourly with header x-cron-secret (Vault 'access_cron_secret'),
-// or the signed-in developer (hub app) to check now.
+// or the signed-in admin or an employee with «صحة السيرفرات», to check now.
 // Token: Edge secret DEV_SUPABASE_PAT (developer's personal access token). It is
 // only sent to api.supabase.com and never stored or returned.
 //
@@ -30,14 +30,15 @@ async function cronSecret(): Promise<string | null> {
   return (_secret = r?.s ?? null);
 }
 
-async function isDeveloper(req: Request): Promise<boolean> {
+/** The admin, or an employee with «صحة السيرفرات». */
+async function mayCheck(req: Request): Promise<boolean> {
   const auth = req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return false;
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } },
   });
   const { data, error } = await sb.rpc("hub_whoami");
-  return !error && data?.developer === true;
+  return !error && data?.developer === true && (data.admin === true || data.perms?.includes("care.servers") === true);
 }
 
 type Kind = "ok" | "denied" | "token_error" | "error";
@@ -60,7 +61,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const given = req.headers.get("x-cron-secret");
   const isCron = !!given && given === (await cronSecret());
-  if (!isCron && !(await isDeveloper(req))) return json({ error: "unauthorized" }, 401);
+  if (!isCron && !(await mayCheck(req))) return json({ error: "unauthorized" }, 401);
 
   const pat = Deno.env.get("DEV_SUPABASE_PAT") ?? "";
   if (!pat) return json({ error: "no_token" }, 503);
