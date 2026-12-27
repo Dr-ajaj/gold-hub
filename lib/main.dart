@@ -20,6 +20,7 @@ import 'src/shop_link.dart';
 import 'src/shop_screen.dart';
 import 'src/plans.dart';
 import 'src/preview_data.dart';
+import 'src/staff/staff_screen.dart';
 import 'src/theme.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
@@ -157,7 +158,10 @@ class _HubAppState extends State<HubApp> {
           : p == 'fx'
           ? CurrenciesScreen(preview: (previewRates, previewBilling.$2))
           : p == 'team'
-          ? TeamScreen(preview: previewTeam)
+          ? StaffScreen(
+              shops: [_previewShop, _previewShop2],
+              preview: previewStaff(),
+            )
           : p == 'pilot'
           ? PilotScreen(shops: [_previewShop, _previewShop2])
           : p == 'maint'

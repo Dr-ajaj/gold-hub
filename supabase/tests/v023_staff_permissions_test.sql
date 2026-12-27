@@ -119,6 +119,12 @@ select t_perms(array['care.crashes']);
 select t_ok(t_n($q$update crash_reports set resolved_at = now()$q$) >= 2, 'marks crashes');
 select t_ok(t_n($q$update crash_reports set message = 'x'$q$) = 0, 'cannot rewrite them');
 
+-- The server writes down what they changed here, under their own name.
+reset role;
+select t_ok((select count(*) > 0 from audit_log where action = 'staff_billing' and shop_id = 'shop_a' and actor_email = 'help@example.com'), 'a line for the billing change');
+select t_ok((select count(*) = 0 from audit_log where action like 'staff_%' and actor_email is distinct from 'help@example.com'), 'none for the admin');
+set role authenticated;
+
 -- Chosen shops only.
 select t_perms(array['shop.notes','money.view'], array['shop_b']);
 select t_ok(t_n('select 1 from shops') = 1 and t_n('select distinct shop_id from shop_notes') = 1, 'one shop only');

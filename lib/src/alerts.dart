@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'hub_prefs.dart';
 import 'shop_link.dart';
 
 enum AlertLevel { danger, warning, info }
@@ -162,12 +163,16 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
   if (!await link.restore()) {
     return ShopSnapshot(shopName: link.shop.name, connected: false);
   }
+  Future<List<Map<String, dynamic>>> rows(
+    List<String> keys,
+    Future<List<Map<String, dynamic>>> Function() read,
+  ) async => HubPrefs.canAny(keys) ? await read() : const [];
   final r = await Future.wait<Object?>([
     link.license(),
-    link.presence(),
-    link.pendingUsers(),
-    link.authEvents(),
-    link.priceHealth(),
+    rows(const ['shop.status', 'devices.decide'], link.presence),
+    rows(const ['members.requests'], link.pendingUsers),
+    rows(const ['shop.status'], link.authEvents),
+    rows(const ['shop.status', 'care.servers'], link.priceHealth),
     latestShopBuild(link.shop.id),
     link.serverVersion(),
   ]);

@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'chat_kit.dart';
 import 'home_screen.dart' show hubWide;
+import 'hub_prefs.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
@@ -371,6 +372,10 @@ class SupportChatScreen extends StatefulWidget {
 
 class _SupportChatState extends State<SupportChatScreen> {
   SupportPerson get p => widget.person;
+
+  /// The button an employee needs to write to this person.
+  String get _writeKey => p.member == null ? 'chat.reply' : 'chat.staff';
+  bool get _mayWrite => HubPrefs.can(_writeKey);
   late List<Map<String, dynamic>> _msgs = widget.rows.where(p.owns).toList();
   late final _mic = widget.mic ?? Mic();
 
@@ -533,7 +538,7 @@ class _SupportChatState extends State<SupportChatScreen> {
       widget.onRows?.call(widget.rows);
       return true;
     }
-    if (blockedByReadOnly(context)) return false;
+    if (blockedByReadOnly(context, _writeKey)) return false;
     try {
       final l = await _shop();
       await l.supportWrite(
@@ -607,7 +612,7 @@ class _SupportChatState extends State<SupportChatScreen> {
     if (widget.demo) {
       widget.rows.removeWhere(p.owns);
     } else {
-      if (blockedByReadOnly(context)) return;
+      if (blockedByReadOnly(context, 'chat.close')) return;
       try {
         await (await _shop()).supportClose(p.shopUuid, p.member);
         await widget.hub!.from('support_closed').insert({'shop_name': p.shopName, 'title': text});
@@ -650,7 +655,7 @@ class _SupportChatState extends State<SupportChatScreen> {
         ),
         actions: [
           if (_translation case final t?) TranslateButton(t),
-          if (items.isNotEmpty) IconButton(key: const ValueKey('closeThread'), tooltip: 'إغلاق المحادثة', onPressed: _close, icon: const Icon(Icons.task_alt_rounded)),
+          if (items.isNotEmpty && HubPrefs.can('chat.close')) IconButton(key: const ValueKey('closeThread'), tooltip: 'إغلاق المحادثة', onPressed: _close, icon: const Icon(Icons.task_alt_rounded)),
           const SizedBox(width: 6),
         ],
       ),
@@ -662,7 +667,7 @@ class _SupportChatState extends State<SupportChatScreen> {
               children: [
                 Expanded(
                   child: items.isEmpty
-                      ? Center(child: muted('اكتب أول رسالة'))
+                      ? Center(child: muted(_mayWrite ? 'اكتب أول رسالة' : 'لا توجد رسائل'))
                       // Newest at the bottom, where the list opens.
                       : ListView.builder(
                           reverse: true,
@@ -681,11 +686,14 @@ class _SupportChatState extends State<SupportChatScreen> {
                               translation: _translation,
                               selected: _selected == m.id,
                               onSelect: () => setState(() => _selected = _selected == m.id ? null : m.id),
-                              onReply: p.full || widget.demo ? () => setState(() => (_replyTo = m, _selected = null)) : null,
+                              onReply: _mayWrite && (p.full || widget.demo) ? () => setState(() => (_replyTo = m, _selected = null)) : null,
                             );
                           },
                         ),
                 ),
+                if (!_mayWrite)
+                  Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), child: muted('للقراءة فقط'))
+                else
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                   child: ChatComposer(name: 'sup', recorder: _mic, onPickPhoto: _pick, onSend: _send, reply: _replyTo, onCancelReply: () => setState(() => _replyTo = null)),

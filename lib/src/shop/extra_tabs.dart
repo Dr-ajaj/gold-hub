@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'voice_note.dart';
+import '../hub_prefs.dart';
 import '../preview_data.dart';
 import '../shop_link.dart';
 import '../theme.dart';
@@ -441,6 +442,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
   }
 
   Future<List<Map<String, dynamic>>> _loadHistory() async {
+    if (!HubPrefs.admin) return const [];
     if (widget.hub == null) {
       final rows = previewHistory();
       UndoStack.of(widget.shop.id)
@@ -460,7 +462,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
 
   Future<void> _take() async {
     if (_preview) return _snack(context, 'هذه معاينة، لا يوجد خادم');
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'care.backup')) return;
     setState(() => _taking = true);
     try {
       final data = await shopSettingsBackup(widget.link!);
@@ -645,12 +647,14 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
                               ),
                             ),
                           ),
+                          if (HubPrefs.admin) ...[
                           ShopFillPill(
                             'استعادة',
                             onPressed: _working ? null : () => _restore(b),
                           ),
                           SizedBox(width: 6),
                           OutlinePill('انسخ', onPressed: () => _copy(b)),
+                          ],
                         ],
                       ),
                     ),
@@ -661,6 +665,8 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
         ],
       ),
     ),
+    // Undoing and putting back is the admin's.
+    if (HubPrefs.admin) ...[
     SizedBox(height: 12),
     Panel(
       child: Column(
@@ -688,6 +694,7 @@ class _ShopBackupsTabState extends State<ShopBackupsTab> {
         ],
       ),
     ),
+    ],
   ]);
 
   Widget _historyRow(Map<String, dynamic> r) {
@@ -933,7 +940,7 @@ class _ShopNotesTabState extends State<ShopNotesTab> {
 
   Future<void> _add({String? audio, String? mime}) async {
     if (widget.hub == null) return _snack(context, 'هذه معاينة، لا يوجد خادم');
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'shop.notes')) return;
     var t = _c.text.trim();
     if (t.isEmpty && audio != null) t = 'ملاحظة صوتية';
     if (t.isEmpty) return;

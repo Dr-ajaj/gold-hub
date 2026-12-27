@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'shop_devices.dart';
+import 'hub_prefs.dart';
 import 'shop_link.dart';
 import 'tool_screens_2.dart';
 import 'widgets.dart';
@@ -106,7 +107,8 @@ class _DevicesState extends State<DevicesScreen> {
       final id = (await l.license())?['shop_id'] as String?;
       final j = id == null ? null : await l.shopDevices(id);
       final rules = j == null ? null : DeviceRules.fromJson(j);
-      final plain = rules?.enabled == true
+      final plain = rules?.enabled == true ||
+              !HubPrefs.canAny(const ['shop.status', 'devices.decide'])
           ? const <Map<String, dynamic>>[]
           : await l.devices();
       return ShopDevicesData(
@@ -151,7 +153,7 @@ class _DevicesState extends State<DevicesScreen> {
   }
 
   Future<void> _rules(ShopDevicesData s, DeviceRules r) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'devices.rules')) return;
     final was = s.rules!;
     if (r.enabled != was.enabled) {
       final old = was.withoutDevice;
@@ -184,7 +186,7 @@ class _DevicesState extends State<DevicesScreen> {
     Map<String, dynamic> d,
     bool approve,
   ) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'devices.decide')) return;
     final label = deviceLabel(d);
     if (!approve &&
         !await confirmDialog(context, 'حظر $label', '${d['email'] ?? ''}')) {
@@ -198,7 +200,7 @@ class _DevicesState extends State<DevicesScreen> {
   }
 
   Future<void> _toggle(ShopDevicesData s, Map<String, dynamic> d) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'devices.decide')) return;
     final block = d['blocked'] != true;
     final label = deviceLabel(d);
     var reason = '';

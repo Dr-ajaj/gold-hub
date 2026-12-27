@@ -13,6 +13,17 @@ class HubPrefs {
   static bool readOnly = false;
   static bool admin = true;
 
+  /// An employee's name, buttons (staff/perms.dart) and shops (null = all),
+  /// from hub_whoami (v023). The servers refuse the rest; this only decides
+  /// what is shown.
+  static String name = '';
+  static Set<String> perms = const {};
+
+  /// False when the hub did not answer: an employee sees nothing then.
+  static bool known = false;
+  static bool can(String key) => admin || perms.contains(key);
+  static bool canAny(Iterable<String> keys) => admin || keys.any(perms.contains);
+
   /// «العملة» من الإعدادات: عملة عرض مجاميع الدفعات (الأساس دولار، والتحويل
   /// من جدول أسعار الصرف fx_rates). بلا سعر صرف للعملة، المجموع بيضل بالدولار.
   static String currency = 'USD';
@@ -33,6 +44,7 @@ class HubPrefs {
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     dark = p.getBool('dark') ?? true;
+    admin = !(p.getBool('staff') ?? false);
     currency = p.getString('currency') ?? 'USD';
     monthGoal = p.getDouble('month_goal') ?? 0;
     autoLock = p.getBool('auto_lock') ?? true;
@@ -55,6 +67,10 @@ class HubPrefs {
       final r = (await hub.rpc('hub_whoami') as Map).cast<String, dynamic>();
       admin = r['admin'] != false;
       readOnly = r['read_only'] == true;
+      name = '${r['name'] ?? ''}';
+      perms = {for (final p in r['perms'] as List? ?? const []) '$p'};
+      known = true;
+      await (await SharedPreferences.getInstance()).setBool('staff', !admin);
     } catch (_) {}
   }
 

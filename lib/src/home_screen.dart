@@ -30,6 +30,8 @@ import 'shop/shop_ui.dart' show ovalInput;
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'shop_tools_tab.dart';
+import 'staff/staff_home.dart';
+import 'staff/staff_screen.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
@@ -122,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
     await HubPrefs.refresh(hub);
     HubPush.refresh(hub); // keeps this device's token fresh, never blocks
     final rows = await hub.from('shops').select().order('created_at');
+    // An employee's hub is StaffHome: nothing of the admin's is read.
+    if (!HubPrefs.admin) return [for (final r in rows) HubShop.fromRow(r)];
     try {
       _audit = List<Map<String, dynamic>>.from(
         await hub
@@ -403,7 +407,11 @@ class _HomeScreenState extends State<HomeScreen> {
         hub: hub,
         preview: prev ? (previewRates, previewBilling.$2) : null,
       ),
-      'موظفي الدعم' => TeamScreen(hub: hub, preview: prev ? previewTeam : null),
+      'موظفي الدعم' => StaffScreen(
+        hub: hub,
+        shops: shops,
+        preview: prev ? previewStaff() : null,
+      ),
       'تجربة ميزة على محل' => PilotScreen(hub: hub, shops: shops),
       'وضع الصيانة' => MaintenanceScreen(hub: hub, shops: shops),
       'تصدير القاعدة' => ExportScreen(hub: hub),
@@ -1746,6 +1754,15 @@ class _HomeScreenState extends State<HomeScreen> {
             }
             if (!snap.hasData) {
               return Center(child: CircularProgressIndicator());
+            }
+            if (!HubPrefs.admin) {
+              return StaffHome(
+                hub: widget.hub,
+                shops: snap.data!,
+                onSignOut: widget.onSignOut,
+                onTheme: widget.onTheme,
+                onRefresh: _refresh,
+              );
             }
             return _loaded(snap.data!);
           },

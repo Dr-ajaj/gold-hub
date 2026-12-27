@@ -19,11 +19,10 @@ class HubPush {
     try {
       final token = await webPushToken(ask: ask);
       if (token.isEmpty) return 'لم تُفعّل الإشعارات بعد';
-      await hub.from('push_devices').upsert({
-        'token': token,
-        'platform': kIsWeb ? 'web' : 'android',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
+      await hub.rpc(
+        'push_register',
+        params: {'p_token': token, 'p_platform': kIsWeb ? 'web' : 'android'},
+      );
       return null;
     } catch (e) {
       return '$e'.contains('denied')

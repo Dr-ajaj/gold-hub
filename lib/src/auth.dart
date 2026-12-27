@@ -64,6 +64,34 @@ class HubAuth {
     if (!keep && session != null) await db.auth.signOut();
   }
 
+  /// «أول دخول»: the one-time code the admin made for this e-mail, then a
+  /// password of their own.
+  Future<String?> firstSignIn(String email, String code, String password) async {
+    final e = email.trim().toLowerCase();
+    var inside = false;
+    for (final type in const [OtpType.invite, OtpType.recovery]) {
+      try {
+        await db.auth.verifyOTP(email: e, token: code.trim(), type: type);
+        inside = true;
+        break;
+      } on AuthException {
+        continue;
+      } catch (_) {
+        return 'لا يوجد اتصال بالخادم';
+      }
+    }
+    if (!inside) return 'الرمز غير صحيح أو انتهى، اطلب رمزاً جديداً من المدير';
+    try {
+      await db.auth.updateUser(UserAttributes(password: password));
+    } on AuthException catch (x) {
+      await db.auth.signOut();
+      return x.message.toLowerCase().contains('password')
+          ? 'كلمة السر ضعيفة، اختر أطول منها واطلب رمزاً جديداً'
+          : 'تعذّر حفظ كلمة السر، اطلب رمزاً جديداً من المدير';
+    }
+    return mfa.needsCode ? null : _onlyDeveloper();
+  }
+
   Future<String?> sendReset(String email) async {
     try {
       await db.auth.resetPasswordForEmail(email.trim().toLowerCase());

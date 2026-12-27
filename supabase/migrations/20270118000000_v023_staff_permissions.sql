@@ -264,6 +264,27 @@ create trigger crash_guard before update on public.crash_reports for each row ex
 revoke all on function private.guard_billing(), private.guard_contract(), private.guard_shop_plan(),
   private.guard_crash(), private.audit_actor() from public, anon, authenticated;
 
+-- What an employee changes in the hub's own tables is written down by the
+-- server itself (the shops' acts and the payments write their own lines).
+create or replace function private.staff_log() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+begin
+  if pg_trigger_depth() = 1 and private.is_staff() then
+    insert into public.audit_log (action, shop_id, detail) values ('staff_' || tg_table_name, r ->> 'shop_id', jsonb_build_object('op', lower(tg_op)));
+  end if;
+  return null;
+end $$;
+revoke all on function private.staff_log() from public, anon, authenticated;
+do $$
+declare t text;
+begin
+  foreach t in array array['shop_notes', 'shop_visits', 'shop_profiles', 'billing', 'contracts', 'crash_reports', 'leads', 'reminders', 'message_templates', 'changelog'] loop
+    execute format('drop trigger if exists staff_log on public.%I', t);
+    execute format('create trigger staff_log after insert or update or delete on public.%I for each row execute function private.staff_log()', t);
+  end loop;
+end $$;
+
 -- Owner's name and phone share a row with the price, so whoever has no
 -- money.view reads and writes them here.
 create or replace function private.shop_owner_info(p_shop text) returns jsonb
@@ -299,9 +320,12 @@ begin
 end $$;
 -- Whose phones ring: the admin's always (rows from before v023 are the admin's),
 -- an employee's only for what their buttons show. Asked by the push function.
-create or replace function private.push_targets(p_kind text, p_shop text) returns setof text
+-- mine = the admin's own, which get the words of the message; an employee's
+-- phone is only told that there is one.
+drop function if exists private.push_targets(text, text);
+create function private.push_targets(p_kind text, p_shop text) returns table (token text, mine boolean)
 language sql stable security definer set search_path = '' as $$
-  select t.token from public.push_devices t left join public.developers d on d.email = t.email
+  select t.token, t.email is null or d.role is not distinct from 'admin' from public.push_devices t left join public.developers d on d.email = t.email
   where t.email is null or d.role = 'admin'
      or (d.email is not null and not d.paused and (d.shops is null or p_shop = any (d.shops))
          and case p_kind when 'support' then 'chat.read' when 'device' then 'devices.decide' end = any (d.perms));

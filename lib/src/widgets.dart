@@ -288,7 +288,18 @@ Future<bool> _confirm(BuildContext context, String title, String body) async =>
     false;
 
 /// True (and tells the user) when read-only mode blocks a change.
-bool blockedByReadOnly(BuildContext context) {
+/// Also when an employee does not have the step's button [key]; a step with
+/// no key is the admin's alone.
+bool blockedByReadOnly(BuildContext context, [String? key]) {
+  if (!HubPrefs.admin && (key == null || !HubPrefs.can(key))) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: HubColors.line,
+        content: Text('هذه الخطوة ليست ضمن صلاحياتك'),
+      ),
+    );
+    return true;
+  }
   if (!HubPrefs.readOnly) return false;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
@@ -296,7 +307,7 @@ bool blockedByReadOnly(BuildContext context) {
       content: Text(
         HubPrefs.admin
             ? 'وضع القراءة فقط مفعّل: أوقفه من «وضع القراءة فقط» لتتمكن من التعديل'
-            : 'حساب دعم: قراءة فقط',
+            : 'القاعدة في وضع القراءة فقط الآن',
       ),
     ),
   );
