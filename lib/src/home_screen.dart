@@ -865,6 +865,10 @@ class _HomeScreenState extends State<HomeScreen> {
           () => s == null ? null : _openShop(s),
         ),
         'تسجيلات جديدة' => ('راجع', () => s == null ? null : _openShop(s, 2)),
+        'أجهزة بانتظار الموافقة' => (
+          'راجع',
+          () => _openTool('حظر الأجهزة', shops),
+        ),
         'نسخة قديمة' => ('افتح', () => s == null ? null : _openShop(s, 5)),
         final t when t.startsWith('غير متصل') => (
           'صِل',

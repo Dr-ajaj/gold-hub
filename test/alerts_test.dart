@@ -80,6 +80,21 @@ void main() {
       ]),
     );
   });
+  test('devices waiting for approval', () {
+    expect(
+      titles(
+        ShopSnapshot(
+          shopName: 'x',
+          pendingDevices: [
+            {'id': 'a', 'status': 'pending'},
+            {'id': 'b', 'status': 'pending'},
+          ],
+        ),
+      ),
+      ['أجهزة بانتظار الموافقة'],
+    );
+    expect(titles(const ShopSnapshot(shopName: 'x')), isEmpty);
+  });
   test('4 refused sign-ins are not an alert', () {
     expect(
       titles(

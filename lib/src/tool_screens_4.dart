@@ -105,10 +105,22 @@ class _DevicesState extends State<DevicesScreen> {
       }
       final id = (await l.license())?['shop_id'] as String?;
       final j = id == null ? null : await l.shopDevices(id);
-      final rules = j == null ? null : DeviceRules.fromJson(j);
+      final rawRules = j == null ? null : DeviceRules.fromJson(j);
+      // Hide the developer's own devices from this shop's list.
+      final me = l.db.auth.currentUser?.email;
+      final rules = rawRules == null
+          ? null
+          : DeviceRules(
+              enabled: rawRules.enabled,
+              shop: rawRules.shop,
+              owner: rawRules.owner,
+              staff: rawRules.staff,
+              withoutDevice: rawRules.withoutDevice,
+              devices: withoutDeviceEmail(rawRules.devices, me),
+            );
       final plain = rules?.enabled == true
           ? const <Map<String, dynamic>>[]
-          : await l.devices();
+          : withoutDeviceEmail(await l.devices(), me);
       return ShopDevicesData(
         s,
         shopId: id,

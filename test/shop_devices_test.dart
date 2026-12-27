@@ -40,6 +40,22 @@ void main() {
     expect(r.copyWith(shop: (4,)).staff, 1);
   });
 
+  test('withoutDeviceEmail drops the developer own devices', () {
+    final rows = [
+      {'id': 'a', 'email': 'dev@dr-ajaj.com'},
+      {'id': 'b', 'email': 'owner@shop.com'},
+      {'id': 'c', 'email': 'Dev@Dr-Ajaj.com'},
+      {'id': 'd'},
+    ];
+    expect(
+      [for (final d in withoutDeviceEmail(rows, 'dev@dr-ajaj.com')) d['id']],
+      ['b', 'd'],
+    );
+    // No developer e-mail known: keep everything.
+    expect(withoutDeviceEmail(rows, null).length, 4);
+    expect(withoutDeviceEmail(rows, '  ').length, 4);
+  });
+
   testWidgets('decisions, limits and the switch reach the callbacks', (
     t,
   ) async {

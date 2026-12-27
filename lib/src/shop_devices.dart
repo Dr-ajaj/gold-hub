@@ -68,6 +68,22 @@ String deviceLabel(Map<String, dynamic> d) {
 
 String deviceLimitText(int? n) => n == null ? 'بلا حد' : '$n';
 
+/// Drops the developer's own devices from a shop's list: rows whose account
+/// e-mail matches the developer account [me] signed in to that shop's server.
+/// An empty/null [me] keeps every row. Used so the developer's own phones and
+/// browsers don't clutter the shop's device list in the hub.
+List<Map<String, dynamic>> withoutDeviceEmail(
+  List<Map<String, dynamic>> rows,
+  String? me,
+) {
+  final m = me?.trim().toLowerCase();
+  if (m == null || m.isEmpty) return rows;
+  return [
+    for (final d in rows)
+      if ('${d['email'] ?? ''}'.trim().toLowerCase() != m) d,
+  ];
+}
+
 /// One shop's block: the switch, the limits and its devices.
 class ShopDevicesCard extends StatelessWidget {
   const ShopDevicesCard({

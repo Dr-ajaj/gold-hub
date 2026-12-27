@@ -24,6 +24,7 @@ class ShopSnapshot {
     this.license,
     this.presence = const [],
     this.pending = const [],
+    this.pendingDevices = const [],
     this.authEvents = const [],
     this.priceHealth = const [],
     this.latestBuild = 0,
@@ -33,6 +34,11 @@ class ShopSnapshot {
   final bool connected;
   final Map<String, dynamic>? license;
   final List<Map<String, dynamic>> presence, pending, authEvents, priceHealth;
+
+  /// Devices waiting for the developer's approval under «حماية الأجهزة»
+  /// (admin_shop_devices rows with status == 'pending'); empty when the
+  /// protection is off or the server is older than v157.
+  final List<Map<String, dynamic>> pendingDevices;
 
   /// Newest published build of the shop app (site latest.json), 0 = unknown.
   final int latestBuild;
@@ -116,6 +122,14 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
     );
   }
 
+  if (s.pendingDevices.isNotEmpty) {
+    add(
+      AlertLevel.info,
+      'أجهزة بانتظار الموافقة',
+      '${s.pendingDevices.length} جهاز بانتظار الموافقة.',
+    );
+  }
+
   final refused = s.authEvents.where((e) {
     final at = _date(e['at']);
     return e['outcome'] != 'success' &&
@@ -173,6 +187,25 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
   ]);
   final lic = r[0] as Map<String, dynamic>?;
   final shopUuid = lic?['shop_id'];
+  // Devices waiting for approval under «حماية الأجهزة» (v157+), minus the
+  // developer's own account, so they surface in «تحتاج إلى إجراء».
+  final pendingDevices = <Map<String, dynamic>>[];
+  if (shopUuid is String) {
+    final me = link.db.auth.currentUser?.email?.trim().toLowerCase();
+    try {
+      final j = await link.shopDevices(shopUuid);
+      if (j != null && j['enabled'] == true) {
+        for (final d in (j['devices'] as List? ?? const [])) {
+          final m = (d as Map).cast<String, dynamic>();
+          final email = '${m['email'] ?? ''}'.trim().toLowerCase();
+          if ('${m['status']}' == 'pending' &&
+              (me == null || me.isEmpty || email != me)) {
+            pendingDevices.add(m);
+          }
+        }
+      }
+    } catch (_) {}
+  }
   List<Map<String, dynamic>> mine(Object? l) => [
     for (final x in (l as List<Map<String, dynamic>>))
       if (shopUuid == null || x['shop_id'] == null || x['shop_id'] == shopUuid)
@@ -183,6 +216,7 @@ Future<ShopSnapshot> snapshotOf(ShopLink link) async {
     license: lic,
     presence: mine(r[1]),
     pending: r[2] as List<Map<String, dynamic>>,
+    pendingDevices: pendingDevices,
     authEvents: mine(r[3]),
     priceHealth: mine(r[4]),
     latestBuild: r[5] as int,
