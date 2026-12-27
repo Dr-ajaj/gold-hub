@@ -140,7 +140,7 @@ begin
     ('billing',       'select', '{money.view}'), ('billing',       'insert', '{money.pay,money.edit}'), ('billing', 'update', '{money.pay,money.edit}'),
     ('payments',      'select', '{money.view}'), ('payments',      'insert', '{money.pay}'),
     ('contracts',     'select', '{money.view}'), ('contracts',     'insert', '{money.edit}'), ('contracts', 'update', '{money.edit}'),
-    ('shop_plans',    'select', '{money.view,tools.package}'), ('shop_plans', 'insert', '{tools.package}'), ('shop_plans', 'update', '{tools.package}'),
+    ('shop_plans',    'select', '{money.view,tools.package,tools.switches}'), ('shop_plans', 'insert', '{tools.package}'), ('shop_plans', 'update', '{tools.package,tools.switches}'),
     ('crash_reports', 'select', '{care.crashes}'), ('crash_reports', 'update', '{care.crashes}'),
     ('shop_access',   'select', '{care.servers,shop.status}'),
     ('shop_pings',    'select', '{care.servers,shop.status}'), ('shop_pings', 'insert', '{care.servers}'), ('shop_pings', 'update', '{care.servers}'),
@@ -224,12 +224,26 @@ create trigger contract_guard before insert or update on public.contracts for ea
 
 create or replace function private.guard_shop_plan() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare o public.shop_plans;
+declare o public.shop_plans; c public.plans; was numeric[]; now_ numeric[];
 begin
+  if not private.is_staff() then return new; end if;
+  -- An upsert of a row that is there comes back here as its update.
+  if tg_op = 'INSERT' and exists (select 1 from public.shop_plans where shop_id = new.shop_id) then return new; end if;
   if tg_op = 'UPDATE' then o := old; end if;
-  if private.is_staff() and (new.month_price, new.life_price) is distinct from (o.month_price, o.life_price)
-     and not private.can('money.edit', new.shop_id) then
-    raise exception 'not allowed: price' using errcode = '42501';
+  -- «مفاتيح الأدوات» opens and closes tools inside the shop's package; which
+  -- package it is belongs to «الباقة».
+  if (new.plan_id is distinct from o.plan_id or (o.custom and not new.custom))
+     and not private.can('tools.package', new.shop_id) then
+    raise exception 'not allowed: package' using errcode = '42501';
+  end if;
+  -- A price of its own needs money.edit; a package's own price does not.
+  if new.custom and not private.can('money.edit', new.shop_id) then
+    select * into c from public.plans where id = new.plan_id;
+    now_ := array[new.month_price, new.life_price];
+    was := case when o.custom then array[o.month_price, o.life_price] end;
+    if now_ is distinct from was and now_ is distinct from array[c.month_price, c.life_price] then
+      raise exception 'not allowed: price' using errcode = '42501';
+    end if;
   end if;
   return new;
 end $$;

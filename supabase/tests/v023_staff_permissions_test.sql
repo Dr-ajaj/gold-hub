@@ -16,7 +16,7 @@ insert into public.shop_notes(shop_id,body) select id,'x' from shops;
 insert into public.expenses(title,amount,currency) values ('x',1,'USD');
 insert into public.crash_reports(shop_id,fingerprint,kind) select id,'0a0b0c0d','x' from shops;
 insert into public.leads(name) values ('x'); insert into public.shop_backups(shop_id,data) select id,'{}' from shops;
-insert into public.plans(id,name) values ('p1','أ'),('p2','ب') on conflict do nothing;
+insert into public.plans(id,name,month_price) values ('p1','أ',50),('p2','ب',70) on conflict do nothing;
 insert into public.shop_plans(shop_id,plan_id) values ('shop_a','p1');
 
 create function public.t_n(q text) returns int language plpgsql as $$
@@ -71,7 +71,7 @@ begin
     for r in select * from (values
       ('select 1 from billing', '{money.view}'), ('select 1 from payments', '{money.view}'), ('select 1 from contracts', '{money.view}'),
       ('select 1 from shop_notes', '{shop.notes}'), ('select 1 from crash_reports', '{care.crashes}'), ('select 1 from leads', '{office.leads}'),
-      ('select 1 from shop_backups', '{care.backup}'), ('select 1 from shop_plans', '{money.view,tools.package}'), ('select 1 from expenses', '{}'),
+      ('select 1 from shop_backups', '{care.backup}'), ('select 1 from shop_plans', '{money.view,tools.package,tools.switches}'), ('select 1 from expenses', '{}'),
       ('select 1 from audit_log', '{}'), ('select 1 from push_log', '{}'), ('select 1 from push_shop_keys', '{}'),
       ($q$insert into payments(shop_id,amount,currency) values ('shop_a',1,'SAR')$q$, '{money.pay}'),
       ($q$insert into shop_notes(shop_id,body) values ('shop_a','n')$q$, '{shop.notes}'),
@@ -104,7 +104,17 @@ select t_ok(t_n($q$update contracts set permanent = true where shop_id = 'shop_a
 select t_ok(t_n($q$update contracts set terms = 'x' where shop_id = 'shop_a'$q$) = 1, 'contract notes');
 select t_perms(array['tools.package']);
 select t_ok(t_n($q$update shop_plans set plan_id = 'p2' where shop_id = 'shop_a'$q$) = 1, 'package');
-select t_ok(t_n($q$update shop_plans set month_price = 1 where shop_id = 'shop_a'$q$) = 0, 'not its price');
+select t_ok(t_n($q$update shop_plans set custom = true, month_price = 1 where shop_id = 'shop_a'$q$) = 0, 'not its price');
+select t_ok(t_n($q$update shop_plans set custom = true, month_price = 70 where shop_id = 'shop_a'$q$) = 1, 'the package''s own price');
+select t_perms(array['tools.switches']);
+select t_ok(t_n($q$update shop_plans set plan_id = 'p1' where shop_id = 'shop_a'$q$) = 0, 'a switch is not the package');
+select t_ok(t_n($q$update shop_plans set custom = false where shop_id = 'shop_a'$q$) = 0, 'nor back to it');
+select t_ok(t_n($q$update shop_plans set features = '{x}' where shop_id = 'shop_a'$q$) = 1, 'a tool of the shop');
+select t_perms(array['tools.package']);
+select t_ok(t_n($q$insert into shop_plans(shop_id,plan_id) values ('shop_a','p1') on conflict (shop_id) do update set plan_id = excluded.plan_id, custom = false, month_price = null$q$) = 1, 'package by upsert');
+select t_perms(array['money.view','money.pay']);
+select t_ok(t_n($q$insert into billing(shop_id,next_due) values ('shop_a', current_date) on conflict (shop_id) do update set next_due = excluded.next_due$q$) = 1, 'next date by upsert');
+select t_ok(t_n($q$insert into billing(shop_id,amount) values ('shop_a', 5) on conflict (shop_id) do update set amount = excluded.amount$q$) = 0, 'no price by upsert');
 select t_perms(array['care.crashes']);
 select t_ok(t_n($q$update crash_reports set resolved_at = now()$q$) >= 2, 'marks crashes');
 select t_ok(t_n($q$update crash_reports set message = 'x'$q$) = 0, 'cannot rewrite them');
