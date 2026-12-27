@@ -118,7 +118,7 @@ class _ShopVisitsTabState extends State<ShopVisitsTab> {
   Future<void> _write(Future<void> Function(SupabaseClient hub) run) async {
     final hub = widget.hub;
     if (hub == null) return _say(context, 'هذه معاينة، لا يوجد خادم');
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'shop.notes')) return;
     try {
       await run(hub);
     } catch (_) {

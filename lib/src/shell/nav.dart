@@ -30,7 +30,8 @@ class _Badge extends StatelessWidget {
 }
 
 Widget _item(
-  int i, {
+  int i,
+  HubPage page, {
   required bool on,
   required int? badge,
   required VoidCallback onTap,
@@ -57,10 +58,10 @@ Widget _item(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(hubPages[i].icon, size: iconSize, color: fg),
+                  Icon(page.icon, size: iconSize, color: fg),
                   SizedBox(height: 1),
                   Text(
-                    hubPages[i].title,
+                    page.title,
                     maxLines: 1,
                     style: TextStyle(fontSize: 11, height: 1.15, color: fg),
                   ),
@@ -84,10 +85,12 @@ class FloatingNav extends StatelessWidget {
     required this.index,
     required this.onTap,
     this.badges = const {},
+    this.pages = hubPages,
   });
   final int index;
   final ValueChanged<int> onTap;
   final Map<int, int> badges;
+  final List<HubPage> pages;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -101,10 +104,11 @@ class FloatingNav extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < hubPages.length; i++) ...[
+        for (var i = 0; i < pages.length; i++) ...[
           if (i > 0) SizedBox(width: 2),
           _item(
             i,
+            pages[i],
             on: i == index,
             badge: badges[i],
             onTap: () => onTap(i),
@@ -126,10 +130,12 @@ class SideRail extends StatelessWidget {
     required this.index,
     required this.onTap,
     this.badges = const {},
+    this.pages = hubPages,
   });
   final int index;
   final ValueChanged<int> onTap;
   final Map<int, int> badges;
+  final List<HubPage> pages;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -164,11 +170,12 @@ class SideRail extends StatelessWidget {
               ),
             ),
             SizedBox(height: 18),
-            for (var i = 0; i < hubPages.length; i++)
+            for (var i = 0; i < pages.length; i++)
               Padding(
                 padding: EdgeInsets.only(bottom: 6),
                 child: _item(
                   i,
+                  pages[i],
                   on: i == index,
                   badge: badges[i],
                   onTap: () => onTap(i),

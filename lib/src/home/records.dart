@@ -109,7 +109,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     void say(String t) =>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
     if (hub == null) return say('هذه معاينة، لا يوجد خادم');
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'office.leads')) return;
     try {
       await run(hub);
     } catch (_) {

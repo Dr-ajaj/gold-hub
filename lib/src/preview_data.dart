@@ -551,10 +551,58 @@ final previewRates = <Map<String, dynamic>>[
   {'currency': 'USD', 'usd_per_unit': 1, 'updated_at': '2026-12-10'},
 ];
 
-final previewTeam = <Map<String, dynamic>>[
-  {'email': 'admin@example.com', 'name': 'المدير', 'role': 'admin'},
-  {'email': 'support@example.com', 'name': 'موظف دعم', 'role': 'support'},
-];
+/// «الموظفون»: the answer of staff_list() with made-up people.
+Map<String, dynamic> previewStaff() {
+  final now = DateTime.now();
+  String ago(int minutes) =>
+      now.subtract(Duration(minutes: minutes)).toIso8601String();
+  return {
+    'people': [
+      {
+        'email': 'admin@example.com',
+        'name': 'د. محمد',
+        'role': 'admin',
+        'ready': true,
+      },
+      {
+        'email': 'support@example.com',
+        'name': 'موظف الدعم',
+        'role': 'support',
+        'kind': 'support',
+        'perms': ['chat.read', 'chat.reply', 'shop.status', 'shop.notes'],
+        'shops': null,
+        'paused': false,
+        'ready': true,
+        'last_in': ago(12),
+      },
+      {
+        'email': 'accounts@example.com',
+        'name': 'المحاسب',
+        'role': 'support',
+        'kind': 'accounts',
+        'perms': ['money.view', 'money.pay', 'money.edit', 'license.extend'],
+        'shops': ['dar_dahab'],
+        'paused': false,
+        'ready': false,
+      },
+    ],
+    'linked': ['dar_dahab'],
+    'recent': [
+      {
+        'at': ago(18),
+        'action': 'support_reply',
+        'shop_id': 'dar_dahab',
+        'name': 'موظف الدعم',
+      },
+      {
+        'at': ago(1500),
+        'action': 'payment',
+        'shop_id': 'dar_dahab',
+        'name': 'المحاسب',
+      },
+    ],
+  };
+}
 
 Map<String, dynamic> previewPrices() {
   final now = DateTime.now();

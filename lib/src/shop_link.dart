@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -57,10 +58,67 @@ class ShopLink {
 
   /// Second sign-in code on this shop's server.
   late final mfa = Mfa(db.auth);
-  bool get connected => db.auth.currentSession != null && !mfa.needsCode;
+  bool get connected => HubPrefs.admin
+      ? db.auth.currentSession != null && !mfa.needsCode
+      : _tickets[shop.id] != null;
+
+  // ---------- employees (hub v023, shop v186) ----------
+  /// Signed by the hub for ten minutes; the shop's server checks it. An
+  /// employee has no account there.
+  static final _tickets = <String, ({String ticket, String sig, DateTime until})>{};
+  static void forgetTickets() => _tickets.clear();
+
+  Future<bool> _ticket({bool fresh = false}) async {
+    final t = _tickets[shop.id];
+    if (!fresh && t != null && t.until.isAfter(DateTime.now())) return true;
+    _tickets.remove(shop.id);
+    final r = (await hub.rpc('shop_ticket', params: {'p_shop': shop.id}) as Map).cast<String, dynamic>();
+    _tickets[shop.id] = (
+      ticket: r['ticket'] as String,
+      sig: r['sig'] as String,
+      until: DateTime.now().add(Duration(seconds: (r['seconds'] as num).toInt() - 60)),
+    );
+    return true;
+  }
+
+  /// One function of the shop's server. For an employee it goes through
+  /// `staff_call`, which runs it only if their ticket has its button.
+  Future<dynamic> _rpc(String fn, {Map<String, dynamic>? params}) async {
+    if (HubPrefs.admin) return await db.rpc(fn, params: params);
+    for (var again = false; ; again = true) {
+      await _ticket(fresh: again);
+      final t = _tickets[shop.id]!;
+      try {
+        return await db.rpc(
+          'staff_call',
+          params: {'p_ticket': t.ticket, 'p_sig': t.sig, 'p_do': fn, 'p_args': params ?? const {}},
+        );
+      } on PostgrestException catch (e) {
+        if (again || e.details != 'expired') rethrow;
+      }
+    }
+  }
+
+  /// Makes a new secret for the tickets and gives it to both servers. Only
+  /// the admin's hub, signed in to the shop, can.
+  Future<void> linkStaff() async {
+    _guard();
+    final r = Random.secure();
+    final secret = [for (var i = 0; i < 32; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+    await db.rpc('admin_staff_key', params: {'p_secret': secret});
+    await hub.rpc('staff_key_set', params: {'p_shop': shop.id, 'p_secret': secret});
+    await _log('staff_link');
+  }
 
   /// Restores the saved session of this shop, if any.
   Future<bool> restore() async {
+    if (!HubPrefs.admin) {
+      try {
+        return await _ticket();
+      } catch (_) {
+        return false;
+      }
+    }
     final raw = (await SharedPreferences.getInstance()).getString(_prefKey);
     if (raw == null) return false;
     try {
@@ -134,6 +192,10 @@ class ShopLink {
   ]) async {
     _guard();
     if (quiet) return op();
+    if (!HubPrefs.admin) {
+      await op();
+      return _log(action, detail);
+    }
     Map<String, dynamic>? before, after;
     try {
       before = await shopSnapshot(this, sections: {section});
@@ -188,7 +250,7 @@ class ShopLink {
 
   // ---------- read ----------
   Future<Map<String, dynamic>?> license() async {
-    final all = _list(await db.rpc('admin_shops'));
+    final all = _list(await _rpc('admin_shops'));
     for (final s in all) {
       if (s['shop_id'] == shop.id) return _mirror(s);
     }
@@ -203,7 +265,7 @@ class ShopLink {
     final live = lic['type'] == 'until' && lic['active'] != false;
     final until = live ? '${lic['until'] ?? ''}'.split('T').first : '';
     final v = until.isEmpty ? null : until;
-    if (_mirrored.containsKey(shop.id) && _mirrored[shop.id] == v) return lic;
+    if (!HubPrefs.admin || _mirrored.containsKey(shop.id) && _mirrored[shop.id] == v) return lic;
     hub
         .from('shops')
         .update({'license_until': v})
@@ -215,7 +277,7 @@ class ShopLink {
   /// SQL version of this shop's server; 0 = older than v168, null = unknown.
   Future<int?> serverVersion() async {
     try {
-      return (await db.rpc('server_version') as num).toInt();
+      return (await _rpc('server_version') as num).toInt();
     } on PostgrestException catch (e) {
       return e.code == 'PGRST202' ? 0 : null;
     } catch (_) {
@@ -224,33 +286,35 @@ class ShopLink {
   }
 
   Future<List<Map<String, dynamic>>> members(String shopId) async =>
-      _list(await db.rpc('admin_members', params: {'p_shop': shopId}));
+      _list(await _rpc('admin_members', params: {'p_shop': shopId}));
   Future<List<Map<String, dynamic>>> presence() async =>
-      _list(await db.rpc('admin_presence'));
+      _list(await _rpc('admin_presence'));
   Future<List<Map<String, dynamic>>> pendingUsers() async =>
-      _list(await db.rpc('admin_pending_users'));
+      _list(await _rpc('admin_pending_users'));
 
   /// Server price fetch health (shops on 1.3.11+; empty when missing).
   Future<List<Map<String, dynamic>>> priceHealth() async {
     try {
-      return _list(await db.rpc('admin_price_health'));
+      return _list(await _rpc('admin_price_health'));
     } catch (_) {
       return const [];
     }
   }
 
   Future<List<Map<String, dynamic>>> authEvents() async => _list(
-    await db
-        .from('auth_events')
-        .select()
-        .order('at', ascending: false)
-        .limit(100),
+    HubPrefs.admin
+        ? await db
+              .from('auth_events')
+              .select()
+              .order('at', ascending: false)
+              .limit(100)
+        : await _rpc('admin_auth_events'),
   );
 
   /// Database size against the free plan (shops on 1.3.12+; null when missing).
   Future<Map<String, dynamic>?> storage(String shopUuid) async {
     try {
-      return ((await db.rpc(
+      return ((await _rpc(
         'storage_status',
         params: {'p_shop': shopUuid},
       )) as Map).cast();
@@ -262,7 +326,7 @@ class ShopLink {
   /// Clears the chosen records (v177). Returns the number of rows removed.
   Future<int> cleanRecords(String shopUuid, int keepDays, List<String> what) async {
     _guard();
-    final r = await db.rpc(
+    final r = await _rpc(
       'storage_clean',
       params: {'p_shop': shopUuid, 'p_keep_days': keepDays, 'p_what': what},
     );
@@ -272,7 +336,7 @@ class ShopLink {
 
   /// The shop's whole data as JSON, in the shape a restore takes (v177).
   Future<String> export(String shopUuid) async {
-    final r = await db.rpc('shop_export', params: {'p_shop': shopUuid});
+    final r = await _rpc('shop_export', params: {'p_shop': shopUuid});
     await _log('shop_export');
     return jsonEncode(r);
   }
@@ -284,7 +348,7 @@ class ShopLink {
   }) async {
     try {
       return _list(
-        await db.rpc(
+        await _rpc(
           'admin_activity',
           params: {'p_shop': shopUuid, 'p_limit': limit},
         ),
@@ -297,7 +361,7 @@ class ShopLink {
   /// Deletes one row of the shop's activity log (developer only, v159).
   Future<void> deleteActivity(String shopUuid, String id) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_activity_delete',
       params: {'p_shop': shopUuid, 'p_id': id},
     );
@@ -307,7 +371,7 @@ class ShopLink {
   /// Deletes the log rows written before [before].
   Future<void> clearActivity(String shopUuid, DateTime before) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_activity_clear',
       params: {
         'p_shop': shopUuid,
@@ -332,7 +396,7 @@ class ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_license',
           params: {
             'p_shop': shopId,
@@ -352,7 +416,7 @@ class ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_pause',
           params: {'p_shop': shopId, 'p_paused': paused},
         );
@@ -366,7 +430,7 @@ class ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_owner_message',
           params: {'p_shop': shopId, 'p_message': message.trim()},
         );
@@ -380,7 +444,7 @@ class ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_lock_grace',
           params: {
             'p_shop': shopId,
@@ -397,7 +461,7 @@ class ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_theme',
           params: {'p_shop': shopId, 'p_theme': theme},
         );
@@ -416,7 +480,7 @@ class ShopLink {
     await _tracked(
       'members',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_block',
           params: {
             'p_member': memberId,
@@ -437,10 +501,10 @@ extension SupportDevices on ShopLink {
   /// employee's own (`member_id`).
   Future<List<Map<String, dynamic>>> supportInbox() async {
     try {
-      return _list(await db.rpc('admin_support_all'));
+      return _list(await _rpc('admin_support_all'));
     } catch (e) {
       if (!isMissingRpc(e)) rethrow;
-      return _list(await db.rpc('admin_support_inbox'));
+      return _list(await _rpc('admin_support_inbox'));
     }
   }
 
@@ -448,7 +512,7 @@ extension SupportDevices on ShopLink {
   /// where only the owner's conversation exists.
   Future<List<Map<String, dynamic>>?> supportPeople() async {
     try {
-      return _list(await db.rpc('admin_support_people'));
+      return _list(await _rpc('admin_support_people'));
     } catch (e) {
       if (isMissingRpc(e)) return null;
       rethrow;
@@ -457,7 +521,7 @@ extension SupportDevices on ShopLink {
 
   // Pictures and voice (shop migration v178).
   Future<String> supportMedia(String messageId) async =>
-      await db.rpc('support_media', params: {'p_id': messageId}) as String;
+      await _rpc('support_media', params: {'p_id': messageId}) as String;
 
   /// One message to the owner ([member] null) or to an employee. [full] = the
   /// server has v182; before that a reply and the shape of a sound are left out.
@@ -477,12 +541,12 @@ extension SupportDevices on ShopLink {
       if (kind != null) ...{'p_kind': kind, 'p_data': base64Encode(bytes!), 'p_seconds': seconds},
     };
     if (full) {
-      await db.rpc(
+      await _rpc(
         'admin_support_write',
         params: {'p_shop': shopUuid, 'p_member': member, 'p_body': body, ...media, 'p_wave': wave, 'p_reply': reply},
       );
     } else {
-      await db.rpc(
+      await _rpc(
         kind == null ? 'admin_support_reply' : 'admin_support_send_media',
         params: {'p_shop': shopUuid, 'p_body': body, ...media},
       );
@@ -491,22 +555,24 @@ extension SupportDevices on ShopLink {
   }
 
   Future<void> supportRead(String shopUuid, String? member) async =>
-      db.rpc('admin_support_read', params: {'p_shop': shopUuid, 'p_member': member});
+      _rpc('admin_support_read', params: {'p_shop': shopUuid, 'p_member': member});
 
   Future<void> supportClose(String shopUuid, String? member) async {
     _guard();
     if (member == null) {
-      await db.rpc('admin_support_close', params: {'p_shop': shopUuid});
+      await _rpc('admin_support_close', params: {'p_shop': shopUuid});
     } else {
-      await db.rpc('admin_support_close_one', params: {'p_shop': shopUuid, 'p_member': member});
+      await _rpc('admin_support_close_one', params: {'p_shop': shopUuid, 'p_member': member});
     }
     await _log('support_close', const {});
   }
 
   /// The shop has its own translation account and its switch is open (v182).
   Future<bool> translateOpen(String shopUuid) async {
+    // The shop's own function asks for an account there.
+    if (!HubPrefs.admin) return false;
     try {
-      return await db.rpc('translate_open', params: {'p_shop': shopUuid}) == true;
+      return await _rpc('translate_open', params: {'p_shop': shopUuid}) == true;
     } catch (_) {
       return false;
     }
@@ -521,7 +587,7 @@ extension SupportDevices on ShopLink {
   /// Push tokens of a shop's devices (v143 admin_push_tokens); [] on old servers.
   Future<List<String>> pushTokens(String shopId) async {
     try {
-      final r = await db.rpc('admin_push_tokens', params: {'p_shop': shopId});
+      final r = await _rpc('admin_push_tokens', params: {'p_shop': shopId});
       return [for (final t in (r as List? ?? const [])) '$t'];
     } catch (_) {
       return const [];
@@ -529,7 +595,7 @@ extension SupportDevices on ShopLink {
   }
 
   Future<List<Map<String, dynamic>>> devices() async =>
-      _list(await db.rpc('admin_devices'));
+      _list(await _rpc('admin_devices'));
 
   Future<void> setDeviceBlock(
     String deviceId,
@@ -538,7 +604,7 @@ extension SupportDevices on ShopLink {
     String reason,
   ) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_device_block',
       params: {'p_device': deviceId, 'p_blocked': blocked, 'p_reason': reason},
     );
@@ -555,7 +621,7 @@ extension ShopProtection on ShopLink {
   /// The switch, the limits and the devices of a shop; null = older server.
   Future<Map<String, dynamic>?> shopDevices(String shopId) async {
     try {
-      return ((await db.rpc(
+      return ((await _rpc(
         'admin_shop_devices',
         params: {'p_shop': shopId},
       )) as Map).cast();
@@ -573,7 +639,7 @@ extension ShopProtection on ShopLink {
     int? staff,
   }) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_device_rules',
       params: {
         'p_shop': shopId,
@@ -593,7 +659,7 @@ extension ShopProtection on ShopLink {
 
   Future<void> decideDevice(String id, String label, bool approve) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_decide_device',
       params: {'p_id': id, 'p_approve': approve},
     );
@@ -606,7 +672,7 @@ extension ShopLinkFeatures on ShopLink {
   /// The shop server's lowest allowed build ({min_build}).
   Future<Map<String, dynamic>?> appConfig() async {
     try {
-      return ((await db.rpc('admin_app_config')) as Map).cast();
+      return ((await _rpc('admin_app_config')) as Map).cast();
     } catch (_) {
       return null;
     }
@@ -615,7 +681,7 @@ extension ShopLinkFeatures on ShopLink {
   /// «ثيم شاشة الأسعار» now on the shop's TV screen (v154: screen_prices
   /// returns `screen_theme`); null = not chosen yet (the default theme).
   Future<String?> screenTheme() async {
-    final r = await db.rpc('screen_prices');
+    final r = await _rpc('screen_prices');
     final s = (r is Map ? r['settings'] : null);
     final t = s is Map ? s['screen_theme'] : null;
     return t is String ? t : null;
@@ -625,7 +691,7 @@ extension ShopLinkFeatures on ShopLink {
   /// within a minute.
   Future<void> setScreenTheme(String theme) async {
     _guard();
-    await db.rpc('admin_screen_theme', params: {'p_theme': theme});
+    await _rpc('admin_screen_theme', params: {'p_theme': theme});
     await _log('set_screen_theme', {'theme': theme});
   }
 
@@ -634,7 +700,7 @@ extension ShopLinkFeatures on ShopLink {
   /// its server is older than v184.
   Future<int?> webSkip() async {
     try {
-      return (((await db.rpc('web_channel')) as Map)['skip'] as num?)?.toInt() ?? 0;
+      return (((await _rpc('web_channel')) as Map)['skip'] as num?)?.toInt() ?? 0;
     } catch (_) {
       return null;
     }
@@ -643,7 +709,7 @@ extension ShopLinkFeatures on ShopLink {
   /// Sends the shop's web app back to the build before [build]; 0 undoes it.
   Future<void> setWebSkip(int build) async {
     _guard();
-    await db.rpc('admin_set_web_skip', params: {'p_build': build});
+    await _rpc('admin_set_web_skip', params: {'p_build': build});
     await _log('set_web_skip', {'build': build});
   }
 
@@ -652,7 +718,7 @@ extension ShopLinkFeatures on ShopLink {
     await _tracked(
       'app',
       () async {
-        await db.rpc('admin_set_min_build', params: {'p_build': build});
+        await _rpc('admin_set_min_build', params: {'p_build': build});
       },
       'set_min_build',
       {'build': build},
@@ -663,7 +729,7 @@ extension ShopLinkFeatures on ShopLink {
   /// Every tool with its state for [shopId]:
   /// {plan, full, features:[{key,title_ar,released,full_plan,state,open,note}]}.
   Future<Map<String, dynamic>?> features(String shopId) async {
-    final r = await db.rpc('admin_features', params: {'p_shop': shopId});
+    final r = await _rpc('admin_features', params: {'p_shop': shopId});
     return r == null ? null : (r as Map).cast();
   }
 
@@ -673,7 +739,7 @@ extension ShopLinkFeatures on ShopLink {
   Future<bool> setShopName(String shopId, String name) async {
     _guard();
     try {
-      await db.rpc(
+      await _rpc(
         'admin_set_shop_name',
         params: {'p_shop': shopId, 'p_name': name},
       );
@@ -694,7 +760,7 @@ extension ShopLinkFeatures on ShopLink {
     await _tracked(
       'tools',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_feature',
           params: {
             'p_shop': shopId,
@@ -718,7 +784,7 @@ extension ShopLinkFeatures on ShopLink {
     Map<String, int?> limits,
   ) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_feature_limits',
       params: {
         'p_shop': shopId,
@@ -733,7 +799,7 @@ extension ShopLinkFeatures on ShopLink {
   /// Releases a tool to this server (until then it stays closed for all).
   Future<void> setFeatureReleased(String key, bool released) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_feature_released',
       params: {'p_key': key, 'p_released': released},
     );
@@ -743,7 +809,7 @@ extension ShopLinkFeatures on ShopLink {
   /// Most staff accounts for [shopId]; null = no limit (plan default:
   /// basic 1, full no limit). Older servers throw (see [isMissingRpc]).
   Future<int?> staffLimit(String shopId) async {
-    final r = await db.rpc('admin_staff_limit', params: {'p_shop': shopId});
+    final r = await _rpc('admin_staff_limit', params: {'p_shop': shopId});
     return (r as num?)?.toInt();
   }
 
@@ -752,7 +818,7 @@ extension ShopLinkFeatures on ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_staff_limit',
           params: {'p_shop': shopId, 'p_limit': limit},
         );
@@ -767,7 +833,7 @@ extension ShopLinkFeatures on ShopLink {
     await _tracked(
       'license',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_set_plan',
           params: {'p_shop': shopId, 'p_plan': plan},
         );
@@ -792,7 +858,7 @@ extension ShopLinkWhatsNew on ShopLink {
   /// video_url, show, audience, updated_at, state ('auto'|'on'|'off'),
   /// shop_updated_at, shop_updated_by, effective}.
   Future<List<Map<String, dynamic>>> whatsNew(String shopUuid) async {
-    final r = await db.rpc('admin_whats_new', params: {'p_shop': shopUuid});
+    final r = await _rpc('admin_whats_new', params: {'p_shop': shopUuid});
     return _list((r as Map?)?['items']);
   }
 
@@ -806,7 +872,7 @@ extension ShopLinkWhatsNew on ShopLink {
     required String audience,
   }) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_upsert_whats_new',
       params: {
         'p_version': version,
@@ -822,7 +888,7 @@ extension ShopLinkWhatsNew on ShopLink {
   /// The update's global switch on this shop server.
   Future<void> setWhatsNewShow(String version, bool show) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_whats_new_show',
       params: {'p_version': version, 'p_show': show},
     );
@@ -836,7 +902,7 @@ extension ShopLinkWhatsNew on ShopLink {
     String state,
   ) async {
     _guard();
-    final r = await db.rpc(
+    final r = await _rpc(
       'admin_set_shop_whats_new',
       params: {'p_shop': shopUuid, 'p_version': version, 'p_state': state},
     );
@@ -855,7 +921,7 @@ extension ShopLinkHubPush on ShopLink {
     required String shopId,
   }) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_connect_hub_push',
       params: {'p_url': url, 'p_secret': secret, 'p_shop': shopId},
     );
@@ -870,7 +936,7 @@ extension ShopLinkMembers on ShopLink {
   /// Sign-ups that never confirmed their e-mail:
   /// [{id, email, created_at, member_shop_id}].
   Future<List<Map<String, dynamic>>> unconfirmedUsers() async =>
-      _list(await db.rpc('admin_unconfirmed_users'));
+      _list(await _rpc('admin_unconfirmed_users'));
 
   /// Adds ([memberId] null) or updates a member of [shopId].
   Future<void> saveMember({
@@ -883,7 +949,7 @@ extension ShopLinkMembers on ShopLink {
     await _tracked(
       'members',
       () async {
-        await db.rpc(
+        await _rpc(
           'admin_save_member',
           params: {
             'p_shop': shopId,
@@ -903,7 +969,7 @@ extension ShopLinkMembers on ShopLink {
     await _tracked(
       'members',
       () async {
-        await db.rpc('admin_remove_member', params: {'p_member': memberId});
+        await _rpc('admin_remove_member', params: {'p_member': memberId});
       },
       'remove_member',
       {'email': email},
@@ -919,7 +985,7 @@ extension ShopLinkMembers on ShopLink {
     bool confirmEmail = false,
   }) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_set_password',
       params: {
         'p_user': userId,
@@ -937,7 +1003,7 @@ extension ShopLinkMembers on ShopLink {
     String role,
   ) async {
     _guard();
-    await db.rpc(
+    await _rpc(
       'admin_approve_user',
       params: {'p_user': userId, 'p_shop': shopId, 'p_role': role},
     );
@@ -946,13 +1012,13 @@ extension ShopLinkMembers on ShopLink {
 
   Future<void> rejectUser(String userId, String email) async {
     _guard();
-    await db.rpc('admin_reject_user', params: {'p_user': userId});
+    await _rpc('admin_reject_user', params: {'p_user': userId});
     await _log('reject_user', {'email': email});
   }
 
   Future<void> confirmEmail(String email) async {
     _guard();
-    await db.rpc('admin_confirm_email', params: {'p_email': email});
+    await _rpc('admin_confirm_email', params: {'p_email': email});
     await _log('confirm_email', {'email': email});
   }
 }
@@ -965,6 +1031,7 @@ String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
   if (e is PostgrestException) {
     if (e.code == '42501') {
+      if (!HubPrefs.admin) return 'هذه الخطوة ليست ضمن صلاحياتك في هذا المحل';
       if (e.message.contains('reserved')) return 'هذا البريد خاص بالمطوّر';
       return 'رفض الخادم: هذا الحساب ليس مطوّراً في هذا المحل';
     }

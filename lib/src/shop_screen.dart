@@ -228,6 +228,9 @@ class _ShopScreenState extends State<ShopScreen> {
     _loadBill();
     final package = _loadPackage();
     final ok = await _link!.restore();
+    if (!ok && !HubPrefs.admin) {
+      _error = 'سيرفر هذا المحل غير مربوط بحسابات الموظفين بعد، أخبر المدير';
+    }
     if (ok && !await _link!.mfa.check()) await _reload();
     if (mounted) setState(() => _ready = true);
     await package;
@@ -265,8 +268,12 @@ class _ShopScreenState extends State<ShopScreen> {
       : payKinds.where((e) => e.$1 == k).map((e) => e.$2).firstOrNull;
 
   /// Saves part of this shop's hub `billing` row (other columns kept).
-  Future<void> _saveBill(Map<String, dynamic> values, String done) async {
-    if (blockedByReadOnly(context)) return;
+  Future<void> _saveBill(
+    Map<String, dynamic> values,
+    String done, {
+    String key = 'money.edit',
+  }) async {
+    if (blockedByReadOnly(context, key)) return;
     if (_preview) {
       setState(() => _bill = {...?_bill, ...values});
       return _previewToast();
@@ -316,6 +323,8 @@ class _ShopScreenState extends State<ShopScreen> {
         hub.from('shop_plans').select().eq('shop_id', id).maybeSingle(),
         hub.from('shop_profiles').select().eq('shop_id', id).maybeSingle(),
         hub.from('shops').select('name, city').eq('id', id).maybeSingle(),
+        if (!HubPrefs.admin && HubPrefs.can('shop.info'))
+          hub.rpc('shop_owner_info', params: {'p_shop': id}),
       ]);
       if (!mounted) return;
       setState(() {
@@ -324,6 +333,7 @@ class _ShopScreenState extends State<ShopScreen> {
         _data = {
           ...?(r[2] as Map<String, dynamic>?),
           ...?(r[3] as Map<String, dynamic>?),
+          if (r.length > 4) ...?(r[4] as Map?)?.cast<String, dynamic>(),
         };
       });
     } catch (_) {}
@@ -331,17 +341,26 @@ class _ShopScreenState extends State<ShopScreen> {
 
   /// Saves the package in the hub, then opens and closes the tools and sets
   /// the staff limit on the shop's server to match it.
-  Future<void> _savePackage(ShopPlan p, String done) async {
-    if (_busy || blockedByReadOnly(context)) return;
+  Future<void> _savePackage(
+    ShopPlan p,
+    String done, {
+    String key = 'tools.package',
+  }) async {
+    if (_busy || blockedByReadOnly(context, key)) return;
     if (_preview) {
       setState(() => _pkg = p);
       return _previewToast();
     }
     setState(() => _busy = true);
     try {
-      await widget.hub!
-          .from('shop_plans')
-          .upsert(p.toRow(widget.shop.id), onConflict: 'shop_id');
+      final row = p.toRow(widget.shop.id);
+      final table = widget.hub!.from('shop_plans');
+      // An employee with «مفاتيح الأدوات» changes the row that is there.
+      if (HubPrefs.admin || _pkg == null) {
+        await table.upsert(row, onConflict: 'shop_id');
+      } else {
+        await table.update(row).eq('shop_id', widget.shop.id);
+      }
       await widget.hub!.from('audit_log').insert({
         'action': 'set_package',
         'shop_id': widget.shop.id,
@@ -349,7 +368,9 @@ class _ShopScreenState extends State<ShopScreen> {
       });
       _pkg = p;
       final price = p.priceFor(_bill?['kind']);
-      if (price != null && price != _num(_bill?['amount'])) {
+      if (price != null &&
+          price != _num(_bill?['amount']) &&
+          HubPrefs.can('money.edit')) {
         await widget.hub!.from('billing').upsert({
           'shop_id': widget.shop.id,
           'amount': price,
@@ -430,7 +451,7 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Future<void> _pickPackage(Plan p) async {
-    if (_busy || blockedByReadOnly(context)) return;
+    if (_busy || blockedByReadOnly(context, 'tools.package')) return;
     if (_pkg != null && !_pkg!.custom && _pkg!.plan.id == p.id) return;
     if (!await confirmDialog(
       context,
@@ -512,6 +533,7 @@ class _ShopScreenState extends State<ShopScreen> {
         ..addAll([if (on) f.key]),
     ),
     on ? 'فُتحت لهذا المحل' : 'أُقفلت لهذا المحل',
+    key: HubPrefs.can('tools.switches') ? 'tools.switches' : 'tools.package',
   );
 
   Map<String, dynamic> get _shopData => {
@@ -523,8 +545,13 @@ class _ShopScreenState extends State<ShopScreen> {
     ..._data,
   };
 
+  /// The shop's name is the admin's (it reaches the shop's app too).
+  bool _mayEdit(String key) =>
+      HubPrefs.admin || HubPrefs.can('shop.info') && shopDataTable(key) != 'shops';
+
   Future<void> _editData(String key, String title) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'shop.info')) return;
+    if (!_mayEdit(key)) return _toast('هذا الحقل للمدير فقط');
     final long = key == 'description' || key == 'shop_info';
     final v = await askForm(
       context,
@@ -548,13 +575,22 @@ class _ShopScreenState extends State<ShopScreen> {
       setState(() => _data = {..._data, key: t});
       return _previewToast();
     }
-    if (shopDataTable(key) == 'billing') {
+    if (shopDataTable(key) == 'billing' && HubPrefs.admin) {
       return _saveBill({key: t.isEmpty ? null : t}, 'حُفظت بيانات المحل');
     }
     setState(() => _busy = true);
     try {
       final now = DateTime.now().toUtc().toIso8601String();
-      if (shopDataTable(key) == 'shops') {
+      if (shopDataTable(key) == 'billing') {
+        // An employee sees and changes the owner's row without the money.
+        await widget.hub!.rpc(
+          'shop_owner_info_set',
+          params: {
+            'p_shop': widget.shop.id,
+            'p_info': {key: t.isEmpty ? null : t},
+          },
+        );
+      } else if (shopDataTable(key) == 'shops') {
         await widget.hub!
             .from('shops')
             .update({key: t, 'updated_at': now})
@@ -595,7 +631,7 @@ class _ShopScreenState extends State<ShopScreen> {
   /// Saves «طريقة الدفع» (keeps the other billing columns). Read-only mode
   /// blocks it like the other hub writes here; a preview only shows it.
   Future<void> _setPayKind(String kind) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'money.edit')) return;
     if (_preview) {
       setState(() => _bill = {...?_bill, 'kind': kind});
       return _previewToast();
@@ -625,9 +661,11 @@ class _ShopScreenState extends State<ShopScreen> {
     setState(() => _busy = true);
     try {
       _lic = await l.license();
-      _members = await l.members(_shopId);
-      _presence = await l.presence();
-      _events = await l.authEvents();
+      if (_mayMembers) _members = await l.members(_shopId);
+      if (HubPrefs.canAny(const ['shop.status', 'devices.decide'])) {
+        _presence = await l.presence();
+      }
+      if (HubPrefs.can('shop.status')) _events = await l.authEvents();
       _connected = true;
       _error = null;
     } catch (e) {
@@ -635,9 +673,11 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     if (_connected) {
       await _reloadTools(l);
-      _pushCount = (await l.pushTokens(_shopId)).length;
+      if (HubPrefs.can('care.push')) {
+        _pushCount = (await l.pushTokens(_shopId)).length;
+      }
       // Fills «↶ تراجع» from the hub's log once per run (REFERENCE §35).
-      if (!UndoStack.of(widget.shop.id).seeded) {
+      if (HubPrefs.admin && !UndoStack.of(widget.shop.id).seeded) {
         try {
           await loadHistory(widget.hub!, widget.shop.id);
         } catch (_) {}
@@ -649,6 +689,7 @@ class _ShopScreenState extends State<ShopScreen> {
   /// Tools, plan and update type load on their own: an older shop server
   /// without the tool switches still shows the other tabs.
   Future<void> _reloadTools(ShopLink l) async {
+    if (!_mayTools) return;
     final r = await Future.wait<Object?>([
       l.features(_shopId).then<Object?>((v) => v, onError: (Object e) => e),
       l.appConfig(),
@@ -750,7 +791,10 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     children: [
                       _header(),
-                      if (_connected) ..._body() else _connectPanel(),
+                      if (_connected || !HubPrefs.admin)
+                        ..._body()
+                      else
+                        _connectPanel(),
                     ],
                   ),
                 ),
@@ -760,10 +804,32 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   // ---------- header ----------
+  bool get _mayMembers => HubPrefs.canAny(const [
+    'members.requests',
+    'members.edit',
+    'members.block',
+  ]);
+  bool get _mayTools =>
+      HubPrefs.canAny(const ['tools.switches', 'tools.package']);
+
+  /// One of an employee's buttons that needs the shop's own server.
+  bool _live(String key) => _connected && HubPrefs.can(key);
+
+  /// The tabs this person has something in (indexes of [shopTabLabels]).
+  List<int> get _tabs => HubPrefs.admin
+      ? const [0, 1, 2]
+      : [
+          if (_subscriptionTab().isNotEmpty) 0,
+          if (_connected && _mayMembers) 1,
+          if (_moreTab().isNotEmpty) 2,
+        ];
+
   /// (label, color, filled) of the shop's license state.
   (String, Color, bool) _status() {
     if (!_connected) return ('غير متصل', HubColors.outline, false);
     final l = _lic ?? const {};
+    // An employee without «حالة المحل» is not told the licence.
+    if (!l.containsKey('active')) return ('متصل', HubColors.sage, false);
     if (l['active'] == false) return ('ملغى', HubColors.danger, true);
     if (l['paused'] == true) return ('موقوف', HubColors.danger, true);
     final until = DateTime.tryParse('${l['until'] ?? ''}');
@@ -787,7 +853,7 @@ class _ShopScreenState extends State<ShopScreen> {
       else if (planAr != null)
         'خطة $planAr',
       ?payKindName(_bill?['kind']),
-      if (_connected)
+      if (_connected && l['type'] != null)
         l['type'] == 'until' && until != null ? 'لحد ${dmy(until)}' : 'دائم',
       if (s.pilot) 'محل تجربة',
       if (s.maintenance) 'صيانة',
@@ -803,7 +869,7 @@ class _ShopScreenState extends State<ShopScreen> {
       end: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_connected) _undoArrows(),
+          if (_connected && HubPrefs.admin) _undoArrows(),
           if (_connected && !_preview)
             IconButton(
               tooltip: 'تحديث',
@@ -982,39 +1048,59 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
-  List<Widget> _body() => [
-    LineTabs(
-      labels: shopTabLabels,
-      index: _tab,
-      onTap: (i) => setState(() => _tab = i),
-      trailing: _openAppButton(),
-    ),
-    if (_busy) ...[LinearProgressIndicator(minHeight: 2), SizedBox(height: 10)],
-    if (_error != null)
-      Padding(
-        padding: EdgeInsets.only(bottom: 10),
-        child: Text(
-          _error!,
-          style: TextStyle(color: HubColors.danger, fontSize: 12.5),
+  List<Widget> _body() {
+    final tabs = _tabs;
+    if (tabs.isEmpty) {
+      return [
+        if (_busy) LinearProgressIndicator(minHeight: 2),
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Text(
+            _busy ? 'جارٍ التحميل…' : _error ?? 'لا شيء لك في هذا المحل بعد',
+            textAlign: TextAlign.center,
+            style: mutedStyle,
+          ),
+        ),
+      ];
+    }
+    final at = tabs.contains(_tab) ? tabs.indexOf(_tab) : 0;
+    return [
+      LineTabs(
+        labels: [for (final t in tabs) shopTabLabels[t]],
+        index: at,
+        onTap: (i) => setState(() => _tab = tabs[i]),
+        trailing: _openAppButton(),
+      ),
+      if (_busy) ...[
+        LinearProgressIndicator(minHeight: 2),
+        SizedBox(height: 10),
+      ],
+      if (_error != null)
+        Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Text(
+            _error!,
+            style: TextStyle(color: HubColors.danger, fontSize: 12.5),
+          ),
+        ),
+      FingerPager(
+        key: const ValueKey('shopTabs'),
+        tall: true,
+        gap: 32,
+        index: at,
+        count: tabs.length,
+        onChanged: (i) => setState(() => _tab = tabs[i]),
+        builder: (_, i) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: switch (tabs[i]) {
+            0 => _subscriptionTab(),
+            1 => [_membersTab()],
+            _ => _moreTab(),
+          },
         ),
       ),
-    FingerPager(
-      key: const ValueKey('shopTabs'),
-      tall: true,
-      gap: 32,
-      index: _tab,
-      count: shopTabLabels.length,
-      onChanged: (i) => setState(() => _tab = i),
-      builder: (_, i) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: switch (i) {
-          0 => _subscriptionTab(),
-          1 => [_membersTab()],
-          _ => _moreTab(),
-        },
-      ),
-    ),
-  ];
+    ];
+  }
 
   Widget? _openAppButton() {
     final url = shopWebApps[widget.shop.id];
@@ -1155,31 +1241,10 @@ class _ShopScreenState extends State<ShopScreen> {
     final (price, paid, rest, cur) = paidSummary(_bill, _payments, today);
     final lastPay = _payments.firstOrNull;
 
-    return [
-      if (_plans.isEmpty)
-        _tools({ShopToolsPart.plan})
-      else
-        ShopPlanCard(
-          plans: _plans,
-          current: _pkg,
-          serverPlan: ShopToolsTab.planName(_features?['plan'] as String?),
-          busy: _busy,
-          pending:
-              _features != null &&
-              (_switchChanges.isNotEmpty ||
-                  _limitChanges.isNotEmpty ||
-                  _staffPending),
-          onPick: _pickPackage,
-          onCustom: _customPackage,
-          onApply: () => _applyPackage('طُبّقت الباقة'),
-          onTrial: () => _setPlan('trial'),
-          onPrice: _packagePrice,
-          onLimit: _packageLimit,
-        ),
-      Sec(
-        key: ValueKey('licenseCard'),
-        title: 'الترخيص والدفع',
-        children: [
+    final admin = HubPrefs.admin, can = HubPrefs.can;
+    final permanent = type != 'until';
+    final licence = [
+      if (admin)
           Padding(
             key: ValueKey('payKindRow'),
             padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
@@ -1210,13 +1275,18 @@ class _ShopScreenState extends State<ShopScreen> {
               ],
             ),
           ),
+          if (can('money.view'))
           DRow(
             key: ValueKey('priceRow'),
             title: _priceTitle,
             sub: price == null ? 'لم يُكتب · اضغط لكتابته' : money(price, cur),
-            onTap: _busy ? null : _editPrice,
-            end: [ActText('تعديل', onTap: _busy ? null : _editPrice)],
+            onTap: _busy || !can('money.edit') ? null : _editPrice,
+            end: [
+              if (can('money.edit'))
+                ActText('تعديل', onTap: _busy ? null : _editPrice),
+            ],
           ),
+          if (can('money.view'))
           DRow(
             key: ValueKey('paidRow'),
             title: 'المدفوع',
@@ -1226,8 +1296,11 @@ class _ShopScreenState extends State<ShopScreen> {
                 'آخر دفعة ${dmy(lastPay['paid_on'])}'
                     '${'${lastPay['paid_via'] ?? ''}'.isEmpty ? '' : ' · ${lastPay['paid_via']}'}',
             ].join(' · '),
-            end: [ActText('سجّل دفعة', onTap: _recordPayment)],
+            end: [
+              if (can('money.pay')) ActText('سجّل دفعة', onTap: _recordPayment),
+            ],
           ),
+          if (can('money.view'))
           DRow(
             key: ValueKey('leftRow'),
             title: 'الباقي',
@@ -1242,6 +1315,9 @@ class _ShopScreenState extends State<ShopScreen> {
                 ? HubColors.sage
                 : HubColors.warn,
           ),
+          if (admin ||
+          l['type'] != null &&
+              HubPrefs.canAny(const ['license.extend', 'money.view']))
           DRow(
             title: type == 'until' && until != null
                 ? 'ينتهي ${dmy(until)}'
@@ -1253,6 +1329,8 @@ class _ShopScreenState extends State<ShopScreen> {
                 : 'باقي $left يوم',
             subColor: left != null && left < 0 ? HubColors.danger : null,
             end: [
+              // Only the admin changes a permanent licence.
+              if (admin || can('license.extend') && !permanent)
               OutlinePill(
                 'تمديد',
                 key: ValueKey('extend'),
@@ -1261,6 +1339,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
             ],
           ),
+          if (can('money.view'))
           DRow(
             key: ValueKey('paymentRow'),
             title: 'الدفعة الجاية',
@@ -1270,9 +1349,12 @@ class _ShopScreenState extends State<ShopScreen> {
                 ? '${dmy(_bill!['next_due'])} · متأخرة ${-due} يوم'
                 : '${dmy(_bill!['next_due'])} · باقي $due يوم',
             subColor: due != null && due < 0 ? HubColors.danger : null,
-            onTap: _editDue,
-            end: [ActText('سجّل دفعة', onTap: _recordPayment)],
+            onTap: can('money.pay') ? _editDue : null,
+            end: [
+              if (can('money.pay')) ActText('سجّل دفعة', onTap: _recordPayment),
+            ],
           ),
+          if (admin || _live('care.push'))
           DRow(
             key: ValueKey('pushRow'),
             title: 'أجهزة الإشعارات',
@@ -1284,6 +1366,7 @@ class _ShopScreenState extends State<ShopScreen> {
             subColor: push == 0 ? HubColors.warn : null,
             end: [if (push == 0) EndNote('تنبيه', color: HubColors.warn)],
           ),
+          if (admin || _live('license.extend'))
           DRow(
             title: 'مهلة قبل القفل',
             sub: grace == null ? 'لا توجد مهلة' : 'لحد ${fmtDate(grace)}',
@@ -1304,15 +1387,44 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
             ],
           ),
-        ],
-      ),
+    ];
+    return [
+      if (_plans.isEmpty) ...[
+        if (admin) _tools({ShopToolsPart.plan}),
+      ] else if (admin || _live('tools.package'))
+        ShopPlanCard(
+          plans: _plans,
+          current: _pkg,
+          serverPlan: ShopToolsTab.planName(_features?['plan'] as String?),
+          busy: _busy,
+          pending:
+              _features != null &&
+              (_switchChanges.isNotEmpty ||
+                  _limitChanges.isNotEmpty ||
+                  _staffPending),
+          onPick: _pickPackage,
+          onCustom: _customPackage,
+          onApply: () => _applyPackage('طُبّقت الباقة'),
+          onTrial: admin ? () => _setPlan('trial') : null,
+          onPrice: can('money.edit') ? _packagePrice : null,
+          onLimit: _packageLimit,
+        ),
+      if (licence.isNotEmpty)
+        Sec(
+          key: ValueKey('licenseCard'),
+          title: 'الترخيص والدفع',
+          children: licence,
+        ),
+      if (can('shop.info'))
       ShopDataCard(
         data: _shopData,
         onEdit: _busy ? null : _editData,
         onOpenMap: (u) =>
             launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication),
       ),
-      if (_pkg == null)
+      if (!admin && (!_connected || !_mayTools))
+        ...const []
+      else if (_pkg == null)
         _tools({ShopToolsPart.tools})
       else ...[
         ...featureSections(
@@ -1341,7 +1453,14 @@ class _ShopScreenState extends State<ShopScreen> {
         )) {
       return;
     }
-    await _saveBill({'next_due': day}, 'جُدّد الاشتراك حتى ${dmy(day)}');
+    await _saveBill(
+      {'next_due': day},
+      'جُدّد الاشتراك حتى ${dmy(day)}',
+      key: 'money.pay',
+    );
+    if (!HubPrefs.can('license.extend')) {
+      return _toast('سُجّل الموعد الجديد. تمديد الترخيص نفسه للمدير');
+    }
     await _write(
       (k) => k.setLicense(
         _shopId,
@@ -1387,7 +1506,7 @@ class _ShopScreenState extends State<ShopScreen> {
         ('month', 'شهر', 'لحد ${plus(30)}'),
         ('year', 'سنة', 'لحد ${plus(365)}'),
         ('date', 'لتاريخ…', 'تختاره'),
-        ('permanent', 'دائم', 'بلا نهاية'),
+        if (HubPrefs.admin) ('permanent', 'دائم', 'بلا نهاية'),
       ],
     );
     if (pick == null || !mounted) return;
@@ -1430,12 +1549,15 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Future<void> _pickUntil(String? until) async {
     final now = DateTime.now();
+    final base = DateTime.tryParse(until ?? '') ?? now;
     final d = await showDatePicker(
       context: context,
       initialDate:
           DateTime.tryParse(until ?? '') ?? now.add(Duration(days: 30)),
       firstDate: now,
-      lastDate: DateTime(now.year + 10),
+      lastDate: HubPrefs.admin
+          ? DateTime(now.year + 10)
+          : (base.isBefore(now) ? now : base).add(const Duration(days: 365)),
     );
     if (d == null) return;
     final s = d.toIso8601String().substring(0, 10);
@@ -1508,12 +1630,13 @@ class _ShopScreenState extends State<ShopScreen> {
       child: child,
     );
 
-    return [
-      Sec(
-        key: ValueKey('moreCard'),
-        children: [
+    final admin = HubPrefs.admin, can = HubPrefs.can;
+    final rows = <Widget>[
+          if (_live('shop.status'))
           fold(0, _activity(), note: '$online متصلين'),
+          if (_live('shop.status'))
           fold(1, _signIns(), note: '${_events.length}'),
+          if (admin)
           fold(
             2,
             FlatPanels(
@@ -1551,6 +1674,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
             ),
           ),
+          if (can('care.backup'))
           fold(
             3,
             FlatPanels(
@@ -1563,6 +1687,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
             ),
           ),
+          if (_live('shop.message'))
           fold(
             4,
             DRow(
@@ -1585,6 +1710,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ],
             ),
           ),
+          if (can('shop.notes'))
           fold(
             5,
             FlatPanels(
@@ -1595,6 +1721,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
             ),
           ),
+          if (admin)
           fold(
             6,
             DRow(
@@ -1623,6 +1750,7 @@ class _ShopScreenState extends State<ShopScreen> {
               ],
             ),
           ),
+          if (_live('shop.theme'))
           fold(
             7,
             Column(
@@ -1654,6 +1782,7 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
             note: theme == null ? 'متوقف' : 'يعمل',
           ),
+          if (_live('tools.news'))
           fold(
             8,
             ShopWhatsNewPanel(
@@ -1662,10 +1791,14 @@ class _ShopScreenState extends State<ShopScreen> {
               preview: _preview ? previewWhatsNew : null,
             ),
           ),
+          if (can('money.view'))
           fold(9, ShopReceiptsTab(shop: widget.shop, hub: widget.hub)),
+          if (can('shop.notes'))
           fold(10, ShopVisitsTab(shop: widget.shop, hub: widget.hub)),
-        ],
-      ),
+    ];
+    return [
+      if (rows.isNotEmpty) Sec(key: ValueKey('moreCard'), children: rows),
+      if (admin)
       Sec(
         key: ValueKey('sensitiveCard'),
         title: 'إجراءات حساسة',
@@ -1822,10 +1955,16 @@ class _ShopScreenState extends State<ShopScreen> {
         builder: (_) => ActivityLogScreen(
           shopName: widget.shop.name,
           load: () async => _preview ? previewActivity() : l!.activity(_shopId),
-          delete: (id) async =>
-              _preview ? _previewToast() : l!.deleteActivity(_shopId, id),
-          clear: (before) async =>
-              _preview ? _previewToast() : l!.clearActivity(_shopId, before),
+          // Only the admin removes anything from it.
+          delete: !HubPrefs.admin
+              ? null
+              : (id) async =>
+                    _preview ? _previewToast() : l!.deleteActivity(_shopId, id),
+          clear: !HubPrefs.admin
+              ? null
+              : (before) async => _preview
+                    ? _previewToast()
+                    : l!.clearActivity(_shopId, before),
         ),
       ),
     );

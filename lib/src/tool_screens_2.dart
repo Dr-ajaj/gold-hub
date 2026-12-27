@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'hub_prefs.dart';
 import 'shop_link.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -107,7 +108,7 @@ Future<bool> recordPayment(
   HubShop s,
   Map<String, dynamic>? bill,
 ) async {
-  if (blockedByReadOnly(context)) return false;
+  if (blockedByReadOnly(context, 'money.pay')) return false;
   final v = await askForm(
     context,
     'دفعة جديدة · ${s.name}',
@@ -156,7 +157,7 @@ Future<bool> editPaymentDue(
   HubShop s,
   Map<String, dynamic>? bill,
 ) async {
-  if (blockedByReadOnly(context)) return false;
+  if (blockedByReadOnly(context, 'money.pay')) return false;
   final picked = await showDatePicker(
     context: context,
     initialDate: DateTime.tryParse('${bill?['next_due']}') ?? DateTime.now(),
@@ -164,6 +165,16 @@ Future<bool> editPaymentDue(
     lastDate: DateTime(2035),
   );
   if (picked == null || !context.mounted) return false;
+  if (!HubPrefs.can('money.edit')) {
+    // The amount belongs to «تعديل السعر والعقد».
+    if (hub == null) return false;
+    await hub.from('billing').upsert({
+      'shop_id': s.id,
+      'next_due': dayOf(picked.toIso8601String()),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    return true;
+  }
   final v = await askForm(
     context,
     'المبلغ المعتاد · ${s.name}',
@@ -310,7 +321,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                         ),
                       ),
                     if (mine.isEmpty) muted('لا توجد دفعات مسجّلة بعد'),
-                    SizedBox(height: 12),
+                    if (HubPrefs.can('money.pay')) SizedBox(height: 12),
+                    if (HubPrefs.can('money.pay'))
                     Row(
                       children: [
                         Expanded(
@@ -377,7 +389,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _add() async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'shop.notes')) return;
     final t = _c.text.trim();
     if (t.isEmpty || widget.hub == null || _shop == null) return;
     await widget.hub!.from('shop_notes').insert({
@@ -469,7 +481,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       widget.preview ?? await loadTemplates(widget.hub!);
 
   Future<void> _edit([Map<String, dynamic>? t]) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'office.templates')) return;
     final v = await askForm(context, t == null ? 'قالب جديد' : 'تعديل القالب', [
       'العنوان',
       'نص الرسالة',
@@ -485,7 +497,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> t) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'office.templates')) return;
     if (widget.hub == null ||
         !await confirmDialog(context, 'احذف القالب؟', '${t['title']}')) {
       return;
@@ -496,7 +508,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('قوالب الرسائل', [
-    muted('تظهر القوالب في شاشة «رسائل وثيمات وإقفال» لإرسالها بضغطة.'),
+    if (HubPrefs.admin)
+      muted('تظهر القوالب في شاشة «رسائل وثيمات وإقفال» لإرسالها بضغطة.'),
     SizedBox(height: 12),
     SizedBox(
       height: 50,

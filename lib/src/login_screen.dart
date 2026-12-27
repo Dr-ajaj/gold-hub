@@ -16,13 +16,27 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  final _codeField = TextEditingController();
+
+  /// «أول دخول»: a one-time code from the admin instead of a password.
+  bool _first = false;
   bool _hide = true, _busy = false, _remember = true;
   late bool _needsCode = widget.auth?.mfa.needsCode ?? false;
   String? _error, _info;
 
   Future<void> _go() async {
-    if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'اكتب الإيميل وكلمة السر');
+    if (_email.text.trim().isEmpty ||
+        _pass.text.isEmpty ||
+        (_first && _codeField.text.trim().isEmpty)) {
+      setState(
+        () => _error = _first
+            ? 'اكتب الإيميل والرمز وكلمة سر جديدة'
+            : 'اكتب الإيميل وكلمة السر',
+      );
+      return;
+    }
+    if (_first && _pass.text.length < 10) {
+      setState(() => _error = 'اختر كلمة سر من 10 أحرف على الأقل');
       return;
     }
     final auth = widget.auth;
@@ -31,7 +45,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = _info = null;
     });
-    final err = await auth.signIn(_email.text, _pass.text, remember: _remember);
+    final err = _first
+        ? await auth.firstSignIn(_email.text, _codeField.text, _pass.text)
+        : await auth.signIn(_email.text, _pass.text, remember: _remember);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -157,9 +173,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofill: AutofillHints.email,
                     ),
                     SizedBox(height: 16),
+                    if (_first) ...[
+                      _PillField(
+                        icon: Icons.pin_outlined,
+                        hint: 'الرمز الذي وصلك',
+                        controller: _codeField,
+                        keyboard: TextInputType.number,
+                        autofill: AutofillHints.oneTimeCode,
+                      ),
+                      SizedBox(height: 16),
+                    ],
                     _PillField(
                       icon: Icons.lock_outline,
-                      hint: 'كلمة السر',
+                      hint: _first ? 'كلمة سر جديدة' : 'كلمة السر',
                       controller: _pass,
                       obscure: _hide,
                       autofill: AutofillHints.password,
@@ -190,6 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         Spacer(),
+                        if (!_first)
                         TextButton(
                           onPressed: _busy ? null : _forgot,
                           child: Text('نسيت كلمة السر؟'),
@@ -220,7 +247,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: HubColors.onSand,
                               ),
                             )
-                          : Text('دخول'),
+                          : Text(_first ? 'حفظ ودخول' : 'دخول'),
+                    ),
+                    SizedBox(height: 8),
+                    TextButton(
+                      key: ValueKey('firstSignIn'),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _first = !_first;
+                              _error = _info = null;
+                              _pass.clear();
+                            }),
+                      child: Text(
+                        _first ? 'عندي كلمة سر' : 'أول دخول؟ عندي رمز',
+                      ),
                     ),
                   ],
                 ),

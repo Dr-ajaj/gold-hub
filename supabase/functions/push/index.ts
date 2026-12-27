@@ -4,9 +4,12 @@
 // Callers:
 //  1. A shop's database trigger (header x-shop-secret; hub keeps only its sha256
 //     in push_shop_keys). Body: {shop, kind, to: 'developer'|'shop', text, tokens}
-//     to=developer -> all push_devices; to=shop -> the tokens the shop sent.
-//  2. The signed-in developer (hub app, Authorization: Bearer <jwt>).
+//     to=developer -> private.push_targets (v023): the admin's phones, and those
+//     of employees whose buttons show it; to=shop -> the tokens the shop sent.
+//  2. The signed-in admin, or an employee with «تجربة إشعارات الموبايل»
+//     (hub app, Authorization: Bearer <jwt>).
 //     Body: {tokens?: string[], title, text, toDeveloper?: boolean}
+//     toDeveloper = the caller's own phones.
 //  3. The hub database itself (x-cron-secret), e.g. a new crash kind (v007).
 // Secret: Edge secret FIREBASE_SA = the service-account JSON (never returned/logged).
 import postgres from "npm:postgres@3.4.5";
@@ -25,15 +28,24 @@ async function sha256(s: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function isDeveloper(req: Request): Promise<boolean> {
+/** The caller's e-mail when they may send ('' = an admin), else null. */
+async function sender(req: Request): Promise<string | null> {
   const auth = req.headers.get("authorization");
-  if (!auth?.startsWith("Bearer ")) return false;
+  if (!auth?.startsWith("Bearer ")) return null;
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } },
   });
   const { data, error } = await sb.rpc("hub_whoami");
-  return !error && data?.developer === true;
+  if (error || data?.developer !== true) return null;
+  if (data.admin === true) return "";
+  if (data.read_only === true || !data.perms?.includes("care.push")) return null;
+  const { data: u } = await sb.auth.getUser(auth.slice(7));
+  return u.user?.email?.toLowerCase() ?? null;
 }
+
+type Target = { token: string; mine: boolean };
+const targets = async (kind: string, shop: string | null) =>
+  (await sql`select token, mine from private.push_targets(${kind}, ${shop})`) as unknown as Target[];
 
 // ---- Google OAuth token from the service account (cached ~50 min) ----
 let _tok: { v: string; exp: number } | null = null;
@@ -120,7 +132,7 @@ Deno.serve(async (req) => {
     if (cronSecret) {
       const [s] = await sql`select decrypted_secret as s from vault.decrypted_secrets where name = 'access_cron_secret'`;
       if (!s || s.s !== cronSecret) return json({ error: "forbidden" }, 403);
-      const tokens = (await sql`select token from public.push_devices`).map((r) => r.token as string);
+      const tokens = (await targets("hub", null)).map((r) => r.token);
       const r = await send(tokens, clip(b.title, 80) || "عطل جديد", clip(b.text, 180));
       if (r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
       await sql`insert into public.push_log (shop_id, direction, sent, failed)
@@ -135,8 +147,8 @@ Deno.serve(async (req) => {
         join public.shops s on s.id = k.shop_id where k.shop_id = ${shop}`;
       if (!k || k.secret_hash !== await sha256(shopSecret)) return json({ error: "forbidden" }, 403);
       const toDev = b.to === "developer";
-      const tokens = toDev
-        ? (await sql`select token from public.push_devices`).map((r) => r.token as string)
+      const to = toDev ? await targets(b.kind === "device" ? "device" : "support", shop) : [];
+      const tokens = toDev ? to.filter((x) => x.mine).map((x) => x.token)
         : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
       // kind 'notify' = the shop's developer panel sent a message/theme/update
       // with «إشعار للموبايل» on: it carries its own title.
@@ -145,15 +157,24 @@ Deno.serve(async (req) => {
         ? (b.kind === "device" ? `جهاز جديد · ${k.name}` : `رسالة دعم · ${k.name}`)
         : b.kind === "notify" ? (clip(b.title, 80) || String(k.name)) : "ردّ من الدعم";
       const r = await send(tokens, title, clip(b.text, 180));
+      // An employee's phone only hears that something came, not its words.
+      const staff = to.filter((x) => !x.mine).map((x) => x.token);
+      if (staff.length) {
+        const s = await send(staff, title, b.kind === "device" ? "ينتظر الموافقة" : "وصلت رسالة جديدة");
+        r.sent += s.sent, r.failed += s.failed, r.dead.push(...s.dead);
+      }
       if (toDev && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
       await sql`insert into public.push_log (shop_id, direction, sent, failed)
         values (${shop}, ${toDev ? "to_developer" : "to_shop"}, ${r.sent}, ${r.failed})`;
       return json({ sent: r.sent, failed: r.failed });
     }
 
-    if (!(await isDeveloper(req))) return json({ error: "forbidden" }, 403);
+    const who = await sender(req);
+    if (who === null) return json({ error: "forbidden" }, 403);
     const tokens = b.toDeveloper === true
-      ? (await sql`select token from public.push_devices`).map((r) => r.token as string)
+      ? who === ""
+        ? (await targets("hub", null)).map((r) => r.token)
+        : (await sql`select token from public.push_devices where email = ${who}`).map((r) => r.token as string)
       : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
     const r = await send(tokens, clip(b.title, 80) || "قاعدة البيانات", clip(b.text, 300));
     if (b.toDeveloper === true && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;

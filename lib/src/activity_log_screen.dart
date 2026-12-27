@@ -16,10 +16,12 @@ class ActivityLogScreen extends StatefulWidget {
   });
   final String shopName;
   final Future<List<Map<String, dynamic>>> Function() load;
-  final Future<void> Function(String id) delete;
+
+  /// Null (an employee): the log is only read.
+  final Future<void> Function(String id)? delete;
 
   /// Deletes everything older than the given time.
-  final Future<void> Function(DateTime before) clear;
+  final Future<void> Function(DateTime before)? clear;
 
   @override
   State<ActivityLogScreen> createState() => _ActivityLogState();
@@ -113,11 +115,12 @@ class _ActivityLogState extends State<ActivityLogScreen> {
       title: '$who ${_verbs[e['action']] ?? ''} · $what',
       sub: fmtDate(e['at']),
       end: [
+        if (widget.delete != null)
         OutlinedButton(
           onPressed: _busy
               ? null
               : () =>
-                    _run('حذف السطر؟', what, () => widget.delete('${e['id']}')),
+                    _run('حذف السطر؟', what, () => widget.delete!('${e['id']}')),
           child: Text('احذف', style: TextStyle(color: HubColors.danger)),
         ),
       ],
@@ -180,6 +183,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                         );
                       },
                     ),
+                    if (widget.clear != null) ...[
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: _busy
@@ -187,7 +191,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                           : () => _run(
                               'حذف الأقدم من 6 أشهر؟',
                               widget.shopName,
-                              () => widget.clear(
+                              () => widget.clear!(
                                 DateTime.now().subtract(
                                   const Duration(days: 183),
                                 ),
@@ -202,7 +206,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                           : () => _run(
                               'إفراغ السجل كله؟',
                               '${widget.shopName}: لا يمكن استرجاعه.',
-                              () => widget.clear(
+                              () => widget.clear!(
                                 DateTime.now().add(const Duration(days: 1)),
                               ),
                             ),
@@ -211,6 +215,7 @@ class _ActivityLogState extends State<ActivityLogScreen> {
                         style: TextStyle(color: HubColors.danger),
                       ),
                     ),
+                    ],
                   ],
                 ),
         ),

@@ -833,8 +833,11 @@ class ShopPlanCard extends StatelessWidget {
   /// The shop's server does not match the package yet.
   final bool pending;
   final void Function(Plan p) onPick;
-  final VoidCallback onCustom, onApply, onTrial;
-  final void Function(bool monthly) onPrice;
+  final VoidCallback onCustom, onApply;
+
+  /// Null: not this person's to do.
+  final VoidCallback? onTrial;
+  final void Function(bool monthly)? onPrice;
   final void Function(String key, String title) onLimit;
 
   @override
@@ -848,7 +851,9 @@ class ShopPlanCard extends StatelessWidget {
       note: c == null ? serverPlan : null,
       end: Padding(
         padding: EdgeInsetsDirectional.only(start: 8),
-        child: ActText('تجربة', key: ValueKey('planTrial'), onTap: on(onTrial)),
+        child: onTrial == null
+            ? SizedBox()
+            : ActText('تجربة', key: ValueKey('planTrial'), onTap: on(onTrial!)),
       ),
       children: [
         Padding(
@@ -895,13 +900,13 @@ class ShopPlanCard extends StatelessWidget {
             'shopMonth',
             'السعر الشهري',
             '${planNumber(c.month)} $cur',
-            on(() => onPrice(true)),
+            onPrice == null ? null : on(() => onPrice!(true)),
           ),
           editRow(
             'shopLife',
             'السعر الدائم',
             '${planNumber(c.life)} $cur',
-            on(() => onPrice(false)),
+            onPrice == null ? null : on(() => onPrice!(false)),
           ),
           for (final (k, title) in planLimits)
             editRow(
