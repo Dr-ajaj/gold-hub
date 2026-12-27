@@ -120,6 +120,7 @@ class ShopToolsTab extends StatelessWidget {
     'entry_guard',
     'phone_landscape',
     'piece_barcode',
+    'price_screen',
     'sale_drafts',
     'staff_chat',
     'support_staff',

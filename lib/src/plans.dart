@@ -58,15 +58,23 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('stickers', 'طباعة الملصقات', server: 'stickers'),
       PlanFeature('scrap', 'حساب الكسر', server: 'scrap'),
       PlanFeature('cashbox', 'إدارة الصندوق اليومي', server: 'cashbox'),
-      PlanFeature('compare', 'مقارنة أداء الفروع والموظفين'),
+      PlanFeature(
+        'compare',
+        'مقارنة أداء الفروع والموظفين',
+        server: 'branches',
+      ),
     ],
   ),
   (
     'مزايا الشاملة',
     [
       PlanFeature('expenses', 'المصروفات ودراسات الجدوى', server: 'expenses'),
-      PlanFeature('transfer', 'نقل البضاعة بين الفروع'),
-      PlanFeature('owner_panel', 'لوحة تحكم المالك'),
+      PlanFeature(
+        'transfer',
+        'نقل البضاعة بين الفروع',
+        server: 'branch_transfer',
+      ),
+      PlanFeature('owner_panel', 'لوحة تحكم المالك', server: 'owner_panel'),
       PlanFeature('priority_support', 'دعم أولوية', always: true),
     ],
   ),
@@ -78,7 +86,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('album', 'الألبوم الخاص', server: 'album'),
       PlanFeature('vip', 'كبار العملاء', server: 'vip'),
       PlanFeature('expert_eye', 'القطع الراكدة', server: 'expert_eye'),
-      PlanFeature('seasons', 'بوصلة المواسم', built: false),
+      PlanFeature('seasons', 'بوصلة المواسم', server: 'seasons'),
       PlanFeature('opportunity', 'تنبيه السعر', server: 'opportunity'),
       PlanFeature('wealth', 'ميزان الثروة', server: 'wealth'),
     ],
@@ -121,8 +129,9 @@ const planLimits = <(String, String)>[
 ];
 
 /// Limits the shop's server enforces: package limit → (switch, its number).
-/// Staff has its own call; branches are not enforced yet.
+/// Staff has its own call.
 const planServerLimits = <String, (String, String)>{
+  'branches': ('branches', 'branches'),
   'pieces': ('display_pieces', 'pieces'),
   'groups': ('display_pieces', 'categories'),
   'karats': ('shop_limits', 'karats'),

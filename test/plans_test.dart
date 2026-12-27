@@ -120,7 +120,7 @@ void main() {
         for (final f in l)
           if (f.server == null && !f.always && f.built) f.key,
     };
-    expect(waiting, {'compare', 'transfer', 'owner_panel'});
+    expect(waiting, isEmpty);
   });
 
   test('a shop row: follows the package, or keeps its own when custom', () {
