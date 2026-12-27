@@ -36,7 +36,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('calc', 'الحسبة الكاملة: بيع وشراء وتبديل', always: true),
       PlanFeature('drafts', 'المسودات والأسعار اليومية', server: 'sale_drafts'),
       PlanFeature('zakat', 'حاسبة زكاة الذهب', server: 'zakat'),
-      PlanFeature('qr', 'باركود ورمز QR لكل قطعة', built: false),
+      PlanFeature('qr', 'باركود ورمز QR لكل قطعة', server: 'piece_qr'),
       PlanFeature('reports', 'التقارير بالغرام', server: 'reports'),
       PlanFeature('customers', 'سجل العملاء والديون', server: 'customers'),
       PlanFeature('whatsapp', 'الفواتير عبر واتساب', server: 'whatsapp'),
@@ -55,7 +55,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
     'مزايا الاحترافية',
     [
       PlanFeature('stock', 'المخزون بالقطعة', server: 'display_pieces'),
-      PlanFeature('stickers', 'طباعة الملصقات', built: false),
+      PlanFeature('stickers', 'طباعة الملصقات', server: 'stickers'),
       PlanFeature('scrap', 'حساب الكسر', server: 'scrap'),
       PlanFeature('cashbox', 'إدارة الصندوق اليومي', server: 'cashbox'),
       PlanFeature('compare', 'مقارنة أداء الفروع والموظفين'),
@@ -74,8 +74,8 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
     'مزايا الماسية',
     [
       PlanFeature('shield', 'الدرع الذهبي', server: 'shield'),
-      PlanFeature('showcase', 'المعرض الحي', built: false),
-      PlanFeature('album', 'الألبوم الخاص', built: false),
+      PlanFeature('showcase', 'المعرض الحي', server: 'showcase'),
+      PlanFeature('album', 'الألبوم الخاص', server: 'album'),
       PlanFeature('vip', 'كبار العملاء', server: 'vip'),
       PlanFeature('expert_eye', 'القطع الراكدة', server: 'expert_eye'),
       PlanFeature('seasons', 'بوصلة المواسم', built: false),
