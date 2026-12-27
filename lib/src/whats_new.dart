@@ -152,7 +152,7 @@ class _ShopWhatsNewPanelState extends State<ShopWhatsNewPanel> {
       return _toast(context, 'هذه معاينة، لا يوجد خادم');
     }
     final l = widget.link;
-    if (l == null || blockedByReadOnly(context)) return;
+    if (l == null || blockedByReadOnly(context, 'tools.news')) return;
     setState(() => _busy = true);
     try {
       final r = await l.setShopWhatsNew(widget.shopId, version, state);
@@ -409,7 +409,7 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
     String done,
   ) async {
     if (_isPreview) return _toast(context, 'هذه معاينة، لا يوجد خادم');
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'tools.news')) return;
     if (targets.isEmpty) return _toast(context, 'لا يوجد محل متصل');
     setState(() => _busy = true);
     final failed = <String>[];

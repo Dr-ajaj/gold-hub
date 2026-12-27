@@ -856,7 +856,7 @@ class _BackupState extends State<BackupScreen> {
       );
 
   Future<void> _take(HubShop s) async {
-    if (blockedByReadOnly(context) || widget.hub == null) return;
+    if (blockedByReadOnly(context, 'care.backup') || widget.hub == null) return;
     setState(() => _busy = s.id);
     try {
       final data = await shopSettingsBackup(ShopLink(s, widget.hub!));
@@ -973,7 +973,7 @@ class _ChangelogState extends State<ChangelogScreen> {
       );
 
   Future<void> _add() async {
-    if (blockedByReadOnly(context) || widget.hub == null) return;
+    if (blockedByReadOnly(context, 'office.templates') || widget.hub == null) return;
     final v = await askForm(context, 'نسخة جديدة', [
       'التطبيق (dar_dahab أو hub)',
       'رقم النسخة (1.3.13)',
@@ -1133,7 +1133,7 @@ class _ContractsState extends State<ContractsScreen> {
   }
 
   Future<void> _edit(HubShop s, Map<String, dynamic>? c) async {
-    if (blockedByReadOnly(context) || widget.hub == null) return;
+    if (blockedByReadOnly(context, 'money.edit') || widget.hub == null) return;
     final v = await askForm(
       context,
       'عقد · ${s.name}',
@@ -1169,7 +1169,7 @@ class _ContractsState extends State<ContractsScreen> {
   }
 
   Future<void> _notes(HubShop s, Map<String, dynamic> c) async {
-    if (blockedByReadOnly(context) || widget.hub == null) return;
+    if (blockedByReadOnly(context, 'money.edit') || widget.hub == null) return;
     final v = await askForm(
       context,
       'ملاحظات · ${s.name}',
@@ -1188,7 +1188,7 @@ class _ContractsState extends State<ContractsScreen> {
 
   /// Puts the signed contract (PDF or picture) in the hub's private bucket.
   Future<void> _attach(HubShop s, Map<String, dynamic>? c) async {
-    if (blockedByReadOnly(context) || widget.hub == null) return;
+    if (blockedByReadOnly(context, 'money.edit') || widget.hub == null) return;
     final f = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
@@ -1320,7 +1320,8 @@ class _ContractsState extends State<ContractsScreen> {
               ),
             ),
           ],
-          _gap(),
+          if (HubPrefs.can('money.edit')) _gap(),
+          if (HubPrefs.can('money.edit'))
           Row(
             children: [
               auto
@@ -1617,119 +1618,6 @@ class _CurrenciesState extends State<CurrenciesScreen> {
       ];
     }),
   ]);
-}
-
-// ================================================================ team (support staff)
-
-class TeamScreen extends StatefulWidget {
-  TeamScreen({super.key, this.hub, this.preview});
-  final SupabaseClient? hub;
-  final List<Map<String, dynamic>>? preview;
-  @override
-  State<TeamScreen> createState() => _TeamState();
-}
-
-class _TeamState extends State<TeamScreen> {
-  late Future<List<Map<String, dynamic>>> _f = _load();
-  Future<List<Map<String, dynamic>>> _load() async =>
-      widget.preview ??
-      _rows(await widget.hub!.from('developers').select().order('created_at'));
-
-  Future<void> _add() async {
-    if (widget.hub == null) return;
-    if (!HubPrefs.admin) {
-      _snack(context, 'المدير فقط يضيف الموظفين');
-      return;
-    }
-    final v = await askForm(context, 'موظف دعم جديد', ['الإيميل', 'الاسم']);
-    if (v == null || !v[0].contains('@')) return;
-    try {
-      await widget.hub!.from('developers').insert({
-        'email': v[0].toLowerCase(),
-        'name': v[1],
-        'role': 'support',
-      });
-      await _audit(widget.hub!, 'add_support', null, {
-        'email': v[0].toLowerCase(),
-      });
-    } catch (e) {
-      if (mounted) _snack(context, 'تعذّر: $e');
-    }
-    setState(() => _f = _load());
-  }
-
-  Future<void> _remove(Map<String, dynamic> d) async {
-    if (widget.hub == null || !HubPrefs.admin) return;
-    if (!await confirmDialog(
-      context,
-      'إزالة ${d['email']}؟',
-      'لم يعد يستطيع دخول القاعدة.',
-    ))
-      return;
-    await widget.hub!.from('developers').delete().eq('email', d['email']);
-    await _audit(widget.hub!, 'remove_support', null, {'email': d['email']});
-    setState(() => _f = _load());
-  }
-
-  @override
-  Widget build(BuildContext context) => ToolFrame2(
-    'موظفي الدعم',
-    [
-      _info(
-        'موظف الدعم يدخل القاعدة ويرى كل شيء، لكنه لا يعدّل شيئاً (الخادم نفسه يرفض). بعد إضافة بريده، أنشئ له حساب دخول من لوحة Supabase (Add user).',
-      ),
-      _future(
-        _f,
-        (rows) => [
-          for (final d in rows)
-            Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: Panel(
-                padding: EdgeInsets.fromLTRB(18, 12, 10, 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      d['role'] == 'support'
-                          ? Icons.support_agent_outlined
-                          : Icons.verified_user_outlined,
-                      color: HubColors.line,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${(d['name'] ?? '').toString().isEmpty ? d['email'] : d['name']}',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          muted('${d['email']}'),
-                        ],
-                      ),
-                    ),
-                    PillTag(
-                      d['role'] == 'support' ? 'دعم · قراءة فقط' : 'مدير',
-                    ),
-                    if (d['role'] == 'support')
-                      IconButton(
-                        tooltip: 'إزالة',
-                        icon: Icon(Icons.close, color: HubColors.danger),
-                        onPressed: () => _remove(d),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    ],
-    action: FloatingActionButton(
-      backgroundColor: HubColors.line,
-      foregroundColor: HubColors.onSand,
-      onPressed: _add,
-      child: Icon(Icons.person_add_alt),
-    ),
-  );
 }
 
 // ================================================================ pilot shops

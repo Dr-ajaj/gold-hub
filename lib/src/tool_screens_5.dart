@@ -91,7 +91,7 @@ class _CrashReportsState extends State<CrashReportsScreen> {
       (id == 'dar_dahab' ? 'دار دهب' : id);
 
   Future<void> _resolve(CrashRow r) async {
-    if (blockedByReadOnly(context)) return;
+    if (blockedByReadOnly(context, 'care.crashes')) return;
     if (widget.hub == null) {
       setState(() => r.m['resolved_at'] = DateTime.now().toIso8601String());
       return;

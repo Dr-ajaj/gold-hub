@@ -3,6 +3,7 @@ import '../discard_guard.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../preview_data.dart';
+import '../hub_prefs.dart';
 import '../shop_link.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -66,6 +67,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
   }
 
   Future<void> _loadLists() async {
+    if (!HubPrefs.can('members.requests')) return;
     if (_preview) {
       setState(() {
         _pending = previewPendingUsers;
@@ -104,12 +106,16 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
 
   /// Runs one write: preview and read-only refuse; then reloads everything
   /// and says how it went. True when it went through.
-  Future<bool> _run(Future<void> Function(ShopLink l) f, String done) async {
+  Future<bool> _run(
+    String key,
+    Future<void> Function(ShopLink l) f,
+    String done,
+  ) async {
     if (_preview) {
       _toast('هذه معاينة، لا يوجد خادم');
       return false;
     }
-    if (blockedByReadOnly(context)) return false;
+    if (blockedByReadOnly(context, key)) return false;
     setState(() => _working = true);
     try {
       await f(widget.link!);
@@ -124,6 +130,12 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       if (mounted) setState(() => _working = false);
     }
   }
+
+  /// The shop's owner is the admin's alone to change.
+  bool _mayOpen(Map<String, dynamic> m) =>
+      HubPrefs.admin ||
+      m['role'] != 'owner' &&
+          HubPrefs.canAny(const ['members.edit', 'members.block']);
 
   bool get _locked => _working || widget.busy;
 
@@ -176,6 +188,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
     );
     if (ok != true) return;
     await _run(
+      'members.requests',
       (l) => l.approveUser('${p['id']}', '${p['email']}', widget.shopId, role),
       'قُبل ${p['email']} كـ${roleLabel(role)}',
     );
@@ -191,6 +204,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       return;
     }
     await _run(
+      'members.requests',
       (l) => l.rejectUser('${p['id']}', '${p['email']}'),
       'رُفض الطلب',
     );
@@ -212,6 +226,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       return;
     }
     final ok = await _run(
+      'members.edit',
       (l) => l.saveMember(shopId: widget.shopId, email: e, role: _addRole),
       'أُضيف $e',
     );
@@ -241,6 +256,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
     switch (act) {
       case _SaveRole(:final role):
         await _run(
+          'members.edit',
           (l) => l.saveMember(
             shopId: widget.shopId,
             memberId: id,
@@ -252,6 +268,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         );
       case _SetActive(:final active):
         await _run(
+          'members.edit',
           (l) => l.saveMember(
             shopId: widget.shopId,
             memberId: id,
@@ -263,11 +280,13 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         );
       case _SetBlock(:final blocked, :final reason):
         await _run(
+          'members.block',
           (l) => l.setBlocked(id, email, blocked, reason),
           blocked ? 'حُظر $email' : 'انفك الحظر',
         );
       case _SetPassword(:final password, :final confirm):
         await _run(
+          'admin',
           (l) => l.setPassword(
             '${m['user_id']}',
             email,
@@ -277,7 +296,11 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           confirm ? 'تغيّرت كلمة السر وتأكد الإيميل' : 'تغيّرت كلمة السر',
         );
       case _Remove():
-        await _run((l) => l.removeMember(id, email), 'أُزيل $email من المحل');
+        await _run(
+          'members.block',
+          (l) => l.removeMember(id, email),
+          'أُزيل $email من المحل',
+        );
     }
   }
 
@@ -291,7 +314,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       SizedBox(height: 10),
     ],
     _membersCard(),
-    _requestsCard(),
+    if (HubPrefs.can('members.requests')) _requestsCard(),
     if (_unconfirmed.isNotEmpty) _unconfirmedCard(),
   ]);
 
@@ -345,10 +368,14 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             if (m['blocked_by_developer'] == true) 'محظور',
             _seenLine(m),
           ].join(' · '),
-          onTap: () => _openMember(m),
-          end: [ActText('إدارة', onTap: () => _openMember(m))],
+          onTap: _mayOpen(m) ? () => _openMember(m) : null,
+          end: [
+            if (_mayOpen(m)) ActText('إدارة', onTap: () => _openMember(m)),
+          ],
         ),
-      if (_adding)
+      if (!HubPrefs.can('members.edit'))
+        ...const []
+      else if (_adding)
         _addCard()
       else
         Padding(
@@ -412,6 +439,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
               onTap: _locked
                   ? null
                   : () => _run(
+                      'members.requests',
                       (l) => l.confirmEmail('${u['email']}'),
                       'تأكد إيميل ${u['email']}',
                     ),
@@ -442,7 +470,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
         SizedBox(height: 10),
         SegBar(
           keyPrefix: 'addRole',
-          options: shopRoles,
+          options: _rolesToGive,
           selected: _addRole,
           onTap: (v) => setState(() => _addRole = v),
         ),
@@ -475,6 +503,10 @@ Widget _avatar(String email) => Container(
 );
 
 // ---------------------------------------------------------------- sheet
+
+List<(String, String)> get _rolesToGive => HubPrefs.admin
+    ? shopRoles
+    : shopRoles.where((r) => r.$1 != 'owner').toList();
 
 sealed class _SheetAction {}
 
@@ -661,10 +693,11 @@ class _MemberSheetState extends State<_MemberSheet> {
               SizedBox(height: 12),
               Text(_note!, style: TextStyle(color: HubColors.danger)),
             ],
+            if (HubPrefs.can('members.edit')) ...[
             _label('الدور'),
             HubSeg(
               keyPrefix: 'memberRole',
-              options: shopRoles,
+              options: _rolesToGive,
               selected: _role,
               onTap: (v) => setState(() => _role = v),
             ),
@@ -675,6 +708,8 @@ class _MemberSheetState extends State<_MemberSheet> {
                 child: ShopFillPill('احفظ الدور', onPressed: _saveRole),
               ),
             ],
+            ],
+            if (HubPrefs.admin) ...[
             _label('كلمة سر جديدة'),
             if (m['user_id'] == null)
               mutedText(
@@ -707,26 +742,32 @@ class _MemberSheetState extends State<_MemberSheet> {
                 child: OutlinePill('غيّر كلمة السر', onPressed: _password),
               ),
             ],
+            ],
+            if (HubPrefs.can('members.block')) ...[
             _label(_blocked ? 'محظور، والسبب' : 'سبب الحظر'),
             TextField(
               controller: _reason,
               enabled: !_blocked,
               decoration: ovalInput('مثلاً: ترك العمل'),
             ),
+            ],
             SizedBox(height: 18),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (HubPrefs.can('members.block'))
                 OutlinePill(
                   _blocked ? 'فك الحظر' : 'احظر',
                   danger: !_blocked,
                   onPressed: _block,
                 ),
+                if (HubPrefs.can('members.edit'))
                 OutlinePill(
                   _active ? 'عطّل' : 'فعّل',
                   onPressed: _toggleActive,
                 ),
+                if (HubPrefs.can('members.block'))
                 OutlinePill('شيلو من المحل', danger: true, onPressed: _remove),
                 OutlinePill('أغلق', onPressed: () => Navigator.pop(context)),
               ],

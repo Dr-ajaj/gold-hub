@@ -304,7 +304,9 @@ class _ServerHealthState extends State<ServerHealthScreen> {
                                   muted(
                                     x.snap.connected
                                         ? 'يلزم تحديث خادم المحل'
-                                        : 'صِل المحل من لوحة مطوّر المحل',
+                                        : HubPrefs.admin
+                                        ? 'صِل المحل من لوحة مطوّر المحل'
+                                        : 'غير متصل',
                                   ),
                               ],
                             ),
@@ -425,6 +427,8 @@ class _ShopServerState extends State<ShopServerScreen> {
           ],
         ),
       ),
+      // Cleaning and copying a shop is the admin's.
+      if (HubPrefs.admin) ...[
       SizedBox(height: 16),
       muted('تنظيف السجلات'),
       SizedBox(height: 8),
@@ -479,6 +483,7 @@ class _ShopServerState extends State<ShopServerScreen> {
           );
         },
       ),
+      ],
     ]);
   }
 }
@@ -591,6 +596,7 @@ class _HubServerState extends State<HubServerScreen> {
                 ),
         ),
       ),
+      if (HubPrefs.admin) ...[
       SizedBox(height: 16),
       muted('تنظيف السجلات'),
       SizedBox(height: 8),
@@ -615,6 +621,7 @@ class _HubServerState extends State<HubServerScreen> {
       _wide('تنزيل نسخة من القاعدة', ready ? _copy : null),
       _wide('مفتاح فتح النسخ', _busy ? null : _key),
       _wide('تنظيف', ready && _picked.isNotEmpty ? _clean : null, filled: true),
+      ],
     ]);
   }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'shell/ui.dart';
 import 'shop_tools_tab.dart' show staffLimitSheet;
+import 'hub_prefs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -106,7 +107,7 @@ class ShopDevicesCard extends StatelessWidget {
       title: name,
       children: [
         if (note != null) DRow(title: note!),
-        if (r != null)
+        if (r != null && HubPrefs.can('devices.rules'))
           DRow(
             title: 'الحماية',
             end: [
@@ -119,9 +120,11 @@ class ShopDevicesCard extends StatelessWidget {
             ],
           ),
         if (r != null && on) ...[
+          if (HubPrefs.can('devices.rules')) ...[
           _limit(context, 'أجهزة المحل', r.shop, (v) => r.copyWith(shop: v)),
           _limit(context, 'أجهزة المالك', r.owner, (v) => r.copyWith(owner: v)),
           _limit(context, 'أجهزة الموظف', r.staff, (v) => r.copyWith(staff: v)),
+          ],
           for (final d in r.devices) _known(d),
         ] else
           for (final d in plain) _seen(d),
@@ -162,7 +165,7 @@ class ShopDevicesCard extends StatelessWidget {
         'blocked' => HubColors.danger,
         _ => HubColors.label,
       },
-      end: [
+      end: !HubPrefs.can('devices.decide') ? const [] : [
         if (s == 'pending') ...[
           FillPill('موافقة', small: true, onPressed: act(true)),
           SizedBox(width: 6),
@@ -189,6 +192,7 @@ class ShopDevicesCard extends StatelessWidget {
       sub: blocked && reason.isNotEmpty ? '${_sub(d)} · $reason' : _sub(d),
       dot: blocked ? HubColors.danger : HubColors.sage,
       end: [
+        if (HubPrefs.can('devices.decide'))
         OutlinePill(
           blocked ? 'فك الحظر' : 'حظر',
           small: true,
