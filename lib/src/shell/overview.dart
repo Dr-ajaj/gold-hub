@@ -4,6 +4,7 @@ import '../alerts.dart';
 import '../insights.dart';
 import '../preview_data.dart';
 import '../shop_link.dart';
+import '../shop_tools_tab.dart' show ShopToolsTab;
 import '../tool_screens_4.dart';
 
 /// State of one shop as the new panel shows it (tag + filter chips).
@@ -136,6 +137,7 @@ class HubOverview {
     this.bills = const [],
     this.contracts = const [],
     this.plans = const {},
+    this.packages = const {},
     this.support = const [],
     this.loadedAt,
     this.loaded = false,
@@ -165,6 +167,18 @@ class HubOverview {
 
   /// Saved plan value per shop id (trial / basic / full, old values too).
   final Map<String, String?> plans;
+
+  /// Name of each shop's package (hub `shop_plans` + `plans`), by shop id.
+  final Map<String, String> packages;
+
+  /// What the shops table shows in «الخطة»: «ماسية · تجربة», «ماسية · شهري»…
+  String planLabel(HubShop s) =>
+      shopPlanLabel(
+        package: packages[s.id],
+        serverPlan: plans[s.id],
+        billKind: bill(s)?['kind'],
+      ) ??
+      '—';
 
   /// Support conversations per shop server (same rows as «رسائل الدعم»).
   final List<ServerRows> support;
@@ -258,6 +272,21 @@ Future<HubOverview> loadOverview(
     );
   }
 
+  // Packages live in the hub, so they show even when a shop's server is not
+  // reached (the «—» of 2026-12-28 was a package shop: only the shop
+  // server's old plan value was read).
+  final packages = <String, String>{};
+  try {
+    final names = {
+      for (final p in await hub.from('plans').select('id,name'))
+        '${p['id']}': '${p['name']}',
+    };
+    for (final r in await hub.from('shop_plans').select('shop_id,plan_id')) {
+      final n = names['${r['plan_id']}'];
+      if (n != null) packages['${r['shop_id']}'] = n;
+    }
+  } catch (_) {}
+
   var unread = 0;
   var unreadKnown = false;
   final plans = <String, String?>{};
@@ -335,10 +364,29 @@ Future<HubOverview> loadOverview(
     bills: bills,
     contracts: contracts,
     plans: plans,
+    packages: packages,
     support: support,
     loadedAt: now,
     loaded: true,
   );
+}
+
+/// «الخطة» of a shop: the package's name (or the shop server's older plan),
+/// then «تجربة» while the plan is a trial, else how it is paid («شهري» /
+/// «دائم»). Null when nothing is known.
+String? shopPlanLabel({String? package, String? serverPlan, Object? billKind}) {
+  final trial = serverPlan == 'trial';
+  final name = package ?? (trial ? null : ShopToolsTab.planName(serverPlan));
+  if (name == null) return trial ? 'تجربة' : null;
+  final tail = trial
+      ? 'تجربة'
+      : switch (billKind) {
+          'monthly' => 'شهري',
+          'once' => 'دائم',
+          'yearly' => 'سنوي',
+          _ => null,
+        };
+  return tail == null ? name : '$name · $tail';
 }
 
 List<HubAlert> _sorted(List<HubAlert> a) =>

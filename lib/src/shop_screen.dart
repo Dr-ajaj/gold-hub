@@ -109,6 +109,7 @@ class ShopScreen extends StatefulWidget {
     required this.hub,
     this.initialTab = 0,
     this.onDeleted,
+    this.onChanged,
     this.onBack,
     this.showBack = true,
     this.bottomPadding = 28,
@@ -117,6 +118,9 @@ class ShopScreen extends StatefulWidget {
 
   /// Called after «احذف المحل» removed this shop from the hub.
   final VoidCallback? onDeleted;
+
+  /// The shop's row changed (its section): the list reloads.
+  final VoidCallback? onChanged;
   final SupabaseClient? hub;
 
   /// Index of the older 8-tab page (see [shopTabFor]): kept for links.
@@ -544,6 +548,52 @@ class _ShopScreenState extends State<ShopScreen> {
     'shop_info': _bill?['shop_info'],
     ..._data,
   };
+
+  /// `shops.country` as saved now (a move changes it before the list reloads).
+  late String _country = widget.shop.country;
+
+  /// «نقل للقسم»: changes `shops.country` only (its section in «المحلات»).
+  Future<void> _moveCountry() async {
+    final to = await pickSheet(
+      context,
+      title: 'نقل للقسم',
+      sub: 'الآن في ${countryName(_country)}',
+      options: [
+        for (final (c, name) in shopCountries)
+          if (c != _country) (c, name, 'ينتقل المحل إلى قسم $name'),
+      ],
+    );
+    if (to == null || !mounted) return;
+    if (!await confirmDialog(
+      context,
+      'نقل إلى ${countryName(to)}؟',
+      'يتغيّر قسم المحل في القاعدة فقط (البلد وأدواته). مجلد كود التطبيق على '
+          'GitHub منفصل ولا ينتقل وحده، وسيرفر المحل وبياناته كما هي.',
+    )) {
+      return;
+    }
+    if (_preview) {
+      setState(() => _country = to);
+      return _previewToast();
+    }
+    if (!mounted || blockedByReadOnly(context)) return;
+    setState(() => _busy = true);
+    try {
+      await widget.hub!
+          .from('shops')
+          .update({
+            'country': to,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', widget.shop.id);
+      if (mounted) setState(() => _country = to);
+      widget.onChanged?.call();
+      _toast('انتقل المحل إلى ${countryName(to)}');
+    } catch (e) {
+      _toast('تعذّر: $e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
 
   /// The shop's name is the admin's (it reaches the shop's app too).
   bool _mayEdit(String key) =>
@@ -1131,7 +1181,7 @@ class _ShopScreenState extends State<ShopScreen> {
     parts: parts,
     outsidePackages: outsidePackages,
     embedded: true,
-    country: widget.shop.country,
+    country: _country,
     onSetLimits: (key, l) => _write(
       (k) => k.setFeatureLimits(_shopId, key, l.version, l.values),
       'حُفظت حدود النسخة',
@@ -1174,22 +1224,70 @@ class _ShopScreenState extends State<ShopScreen> {
     if (plan != 'trial') {
       return _write((k) => k.setPlan(_shopId, plan), 'حُفظت الخطة');
     }
-    // «تجربة»: everything open for 7 days, then the license date locks it.
-    const n = ShopToolsTab.trialDays;
+    // «تجربة»: open for the days the developer picks, then the license
+    // date locks it (the shop server's license_ok).
     final now = DateTime.now();
-    final until = dayOf(
-      DateTime(now.year, now.month, now.day + n).toIso8601String(),
+    final today = DateTime(now.year, now.month, now.day);
+    String dayPlus(int n) =>
+        dayOf(DateTime(now.year, now.month, now.day + n).toIso8601String());
+    final pick = await pickSheet(
+      context,
+      title: 'مدة التجربة',
+      sub: 'تنتهي تلقائياً، ثم يُقفل الحفظ حتى يدفع',
+      options: [
+        for (final n in ShopToolsTab.trialChoices)
+          ('$n', daysAr(n), 'حتى ${dmy(dayPlus(n))}'),
+        ('date', 'لتاريخ…', 'تختاره'),
+      ],
     );
+    if (pick == null || !mounted) return;
+    String until;
+    if (pick == 'date') {
+      final d = await showDatePicker(
+        context: context,
+        initialDate: today.add(const Duration(days: ShopToolsTab.trialDays)),
+        firstDate: today.add(const Duration(days: 1)),
+        lastDate: today.add(const Duration(days: 366)),
+      );
+      if (d == null || !mounted) return;
+      until = dayOf(d.toIso8601String());
+    } else {
+      until = dayPlus(int.parse(pick));
+    }
+    final n = DateTime.parse(until).difference(today).inDays;
+    // With a package: the trial can keep it (its tools and limits only).
+    var keepPkg = false;
+    if (_pkg != null) {
+      final what = await pickSheet(
+        context,
+        title: 'ماذا تفتح التجربة؟',
+        options: [
+          (
+            'pkg',
+            _pkg!.custom ? 'الباقة المخصصة' : 'باقة ${_pkg!.plan.name}',
+            'تبقى الباقة بأدواتها وحدودها',
+          ),
+          ('all', 'كل شيء مفتوح', 'تُلغى الباقة وحدودها'),
+        ],
+      );
+      if (what == null || !mounted) return;
+      keepPkg = what == 'pkg';
+    }
+    final opens = !keepPkg
+        ? 'يصبح كل شيء مفتوحاً'
+        : _pkg!.custom
+        ? 'تبقى الباقة المخصصة مفتوحة'
+        : 'تبقى باقة ${_pkg!.plan.name} مفتوحة';
     if (!await confirmDialog(
       context,
-      'تجربة $n أيام',
-      'يصبح كل شيء مفتوحاً لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
+      'تجربة ${daysAr(n)}',
+      '$opens لهذا المحل حتى ${dmy(until)}، وبعدها يُقفل الحفظ '
           'حتى يدفع. سيصبح تاريخ انتهاء الترخيص ${dmy(until)}.',
     )) {
       return;
     }
     await _write((k) async {
-      if (_pkg != null) {
+      if (_pkg != null && !keepPkg) {
         // The trial opens everything: drop the package and its switches.
         await widget.hub!
             .from('shop_plans')
@@ -1218,9 +1316,24 @@ class _ShopScreenState extends State<ShopScreen> {
         type: 'until',
         until: until,
         active: true,
-        note: 'تجربة $n أيام',
+        note: 'تجربة ${daysAr(n)}',
       );
-    }, 'أصبحت تجربة $n أيام، حتى ${dmy(until)}');
+    }, 'أصبحت تجربة ${daysAr(n)}، حتى ${dmy(until)}');
+  }
+
+  /// «أنهِ التجربة»: the plan stops being «تجربة» (the package, if any,
+  /// stays). The licence date is left as it is: extend it from «الترخيص».
+  Future<void> _endTrial() async {
+    if (!await confirmDialog(
+      context,
+      'إنهاء التجربة؟',
+      _pkg == null
+          ? 'تُقفل الأدوات إلا ما تفتحه أو تختار له باقة. تاريخ الترخيص لا يتغيّر، مدّده من «الترخيص والدفع».'
+          : 'تبقى الباقة كما هي. تاريخ الترخيص لا يتغيّر، مدّده من «الترخيص والدفع».',
+    )) {
+      return;
+    }
+    await _write((k) => k.setPlan(_shopId, null), 'انتهت التجربة');
   }
 
   List<Widget> _subscriptionTab() {
@@ -1406,6 +1519,7 @@ class _ShopScreenState extends State<ShopScreen> {
           onCustom: _customPackage,
           onApply: () => _applyPackage('طُبّقت الباقة'),
           onTrial: admin ? () => _setPlan('trial') : null,
+          onEndTrial: admin && _features?['plan'] == 'trial' ? _endTrial : null,
           onPrice: can('money.edit') ? _packagePrice : null,
           onLimit: _packageLimit,
         ),
@@ -1418,6 +1532,8 @@ class _ShopScreenState extends State<ShopScreen> {
       if (can('shop.info'))
       ShopDataCard(
         data: _shopData,
+        country: _country,
+        onMoveCountry: admin && !_busy ? _moveCountry : null,
         onEdit: _busy ? null : _editData,
         onOpenMap: (u) =>
             launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication),

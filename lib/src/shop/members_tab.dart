@@ -150,6 +150,19 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
   bool _isLastOwner(Map<String, dynamic> m) =>
       _isOwnerInCharge(m) && widget.members.where(_isOwnerInCharge).length <= 1;
 
+  /// Whether the member's e-mail is confirmed on the shop server: false when
+  /// it is in «ما أكدوا إيميلهن», true when the member has an account and is
+  /// not there, null when unknown (no account yet, or the list did not load).
+  bool? _emailConfirmed(Map<String, dynamic> m) {
+    final email = '${m['email']}'.toLowerCase();
+    if (_unconfirmed.any((u) => '${u['email']}'.toLowerCase() == email)) {
+      return false;
+    }
+    if (m['user_id'] == null || _listsError != null) return null;
+    if (!HubPrefs.can('members.requests')) return null;
+    return true;
+  }
+
   static const lastOwnerNote =
       'هذا آخر مالك فعّال في المحل. أضف مالكاً آخر أولاً، ثم يمكنك تغييره.';
 
@@ -248,6 +261,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           member: m,
           lastOwner: _isLastOwner(m),
           preview: _preview,
+          emailConfirmed: _emailConfirmed(m),
         ),
       ),
     );
@@ -294,6 +308,14 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             confirmEmail: confirm,
           ),
           confirm ? 'تغيّرت كلمة السر وتأكد الإيميل' : 'تغيّرت كلمة السر',
+        );
+      case _ConfirmMail():
+        await _run('admin', (l) => l.confirmEmail(email), 'تأكد بريد $email');
+      case _SetAccess(:final until, :final note):
+        await _run(
+          'admin',
+          (l) => l.setMemberAccess(id, email, until: until, note: note),
+          until == null ? 'أصبح دخوله مفتوحاً' : 'دخوله حتى ${dmy(until)}',
         );
       case _Remove():
         await _run(
@@ -342,6 +364,21 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       ? HubColors.sage
       : HubColors.outline;
 
+  /// «حتى …» / «انتهى دخوله» with the note, or null when access is open.
+  static String? _accessLine(Map<String, dynamic> m) {
+    final until = '${m['access_until'] ?? ''}';
+    if (until.length < 10) return null;
+    final day = DateTime.tryParse(until.substring(0, 10));
+    final now = DateTime.now();
+    final ended =
+        day != null && day.isBefore(DateTime(now.year, now.month, now.day));
+    final note = '${m['access_note'] ?? ''}'.trim();
+    return [
+      ended ? 'انتهى دخوله ${dmy(until)}' : 'حتى ${dmy(until)}',
+      if (note.isNotEmpty) note,
+    ].join(' · ');
+  }
+
   String _seenLine(Map<String, dynamic> m) {
     final (online, last) = _seen(m);
     if (online) return 'متصل الآن';
@@ -366,6 +403,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
             roleLabel(m['role']),
             if (m['active'] == false) 'معطّل',
             if (m['blocked_by_developer'] == true) 'محظور',
+            ?_accessLine(m),
             _seenLine(m),
           ].join(' · '),
           onTap: _mayOpen(m) ? () => _openMember(m) : null,
@@ -535,14 +573,28 @@ class _SetPassword extends _SheetAction {
 
 class _Remove extends _SheetAction {}
 
+class _ConfirmMail extends _SheetAction {}
+
+class _SetAccess extends _SheetAction {
+  _SetAccess(this.until, this.note);
+
+  /// `yyyy-MM-dd`, or null = open.
+  final String? until;
+  final String note;
+}
+
 class _MemberSheet extends StatefulWidget {
   const _MemberSheet({
     required this.member,
     required this.lastOwner,
     required this.preview,
+    this.emailConfirmed,
   });
   final Map<String, dynamic> member;
   final bool lastOwner;
+
+  /// The real state on the shop server (null = unknown).
+  final bool? emailConfirmed;
 
   /// Preview: no confirmation dialogs (the write is refused anyway).
   final bool preview;
@@ -559,6 +611,15 @@ class _MemberSheetState extends State<_MemberSheet> {
   bool _confirmMail = false;
   String? _note;
 
+  /// «مدة الدخول»: last day (null = open) and its note, as on the server.
+  late String? _until = () {
+    final v = '${widget.member['access_until'] ?? ''}';
+    return v.length >= 10 ? v.substring(0, 10) : null;
+  }();
+  late final _accessNote = TextEditingController(
+    text: (widget.member['access_note'] as String?) ?? '',
+  );
+
   Map<String, dynamic> get m => widget.member;
   bool get _blocked => m['blocked_by_developer'] == true;
   bool get _active => m['active'] != false;
@@ -569,6 +630,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     _pass.clear();
     _pass.dispose();
     _reason.dispose();
+    _accessNote.dispose();
     super.dispose();
   }
 
@@ -602,6 +664,57 @@ class _MemberSheetState extends State<_MemberSheet> {
       return;
     }
     if (mounted) _done(_SetPassword(pw, _confirmMail));
+  }
+
+  /// «أكّد بريده»: saved on its own, straight away.
+  Future<void> _confirmEmail() async {
+    if (!await _ask(
+      'تأكيد بريد $_email؟',
+      'يصبح بريده مؤكداً على خادم المحل، فيستطيع الدخول بلا رابط التأكيد.',
+    )) {
+      return;
+    }
+    if (mounted) _done(_ConfirmMail());
+  }
+
+  String get _savedUntil {
+    final v = '${m['access_until'] ?? ''}';
+    return v.length >= 10 ? v.substring(0, 10) : '';
+  }
+
+  bool get _accessChanged =>
+      (_until ?? '') != _savedUntil ||
+      _accessNote.text.trim() != ((m['access_note'] as String?) ?? '').trim();
+
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cur = DateTime.tryParse(_until ?? '');
+    final d = await showDatePicker(
+      context: context,
+      initialDate: cur != null && !cur.isBefore(today)
+          ? cur
+          : today.add(const Duration(days: 7)),
+      firstDate: today,
+      lastDate: DateTime(now.year + 10),
+    );
+    if (d != null) {
+      setState(() => _until = d.toIso8601String().substring(0, 10));
+    }
+  }
+
+  Future<void> _saveAccess() async {
+    final until = _until, note = _accessNote.text.trim();
+    if (until != null &&
+        !await _ask(
+          'دخوله حتى ${dmy(until)}؟',
+          m['role'] == 'owner'
+              ? 'بعد هذا اليوم لا يستطيع صاحب المحل الدخول إلى التطبيق حتى تمدّد له.'
+              : 'بعد هذا اليوم لا يستطيع الدخول إلى التطبيق حتى تمدّد له.',
+        )) {
+      return;
+    }
+    if (mounted) _done(_SetAccess(until, note));
   }
 
   Future<void> _remove() async {
@@ -726,20 +839,96 @@ class _MemberSheetState extends State<_MemberSheet> {
                 decoration: ovalInput('على الأقل $adminMinPasswordLength أحرف'),
               ),
               SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(child: Text('أكّد بريده أيضاً')),
-                  Switch(
-                    key: ValueKey('confirmMail'),
-                    value: _confirmMail,
-                    activeTrackColor: HubColors.sage,
-                    onChanged: (v) => setState(() => _confirmMail = v),
-                  ),
-                ],
-              ),
+              if (widget.emailConfirmed == null)
+                Row(
+                  children: [
+                    Expanded(child: Text('أكّد بريده أيضاً')),
+                    Switch(
+                      key: ValueKey('confirmMail'),
+                      value: _confirmMail,
+                      activeTrackColor: HubColors.sage,
+                      onChanged: (v) => setState(() => _confirmMail = v),
+                    ),
+                  ],
+                ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: OutlinePill('غيّر كلمة السر', onPressed: _password),
+              ),
+            ],
+            // The real state, saved on its own (it used to ride only on a
+            // password change, so ticking it alone kept nothing).
+            if (widget.emailConfirmed != null) ...[
+              _label('البريد'),
+              Row(
+                key: ValueKey('mailState'),
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.emailConfirmed! ? 'مؤكَّد' : 'غير مؤكَّد',
+                      style: TextStyle(
+                        color: widget.emailConfirmed!
+                            ? HubColors.sage
+                            : HubColors.warn,
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    key: ValueKey('confirmMail'),
+                    value: widget.emailConfirmed!,
+                    activeTrackColor: HubColors.sage,
+                    // A confirmed e-mail cannot be un-confirmed.
+                    onChanged: widget.emailConfirmed!
+                        ? null
+                        : (v) {
+                            if (v) _confirmEmail();
+                          },
+                  ),
+                ],
+              ),
+            ],
+            _label('مدة الدخول'),
+            HubSeg(
+              keyPrefix: 'accessKind',
+              options: const [('open', 'مفتوحة'), ('until', 'حتى تاريخ')],
+              selected: _until == null ? 'open' : 'until',
+              onTap: (v) {
+                if (v == 'open') {
+                  setState(() => _until = null);
+                } else if (_until == null) {
+                  _pickDay();
+                }
+              },
+            ),
+            if (_until != null) ...[
+              SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: Text('آخر يوم: ${dmy(_until)}')),
+                  ActText(
+                    'غيّر',
+                    key: ValueKey('accessDay'),
+                    onTap: _pickDay,
+                  ),
+                ],
+              ),
+            ],
+            SizedBox(height: 8),
+            TextField(
+              key: ValueKey('accessNote'),
+              controller: _accessNote,
+              onChanged: (_) => setState(() {}),
+              decoration: ovalInput('ملاحظة، مثلاً: تجربة'),
+            ),
+            if (_accessChanged) ...[
+              SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ShopFillPill(
+                  'احفظ المدة',
+                  key: ValueKey('saveAccess'),
+                  onPressed: _saveAccess,
+                ),
               ),
             ],
             ],

@@ -140,14 +140,16 @@ class ShopToolsTab extends StatelessWidget {
     }
   }
 
-  /// Length of «تجربة» (decision 2026-12-19): full for this many days.
+  /// Usual length of «تجربة» (decision 2026-12-19); the developer picks
+  /// the length each time from [trialChoices] or a date (2026-12-28).
   static const trialDays = 7;
+  static const trialChoices = [3, 7, 14, 30];
 
   /// What each plan gives (trial keeps the older line).
   static String planSummary(String? plan) => switch (plan) {
     'basic' => 'بيع وشراء، أسعار يدوية، موظف واحد، الأدوات مقفلة',
     'full' => 'كل شيء مفتوح، أسعار تلقائية، موظفين بلا حد',
-    'trial' => 'كل شيء مفتوح $trialDays أيام، وبعدها يُقفل الحفظ حتى يدفع',
+    'trial' => 'كل شيء مفتوح للمدة التي تختارها، وبعدها يُقفل الحفظ حتى يدفع',
     _ => 'الأدوات مقفلة إلا ما تفتحه',
   };
 
@@ -645,3 +647,11 @@ class _StaffLimitSheetState extends State<_StaffLimitSheet> {
     ),
   );
 }
+
+/// «3 أيام» / «14 يوماً» / «يوم واحد» (Arabic count of days).
+String daysAr(int n) => switch (n) {
+  1 => 'يوم واحد',
+  2 => 'يومان',
+  >= 3 && <= 10 => '$n أيام',
+  _ => '$n يوماً',
+};

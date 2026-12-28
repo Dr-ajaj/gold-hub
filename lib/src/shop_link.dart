@@ -1021,6 +1021,29 @@ extension ShopLinkMembers on ShopLink {
     await _rpc('admin_confirm_email', params: {'p_email': email});
     await _log('confirm_email', {'email': email});
   }
+
+  /// Last day ([until] `yyyy-MM-dd`, inclusive; null = open) a member may
+  /// sign in, with a short note (e.g. «تجربة»). The owner too: the shop
+  /// server refuses an owner's end date to anyone but the developer.
+  /// Needs shop server v194 (`admin_set_member_access`); an older server
+  /// throws a missing-function error (see [isMissingRpc]).
+  Future<void> setMemberAccess(
+    String memberId,
+    String email, {
+    String? until,
+    String note = '',
+  }) async {
+    _guard();
+    await _rpc(
+      'admin_set_member_access',
+      params: {'p_member': memberId, 'p_until': until, 'p_note': note},
+    );
+    await _log('set_member_access', {
+      'email': email,
+      'until': until,
+      'note': note,
+    });
+  }
 }
 
 /// Shortest password admin_set_password accepts (shop app contracts.dart).
@@ -1039,7 +1062,13 @@ String shopError(Object e) {
     if (e.code == '22023' && e.message.contains('weak_password')) {
       return 'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف';
     }
-    if (e.code == 'P0002') return 'لم أجده على الخادم، ربما أُزيل';
+    if (e.code == 'P0002') {
+      if (e.message.contains('unconfirmed')) return 'بريده مؤكَّد من قبل';
+      return 'لم أجده على الخادم، ربما أُزيل';
+    }
+    if (isMissingRpc(e) && e.message.contains('admin_set_member_access')) {
+      return 'مدة الدخول تحتاج تحديث خادم المحل v194 أولاً';
+    }
     return 'خطأ من السيرفر: ${e.message}';
   }
   return 'لا يوجد اتصال بخادم المحل';

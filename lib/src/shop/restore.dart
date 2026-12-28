@@ -577,6 +577,7 @@ String actionLabel(String a) => switch (a) {
   'approve_user' => 'قبول حساب',
   'reject_user' => 'رفض حساب',
   'confirm_email' => 'تأكيد إيميل',
+  'set_member_access' => 'مدة دخول حساب',
   'connect_hub_push' => 'ربط الإشعارات',
   _ => a,
 };

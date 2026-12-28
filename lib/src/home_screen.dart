@@ -29,7 +29,6 @@ import 'server_care.dart';
 import 'shop/shop_ui.dart' show ovalInput;
 import 'shop_link.dart';
 import 'shop_screen.dart';
-import 'shop_tools_tab.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
 import 'theme.dart';
@@ -517,8 +516,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ('$d يوم', d <= 30 ? HubColors.warn : null);
   }
 
-  String _plan(HubShop s) =>
-      ShopToolsTab.planName(_overview?.plans[s.id]) ?? '—';
+  String _plan(HubShop s) => _overview?.planLabel(s) ?? '—';
 
   String _online(ShopSnapshot? snap) => snap == null || !snap.connected
       ? '—'
@@ -1225,6 +1223,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _shop = null;
       _shops = _load();
     }),
+    onChanged: () => setState(() => _shops = _load()),
   );
 
   Widget _shopsPage(List<HubShop> all, bool wide) {

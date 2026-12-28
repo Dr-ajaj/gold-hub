@@ -828,6 +828,7 @@ class ShopPlanCard extends StatelessWidget {
     required this.onCustom,
     required this.onApply,
     required this.onTrial,
+    this.onEndTrial,
     required this.onPrice,
     required this.onLimit,
     this.serverPlan,
@@ -846,6 +847,9 @@ class ShopPlanCard extends StatelessWidget {
 
   /// Null: not this person's to do.
   final VoidCallback? onTrial;
+
+  /// Set while the shop's plan is «تجربة»: «أنهِ التجربة» in place of «تجربة».
+  final VoidCallback? onEndTrial;
   final void Function(bool monthly)? onPrice;
   final void Function(String key, String title) onLimit;
 
@@ -860,7 +864,20 @@ class ShopPlanCard extends StatelessWidget {
       note: c == null ? serverPlan : null,
       end: Padding(
         padding: EdgeInsetsDirectional.only(start: 8),
-        child: onTrial == null
+        child: onEndTrial != null
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PillTag('تجربة', color: HubColors.sand),
+                  SizedBox(width: 8),
+                  ActText(
+                    'أنهِ التجربة',
+                    key: ValueKey('planEndTrial'),
+                    onTap: on(onEndTrial!),
+                  ),
+                ],
+              )
+            : onTrial == null
             ? SizedBox()
             : ActText('تجربة', key: ValueKey('planTrial'), onTap: on(onTrial!)),
       ),
@@ -946,6 +963,13 @@ const shopDataFields = <(String, String)>[
   ('map_url', 'الموقع'),
 ];
 
+/// Sections of «المحلات» a shop can be moved to (`shops.country`).
+const shopCountries = [('SA', 'السعودية'), ('SY', 'سوريا')];
+
+String countryName(String code) =>
+    shopCountries.where((c) => c.$1 == code).map((c) => c.$2).firstOrNull ??
+    code;
+
 /// Hub table that holds a field of [shopDataFields].
 String shopDataTable(String key) => switch (key) {
   'name' || 'city' => 'shops',
@@ -959,8 +983,16 @@ class ShopDataCard extends StatelessWidget {
     required this.data,
     required this.onEdit,
     required this.onOpenMap,
+    this.country,
+    this.onMoveCountry,
   });
   final Map<String, dynamic> data;
+
+  /// The shop's section in «المحلات» (`shops.country`); null hides the row.
+  final String? country;
+
+  /// «نقل للقسم» (the admin's alone); null = no button.
+  final VoidCallback? onMoveCountry;
 
   /// Null while busy.
   final void Function(String key, String title)? onEdit;
@@ -971,6 +1003,22 @@ class ShopDataCard extends StatelessWidget {
     key: ValueKey('shopDataCard'),
     title: 'بيانات المحل',
     children: [
+      if (country != null)
+        DRow(
+          key: ValueKey('data_country'),
+          title: 'القسم',
+          end: [
+            _value(countryName(country!)),
+            if (onMoveCountry != null) ...[
+              SizedBox(width: 10),
+              ActText(
+                'نقل للقسم',
+                key: ValueKey('moveCountry'),
+                onTap: onMoveCountry,
+              ),
+            ],
+          ],
+        ),
       for (final (k, title) in shopDataFields)
         () {
           final v = '${data[k] ?? ''}'.trim();

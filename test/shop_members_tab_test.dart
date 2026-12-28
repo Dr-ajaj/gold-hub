@@ -58,7 +58,14 @@ void main() {
     final pw = find.byKey(const ValueKey('newPassword'));
     expect(pw, findsOneWidget);
     expect(t.widget<TextField>(pw).obscureText, isTrue);
-    expect(find.text('أكّد بريده أيضاً'), findsOneWidget);
+    // The real e-mail state (not in «ما أكدوا إيميلهن» = confirmed), and a
+    // confirmed one cannot be switched off.
+    expect(find.byKey(const ValueKey('mailState')), findsOneWidget);
+    expect(find.text('مؤكَّد'), findsOneWidget);
+    expect(
+      t.widget<Switch>(find.byKey(const ValueKey('confirmMail'))).onChanged,
+      isNull,
+    );
     expect(find.text('شيلو من المحل'), findsOneWidget);
 
     // A short password is refused in the sheet before anything is sent.
@@ -73,6 +80,32 @@ void main() {
     await t.pump();
     await t.tap(find.text('احفظ الدور'));
     await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('memberSheet')), findsNothing);
+    expect(find.text('هذه معاينة، لا يوجد خادم'), findsOneWidget);
+  });
+
+  testWidgets('owner: «مدة الدخول» with a note, saved on its own', (t) async {
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_1')));
+    await t.tap(find.byKey(const ValueKey('member_1')));
+    await t.pumpAndSettle();
+    expect(find.text('مدة الدخول'), findsOneWidget);
+    expect(find.byKey(const ValueKey('saveAccess')), findsNothing);
+
+    // «حتى تاريخ» asks the day; then «احفظ المدة» shows.
+    await t.ensureVisible(find.byKey(const ValueKey('accessKind_until')));
+    await t.tap(find.byKey(const ValueKey('accessKind_until')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('آخر يوم:'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('accessNote')), 'تجربة');
+    await t.pump();
+    final save = find.byKey(const ValueKey('saveAccess'));
+    await t.ensureVisible(save);
+    await t.tap(save);
+    await t.pumpAndSettle();
+    // Preview: the sheet closes and the write is refused.
     expect(find.byKey(const ValueKey('memberSheet')), findsNothing);
     expect(find.text('هذه معاينة، لا يوجد خادم'), findsOneWidget);
   });
