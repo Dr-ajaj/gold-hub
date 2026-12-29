@@ -5,11 +5,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_hub/src/preview_data.dart';
+import 'package:gold_hub/src/activity_log_screen.dart' show activityText;
+import 'package:gold_hub/src/hub_prefs.dart';
 import 'package:gold_hub/src/shell/ui.dart';
+import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/shop_devices.dart';
 import 'package:gold_hub/src/theme.dart';
+import 'package:gold_hub/src/tool_screens_2.dart' show auditActionAr;
 import 'package:gold_hub/src/tool_screens_4.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 /// «حماية الأجهزة» (v157): the switch, the limits and the decisions.
 void main() {
@@ -83,6 +88,117 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('أجهزة المحل'), findsNothing);
     expect(find.text('حظر'), findsNWidgets(2));
+  });
+
+
+  // ---------- «حذف» (shop server v202 admin_delete_device) ----------
+  testWidgets('delete: on every row but this very device, both lists', (t) async {
+    t.view.physicalSize = const Size(430, 1200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final deleted = <String>[];
+    final on = previewDevices().first.rules!;
+    final rules = DeviceRules(
+      enabled: true,
+      devices: [...on.devices, {'id': 'me', 'platform': 'web', 'status': 'approved', 'current': true}],
+    );
+    await t.pumpWidget(
+      app(
+        ListView(
+          children: [
+            ShopDevicesCard(
+              name: 'on',
+              rules: rules,
+              onRules: (_) {},
+              onDecide: (_, _) {},
+              onBlock: (_) {},
+              onDelete: (d) => deleted.add('${d['id']}'),
+            ),
+            ShopDevicesCard(
+              name: 'off',
+              rules: const DeviceRules(),
+              plain: previewDevices().last.plain,
+              onRules: (_) {},
+              onDecide: (_, _) {},
+              onBlock: (_) {},
+              onDelete: (d) => deleted.add('${d['device_id']}'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final n = on.devices.length + previewDevices().last.plain.length;
+    expect(find.text('حذف'), findsNWidgets(n));
+    expect(find.byKey(const ValueKey('delete_me')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('delete_2')));
+    await t.tap(find.byKey(const ValueKey('delete_4')));
+    await t.tap(find.byKey(const ValueKey('delete_a1')));
+    expect(deleted, ['2', '4', 'a1']);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('delete: none without the callback, none for an employee', (t) async {
+    await t.pumpWidget(app(ShopDevicesCard(
+      name: 's',
+      rules: previewDevices().first.rules,
+      onRules: (_) {},
+      onDecide: (_, _) {},
+      onBlock: (_) {},
+    )));
+    expect(find.text('حذف'), findsNothing);
+    HubPrefs.admin = false;
+    HubPrefs.perms = const {'devices.decide'};
+    addTearDown(() {
+      HubPrefs.admin = true;
+      HubPrefs.perms = const {};
+    });
+    await t.pumpWidget(app(ShopDevicesCard(
+      name: 's2',
+      rules: previewDevices().first.rules,
+      onRules: (_) {},
+      onDecide: (_, _) {},
+      onBlock: (_) {},
+      onDelete: (_) {},
+    )));
+    expect(find.text('حذف'), findsNothing);
+    expect(find.text('موافقة'), findsOneWidget);
+  });
+
+  testWidgets('delete: asks first, then nothing runs on cancel', (t) async {
+    await t.pumpWidget(app(DevicesScreen(preview: [previewDevices().last])));
+    await t.pumpAndSettle();
+    await t.tap(find.text('حذف').first);
+    await t.pumpAndSettle();
+    expect(find.textContaining('احذف هذا الجهاز من القائمة؟'), findsOneWidget);
+    expect(find.textContaining('كجهاز جديد'), findsOneWidget);
+    await t.tap(find.text('إلغاء'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('احذف هذا الجهاز'), findsNothing);
+  });
+
+  test('delete question warns about a block', () {
+    final q = deviceDeleteQuestion(email: 'a@x.com', blocked: true);
+    expect(q, startsWith('a@x.com'));
+    expect(q, contains('إذا دخل مرة ثانية بيرجع يظهر كجهاز جديد'));
+    expect(q, contains('يرفع الحظر'));
+    expect(deviceDeleteQuestion(email: ''), isNot(contains('الحظر')));
+  });
+
+  test('delete refusals in Arabic', () {
+    PostgrestException ex(String code, String msg, [String? hint]) =>
+        PostgrestException(message: msg, code: code, hint: hint);
+    String ar(Object e) => shopError(deleteDeviceError(e));
+    expect(
+      ar(ex('PGRST202', 'Could not find the function public.admin_delete_device(p_approval, p_device)')),
+      'يحتاج تحديث خادم المحل v202 أولاً',
+    );
+    expect(ar(ex('42501', 'own device', 'own_device')), contains('جهازك أنت'));
+    expect(ar(ex('P0002', 'device not found')), contains('لم أجد هذا الجهاز'));
+    expect(ar(ex('42501', 'not allowed')), isNot(contains('v202')));
+    expect(deleteDeviceError(StateError('x')), isA<StateError>());
+    expect(auditActionAr('device_delete'), 'حذف جهاز');
+    expect(activityText('device', {'label': 'Galaxy', 'email': 'a@x.com'}), 'جهاز: Galaxy · a@x.com');
+    expect(activityText('device', {'label': null, 'email': 'a@x.com'}), 'جهاز: a@x.com');
   });
 
   testWidgets('screen', (t) async {

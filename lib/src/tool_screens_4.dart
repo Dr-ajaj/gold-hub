@@ -48,6 +48,13 @@ Future<List<ServerRows>> loadAllServers(
     }(),
 ]);
 
+/// The «حذف» question of «الأجهزة».
+String deviceDeleteQuestion({required String email, bool blocked = false}) => [
+  if (email.isNotEmpty) email,
+  'احذف هذا الجهاز من القائمة؟ إذا دخل مرة ثانية بيرجع يظهر كجهاز جديد.',
+  if (blocked) 'هذا الجهاز محظور، وحذفه يرفع الحظر عنه.',
+].join('\n\n');
+
 Widget _loading() => Padding(
   padding: EdgeInsets.all(30),
   child: Center(child: CircularProgressIndicator()),
@@ -224,6 +231,32 @@ class _DevicesState extends State<DevicesScreen> {
     );
   }
 
+  /// «حذف» (shop server v202): the entry goes; signing in again brings the
+  /// device back as a new one. A blocked device loses its block with it.
+  Future<void> _delete(ShopDevicesData s, Map<String, dynamic> d) async {
+    if (blockedByReadOnly(context)) return;
+    final label = deviceLabel(d);
+    final blocked = d['blocked'] == true || '${d['status']}' == 'blocked';
+    if (!await confirmDialog(
+      context,
+      'حذف $label',
+      deviceDeleteQuestion(email: '${d['email'] ?? ''}', blocked: blocked),
+    )) {
+      return;
+    }
+    // Protection on: the row is an approval (id); off: a device (device_id).
+    final approval = s.rules?.enabled == true ? '${d['id']}' : null;
+    await _act(
+      s,
+      (l) => l.deleteDevice(
+        label,
+        deviceId: approval == null ? '${d['device_id']}' : null,
+        approvalId: approval,
+      ),
+      'حُذف الجهاز من القائمة',
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ToolFrame2('الأجهزة', [
     FutureBuilder<List<ShopDevicesData>>(
@@ -243,6 +276,7 @@ class _DevicesState extends State<DevicesScreen> {
                 onRules: (r) => _rules(s, r),
                 onDecide: (d, ok) => _decide(s, d, ok),
                 onBlock: (d) => _toggle(s, d),
+                onDelete: (d) => _delete(s, d),
               ),
           ],
         );

@@ -165,6 +165,7 @@ String staffActionAr(Object? a) => switch (a) {
   'confirm_email' => 'أكّد بريداً',
   'device_block' => 'حظر جهازاً أو سمح به',
   'device_rules' => 'غيّر عدد الأجهزة',
+  'device_delete' => 'حذف جهازاً من القائمة',
   'set_feature' || 'set_feature_limits' => 'غيّر أداة في المحل',
   'set_staff_limit' => 'غيّر عدد الموظفين المسموح',
   'set_package' || 'set_plan' => 'غيّر الباقة',

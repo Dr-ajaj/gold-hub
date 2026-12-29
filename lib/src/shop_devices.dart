@@ -81,6 +81,7 @@ class ShopDevicesCard extends StatelessWidget {
     required this.onRules,
     required this.onDecide,
     required this.onBlock,
+    this.onDelete,
   });
   final String name;
 
@@ -98,6 +99,24 @@ class ShopDevicesCard extends StatelessWidget {
 
   /// Block or unblock a device from [plain].
   final ValueChanged<Map<String, dynamic>> onBlock;
+
+  /// «حذف» a device from the list (shop server v202, the developer's alone);
+  /// null = no button.
+  final ValueChanged<Map<String, dynamic>>? onDelete;
+
+  /// The delete pill, for the developer only and never for this very device.
+  List<Widget> _del(Map<String, dynamic> d) =>
+      onDelete == null || !HubPrefs.admin || d['current'] == true
+      ? const []
+      : [
+          SizedBox(width: 6),
+          OutlinePill(
+            'حذف',
+            key: ValueKey('delete_${d['id'] ?? d['device_id']}'),
+            small: true,
+            onPressed: busy ? null : () => onDelete!(d),
+          ),
+        ];
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +198,7 @@ class ShopDevicesCard extends StatelessWidget {
             danger: true,
             onPressed: act(false),
           ),
+        ..._del(d),
       ],
     );
   }
@@ -199,6 +219,7 @@ class ShopDevicesCard extends StatelessWidget {
           danger: !blocked,
           onPressed: busy ? null : () => onBlock(d),
         ),
+        ..._del(d),
       ],
     );
   }

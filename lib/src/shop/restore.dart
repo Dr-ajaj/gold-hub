@@ -580,6 +580,7 @@ String actionLabel(String a) => switch (a) {
   'backup' => 'نسخة احتياطية',
   'connect' => 'اتصال بالمحل',
   'device_block' => 'حظر جهاز',
+  'device_delete' => 'حذف جهاز',
   'approve_user' => 'قبول حساب',
   'reject_user' => 'رفض حساب',
   'confirm_email' => 'تأكيد إيميل',

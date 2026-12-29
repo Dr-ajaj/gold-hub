@@ -1,5 +1,5 @@
 /// Preview pictures of «تصفير كامل لبيانات المحل», «حذف الحساب» and
-/// «أنشئ الحساب بكلمة السر» (shop server v202). Skipped normally:
+/// «أنشئ الحساب بكلمة السر», «حذف» in «الأجهزة» (shop server v202). Skipped normally:
 ///
 ///   PREVIEW_DIR=… flutter test --run-skipped --tags screenshots test/screenshots/delete_reset_preview_test.dart
 @Tags(['screenshots'])
@@ -11,10 +11,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_hub/src/preview_data.dart';
 import 'package:gold_hub/src/shop/reset_dialogs.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/shop_screen.dart';
 import 'package:gold_hub/src/theme.dart';
+import 'package:gold_hub/src/tool_screens_4.dart';
 import 'package:gold_hub/src/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,4 +127,18 @@ void main() {
       await save(t, name);
     });
   }
+
+  testWidgets('hub: «الأجهزة» with «حذف» beside «حظر», and its question', (t) async {
+    phone(t, 1150);
+    await t.pumpWidget(app(DevicesScreen(preview: previewDevices())));
+    await t.pumpAndSettle();
+    expect(find.text('حذف'), findsWidgets);
+    expect(t.takeException(), isNull);
+    await save(t, 'hub_9_device_delete');
+    phone(t);
+    await t.pumpWidget(app(DevicesScreen(preview: [previewDevices().last])));
+    await t.pumpAndSettle();
+    await t.tap(find.text('حذف').first);
+    await save(t, 'hub_9b_device_delete_question');
+  });
 }

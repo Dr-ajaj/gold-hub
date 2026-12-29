@@ -68,6 +68,8 @@ String activityText(String? entity, Map? details) {
     'storage_reset' => 'تصفير البيانات',
     // v202 «حذف الحساب»: details has the e-mail itself.
     'account' => 'حساب الدخول: ${details?['email'] ?? ''}',
+    // v202 «حذف» in «الأجهزة».
+    'device' => 'جهاز: ${[details?['label'], details?['email']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · ')}',
     _ => entity ?? '',
   };
 }

@@ -596,6 +596,7 @@ String auditActionAr(Object? a) => switch (a) {
   'support_end' => 'إنهاء جلسة دعم',
   'device_block' => 'حظر/فك جهاز',
   'device_rules' => 'حماية الأجهزة',
+  'device_delete' => 'حذف جهاز',
   _ => '$a',
 };
 

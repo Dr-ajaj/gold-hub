@@ -733,6 +733,52 @@ extension ShopProtection on ShopLink {
     );
     await _log('device_block', {'device': label, 'blocked': !approve});
   }
+
+  /// «حذف» in «الأجهزة» (shop server v202 `admin_delete_device`, the
+  /// developer's alone): [deviceId] for a row of the plain list (the device
+  /// record and its approvals go), or [approvalId] for a row under the
+  /// protection (that approval goes, the record with its last one). If the
+  /// device signs in again it comes back as a new one. Refusals come back as
+  /// [ShopRefusal] in Arabic (see [deleteDeviceError]).
+  Future<Map<String, dynamic>> deleteDevice(
+    String label, {
+    String? deviceId,
+    String? approvalId,
+  }) async {
+    _guard();
+    final Object? r;
+    try {
+      r = await _rpc(
+        'admin_delete_device',
+        params: {'p_device': deviceId, 'p_approval': approvalId},
+      );
+    } catch (e) {
+      throw deleteDeviceError(e);
+    }
+    final m = ((r as Map?) ?? const {}).cast<String, dynamic>();
+    await _log('device_delete', {
+      'device': label,
+      'was_blocked': m['was_blocked'] == true,
+    });
+    return m;
+  }
+}
+
+/// What [ShopProtection.deleteDevice] throws for a failed call: the v202
+/// refusals in Arabic as [ShopRefusal]; anything else unchanged (for
+/// [shopError]).
+Object deleteDeviceError(Object e) {
+  if (e is! PostgrestException) return e;
+  if (isMissingRpc(e) && e.message.contains('admin_delete_device')) {
+    return const ShopRefusal('يحتاج تحديث خادم المحل v202 أولاً');
+  }
+  if (e.hint == 'own_device') {
+    return const ShopRefusal('هذا جهازك أنت في هذه الجلسة، لا يُحذف من هنا');
+  }
+  if (e.code == 'P0002') {
+    return const ShopRefusal('لم أجد هذا الجهاز على الخادم، ربما حُذف من قبل');
+  }
+  return e;
 }
 
 extension ShopLinkFeatures on ShopLink {
