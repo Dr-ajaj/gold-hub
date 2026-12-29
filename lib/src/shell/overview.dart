@@ -309,6 +309,13 @@ Future<HubOverview> loadOverview(
                 } catch (_) {}
               }(),
               () async {
+                // Requests for a chat waiting for «قبول» (shop v201) count too.
+                try {
+                  final live = await l.supportSessions();
+                  unread += live?.where((x) => x['status'] == 'pending').length ?? 0;
+                } catch (_) {}
+              }(),
+              () async {
                 if (uuid == null) return;
                 try {
                   plans[s.id] = (await l.features('$uuid'))?['plan'] as String?;

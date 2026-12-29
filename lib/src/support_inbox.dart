@@ -1,6 +1,11 @@
 /// «رسائل الدعم» as in WhatsApp (2026-12-26): the people of every shop in a
 /// list, each conversation on a page of its own. Shops whose server has no v182
 /// keep one conversation, with their owner.
+///
+/// Shop v201 (2026-12-29): a conversation is a session. A request waits at the
+/// top («طلبات المحادثة») until «قبول»; the chat then opens on the shop's side
+/// by itself. «إنهاء المحادثة» deletes it on both sides and keeps one line
+/// (shop, day, how long). A request nobody accepts ends after 30 minutes.
 library;
 
 import 'dart:async';
@@ -65,21 +70,44 @@ String _when(Object? at) {
 }
 
 class _Server {
-  _Server(this.shop, this.rows, this.people, {this.note});
+  _Server(this.shop, this.rows, this.people, {this.note, this.sessions});
   final HubShop shop;
   List<Map<String, dynamic>> rows;
   final List<SupportPerson> people;
   final String? note;
+
+  /// Waiting and open sessions (shop v201); null = a server without them.
+  List<Map<String, dynamic>>? sessions;
+
+  Map<String, dynamic>? sessionOf(SupportPerson p) => sessions?.where(p.owns).firstOrNull;
+}
+
+/// «12 د», «1 س 5 د».
+String supportDuration(int seconds) {
+  final m = (seconds / 60).round();
+  if (m < 1) return 'أقل من دقيقة';
+  return m < 60 ? '$m د' : '${m ~/ 60} س${m % 60 == 0 ? '' : ' ${m % 60} د'}';
+}
+
+/// «منذ 4 د» since a request was made.
+String _since(Object? at) {
+  final d = DateTime.tryParse('${at ?? ''}');
+  if (d == null) return '';
+  final m = DateTime.now().difference(d).inMinutes;
+  return m < 1 ? 'الآن' : 'منذ\u00a0$m\u00a0د';
 }
 
 class SupportInboxScreen extends StatefulWidget {
-  SupportInboxScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewPeople, this.mic, this.pick});
+  SupportInboxScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewPeople, this.previewSessions, this.mic, this.pick});
   final SupabaseClient? hub;
   final List<HubShop> shops;
 
   /// Sample data: everything stays on the screen.
   final List<ServerRows>? preview;
   final List<Map<String, dynamic>>? previewPeople;
+
+  /// Sample sessions (shop v201) of the first sample server; null = none.
+  final List<Map<String, dynamic>>? previewSessions;
   final Mic? mic;
 
   /// Picks a picture instead of the device's file window (tests).
@@ -96,28 +124,52 @@ class _SupportInboxState extends State<SupportInboxScreen> {
   ];
 
   /// What stays of a closed conversation: one line.
-  final _closed = <({String shop, DateTime at, String title})>[];
+  final _closed = <({String shop, DateTime at, String title, int? seconds})>[];
+  late final _sampleSessions = widget.previewSessions == null ? null : [for (final x in widget.previewSessions!) {...x}];
+
+  /// New requests show up by themselves (a push rings too).
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_demo) _poll = Timer.periodic(const Duration(seconds: 30), (_) => mounted ? setState(() => _f = _load()) : null);
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
 
   Future<List<_Server>> _load() async {
-    if (_demo) return [for (final s in _sample) _server(s.shop, s.rows, widget.previewPeople, s.note)];
+    if (_demo) {
+      return [
+        for (final (i, s) in _sample.indexed) _server(s.shop, s.rows, widget.previewPeople, s.note, i == 0 ? _sampleSessions : null),
+      ];
+    }
     try {
       final r = await widget.hub!.from('support_closed').select().order('closed_at', ascending: false).limit(50);
       _closed
         ..clear()
-        ..addAll([for (final c in r) (shop: '${c['shop_name']}', at: DateTime.parse('${c['closed_at']}').toLocal(), title: '${c['title']}')]);
+        ..addAll([
+          for (final c in r) (shop: '${c['shop_name']}', at: DateTime.parse('${c['closed_at']}').toLocal(), title: '${c['title']}', seconds: (c['seconds'] as num?)?.toInt()),
+        ]);
     } catch (_) {
       // A hub without v019 yet simply keeps no lines.
     }
     final people = <String, List<Map<String, dynamic>>?>{};
+    final sessions = <String, List<Map<String, dynamic>>?>{};
     final rows = await loadAllServers(widget.hub!, widget.shops, (l) async {
-      final (messages, who) = await (l.supportInbox(), l.supportPeople()).wait;
+      final (messages, who, live) = await (l.supportInbox(), l.supportPeople(), l.supportSessions()).wait;
       people[l.shop.id] = who;
+      sessions[l.shop.id] = live;
       return messages;
     });
-    return [for (final s in rows) _server(s.shop, s.rows, people[s.shop.id], s.note)];
+    return [for (final s in rows) _server(s.shop, s.rows, people[s.shop.id], s.note, sessions[s.shop.id])];
   }
 
-  _Server _server(HubShop shop, List<Map<String, dynamic>> rows, List<Map<String, dynamic>>? who, String? note) {
+  _Server _server(HubShop shop, List<Map<String, dynamic>> rows, List<Map<String, dynamic>>? who, String? note, [List<Map<String, dynamic>>? sessions]) {
     final people = <String, SupportPerson>{};
     void add(SupportPerson p) => people.putIfAbsent(p.key, () => p);
     if (note == null) {
@@ -134,8 +186,9 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           ),
         );
       }
-      // A conversation with someone who is no longer in that list stays.
-      for (final m in rows) {
+      // A conversation with someone who is no longer in that list stays; so
+      // does whoever asks for a session.
+      for (final m in [...rows, ...?sessions]) {
         add(
           SupportPerson(
             shop: shop,
@@ -149,7 +202,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
         );
       }
     }
-    return _Server(shop, rows, people.values.toList(), note: note);
+    return _Server(shop, rows, people.values.toList(), note: note, sessions: sessions);
   }
 
   /// Wide screens: the conversation beside the list; elsewhere each on a page.
@@ -165,20 +218,47 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     mic: widget.mic,
     pick: widget.pick,
     pane: pane,
+    sessions: s.sessions != null,
+    session: s.sessionOf(p),
+    onSession: (x) => setState(() {
+      s.sessions?.removeWhere(p.owns);
+      if (x != null) s.sessions?.add(x);
+    }),
     onRows: pane ? (rows) => setState(() => s.rows = rows) : null,
-    onClosed: pane ? (title) => _reload(p, title) : null,
+    onClosed: pane ? (title, seconds) => _reload(p, (title: title, seconds: seconds)) : null,
   );
 
-  void _reload(SupportPerson p, String? closed) => setState(() {
-    if (_demo && closed != null) _closed.insert(0, (shop: p.shopName, at: DateTime.now(), title: closed));
+  void _reload(SupportPerson p, ({String title, int? seconds})? closed) => setState(() {
+    if (_demo && closed != null) _closed.insert(0, (shop: p.shopName, at: DateTime.now(), title: closed.title, seconds: closed.seconds));
     if (closed != null) _beside = null;
     _f = _load();
   });
 
   Future<void> _open(SupportPerson p, _Server s) async {
     if (_panes) return setState(() => _beside = p);
-    final closed = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _chat(p, s)));
+    final closed = await Navigator.of(context).push<({String title, int? seconds})>(MaterialPageRoute(builder: (_) => _chat(p, s)));
     if (mounted) _reload(p, closed);
+  }
+
+  /// «قبول»: the chat opens on both sides.
+  Future<void> _accept(Map<String, dynamic> x, _Server s) async {
+    final p = s.people.where((p) => p.owns(x)).firstOrNull;
+    if (p == null) return;
+    if (_demo) {
+      setState(() => x['status'] = 'active');
+    } else {
+      if (blockedByReadOnly(context, p.member == null ? 'chat.reply' : 'chat.staff')) return;
+      try {
+        final l = ShopLink(s.shop, widget.hub!);
+        await l.restore();
+        final r = await l.supportAccept('${x['id']}');
+        setState(() => x.addAll(r));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(shopError(e))));
+        return setState(() => _f = _load());
+      }
+    }
+    if (mounted) await _open(p, s);
   }
 
   @override
@@ -217,10 +297,83 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ?_requests(data),
         for (final s in data)
           if (s.note != null) _note(s.shop.name, s.note!) else if (s.people.isEmpty) _note(s.shop.name, 'لا توجد رسائل') else ..._shops(s),
-        for (final c in _closed) _note(c.shop, ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.title.isNotEmpty) c.title].join(' · ')),
+        for (final c in _closed)
+          _note(c.shop, ['أُغلقت ${fmtDate(c.at.toIso8601String())}', if (c.seconds case final n?) supportDuration(n), if (c.title.isNotEmpty) c.title].join(' · ')),
       ],
+    );
+  }
+
+  /// «طلبات المحادثة»: who waits, oldest first, each with «قبول».
+  Widget? _requests(List<_Server> data) {
+    final waiting = [
+      for (final s in data)
+        for (final x in s.sessions ?? const <Map<String, dynamic>>[])
+          if (x['status'] == 'pending') (x: x, s: s),
+    ]..sort((a, b) => '${a.x['requested_at']}'.compareTo('${b.x['requested_at']}'));
+    if (waiting.isEmpty) return null;
+    return Padding(
+      key: const ValueKey('supportRequests'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Panel(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+              child: Row(
+                children: [
+                  const Text('طلبات المحادثة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(width: 8),
+                  Badge.count(key: const ValueKey('requestsBadge'), count: waiting.length, backgroundColor: HubColors.danger),
+                ],
+              ),
+            ),
+            for (final w in waiting) _request(w.x, w.s),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _request(Map<String, dynamic> x, _Server s) {
+    final p = s.people.where((p) => p.owns(x)).firstOrNull;
+    final who = [x['shop_name'] ?? s.shop.name, if (p != null && p.member != null) p.name].join(' · ');
+    final subject = '${x['subject'] ?? ''}'.trim();
+    return Padding(
+      key: ValueKey('request_${x['id']}'),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      child: Row(
+        children: [
+          CircleAvatar(radius: 21, backgroundColor: HubColors.card2, child: Icon(Icons.support_agent_rounded, size: 21, color: HubColors.warn)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(
+                  [subject.isEmpty ? 'بدون موضوع' : subject, _since(x['requested_at'])].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: HubColors.label, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            key: ValueKey('accept_${x['id']}'),
+            style: FilledButton.styleFrom(minimumSize: const Size(96, 42), shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 22)),
+            onPressed: p == null || !HubPrefs.can(p.member == null ? 'chat.reply' : 'chat.staff') ? null : () => _accept(x, s),
+            child: const Text('قبول'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -301,7 +454,15 @@ class _SupportInboxState extends State<SupportInboxScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(_when(m?['created_at']), style: TextStyle(color: HubColors.label, fontSize: 11.5)),
+            if (s.sessionOf(p)?['status'] == 'active')
+              Container(
+                key: ValueKey('live_${p.member ?? 'owner'}'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: HubColors.tagOk, borderRadius: BorderRadius.circular(10)),
+                child: Text('جلسة جارية', style: TextStyle(color: HubColors.tagOkText, fontSize: 11)),
+              )
+            else
+              Text(_when(m?['created_at']), style: TextStyle(color: HubColors.label, fontSize: 11.5)),
             if (unread > 0 && !open) ...[const SizedBox(height: 4), Badge.count(count: unread, backgroundColor: HubColors.danger)],
           ],
         ),
@@ -349,8 +510,18 @@ class SupportChatScreen extends StatefulWidget {
     this.pane = false,
     this.onRows,
     this.onClosed,
+    this.sessions = false,
+    this.session,
+    this.onSession,
   });
   final SupportPerson person;
+
+  /// The shop's server has sessions (v201): writing needs an open one.
+  final bool sessions;
+
+  /// This conversation's waiting or open session.
+  final Map<String, dynamic>? session;
+  final void Function(Map<String, dynamic>? session)? onSession;
 
   /// The messages of that server as the list has them.
   final List<Map<String, dynamic>> rows;
@@ -365,7 +536,7 @@ class SupportChatScreen extends StatefulWidget {
   /// Beside the list: no way back of its own; the list hears what is new here.
   final bool pane;
   final void Function(List<Map<String, dynamic>> rows)? onRows;
-  final void Function(String title)? onClosed;
+  final void Function(String title, int? seconds)? onClosed;
   @override
   State<SupportChatScreen> createState() => _SupportChatState();
 }
@@ -376,6 +547,8 @@ class _SupportChatState extends State<SupportChatScreen> {
   /// The button an employee needs to write to this person.
   String get _writeKey => p.member == null ? 'chat.reply' : 'chat.staff';
   bool get _mayWrite => HubPrefs.can(_writeKey);
+  late Map<String, dynamic>? _session = widget.session;
+  bool get _live => _session?['status'] == 'active';
   late List<Map<String, dynamic>> _msgs = widget.rows.where(p.owns).toList();
   late final _mic = widget.mic ?? Mic();
 
@@ -577,6 +750,85 @@ class _SupportChatState extends State<SupportChatScreen> {
     return bytes;
   }
 
+  /// «فتح جلسة»: he starts it himself; the shop's chat opens by itself.
+  Future<void> _openSession() async {
+    Map<String, dynamic> r;
+    if (widget.demo) {
+      r = {'id': 'demo-s${DateTime.now().microsecondsSinceEpoch}', 'status': 'active', 'shop_id': p.shopUuid, 'member_id': p.member, 'accepted_at': DateTime.now().toIso8601String()};
+    } else {
+      if (blockedByReadOnly(context, _writeKey)) return;
+      try {
+        r = {'shop_id': p.shopUuid, 'member_id': p.member, ...await (await _shop()).supportOpen(p.shopUuid, p.member)};
+      } catch (e) {
+        return _toast(shopError(e));
+      }
+    }
+    if (!mounted) return;
+    setState(() => _session = r);
+    widget.onSession?.call(r);
+  }
+
+  /// «إنهاء المحادثة»: deleted on both sides; the shop sees «انتهت الجلسة».
+  Future<void> _end() async {
+    final title = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('إنهاء المحادثة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('تُحذف الرسائل والصور والتسجيلات من الطرفين، ويظهر للزبون «انتهت الجلسة، شكراً لك». يبقى سطر واحد: اليوم والمحل والمدة.'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('endTitle'),
+              controller: title,
+              decoration: const InputDecoration(labelText: 'عنوان المشكلة (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('تراجع')),
+          FilledButton(
+            key: const ValueKey('endConfirm'),
+            style: FilledButton.styleFrom(minimumSize: const Size(130, 44), shape: const StadiumBorder(), backgroundColor: HubColors.danger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('إنهاء وحذف'),
+          ),
+        ],
+      ),
+    );
+    final text = title.text.trim();
+    if (ok != true || !mounted) return;
+    int? seconds;
+    if (widget.demo) {
+      widget.rows.removeWhere(p.owns);
+      final at = DateTime.tryParse('${_session?['accepted_at'] ?? ''}');
+      seconds = at == null ? 0 : DateTime.now().difference(at).inSeconds;
+    } else {
+      if (blockedByReadOnly(context, 'chat.close')) return;
+      try {
+        final r = await (await _shop()).supportEnd('${_session!['id']}');
+        seconds = (r['seconds'] as num?)?.toInt();
+      } catch (e) {
+        return _toast(shopError(e));
+      }
+      try {
+        await widget.hub!.from('support_closed').insert({'shop_name': p.shopName, 'title': text, 'seconds': ?seconds});
+      } catch (_) {
+        // A hub without v024: the line without how long.
+        try {
+          await widget.hub!.from('support_closed').insert({'shop_name': p.shopName, 'title': text});
+        } catch (_) {}
+      }
+    }
+    if (!mounted) return;
+    widget.onSession?.call(null);
+    if (widget.onClosed case final done?) return done(text, seconds);
+    Navigator.of(context).pop((title: text, seconds: seconds));
+  }
+
   Future<void> _close() async {
     final title = TextEditingController();
     final ok = await showDialog<bool>(
@@ -621,8 +873,8 @@ class _SupportChatState extends State<SupportChatScreen> {
       }
     }
     if (!mounted) return;
-    if (widget.onClosed case final done?) return done(text);
-    Navigator.of(context).pop(text);
+    if (widget.onClosed case final done?) return done(text, null);
+    Navigator.of(context).pop((title: text, seconds: null));
   }
 
   @override
@@ -655,7 +907,18 @@ class _SupportChatState extends State<SupportChatScreen> {
         ),
         actions: [
           if (_translation case final t?) TranslateButton(t),
-          if (items.isNotEmpty && HubPrefs.can('chat.close')) IconButton(key: const ValueKey('closeThread'), tooltip: 'إغلاق المحادثة', onPressed: _close, icon: const Icon(Icons.task_alt_rounded)),
+          if (widget.sessions && _live && HubPrefs.can('chat.close'))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: FilledButton(
+                key: const ValueKey('endSession'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 38), shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 18), backgroundColor: HubColors.danger, foregroundColor: HubColors.onSand),
+                onPressed: _end,
+                child: const Text('إنهاء المحادثة'),
+              ),
+            )
+          else if (items.isNotEmpty && HubPrefs.can('chat.close'))
+            IconButton(key: const ValueKey('closeThread'), tooltip: 'إغلاق المحادثة', onPressed: _close, icon: const Icon(Icons.task_alt_rounded)),
           const SizedBox(width: 6),
         ],
       ),
@@ -667,7 +930,7 @@ class _SupportChatState extends State<SupportChatScreen> {
               children: [
                 Expanded(
                   child: items.isEmpty
-                      ? Center(child: muted(_mayWrite ? 'اكتب أول رسالة' : 'لا توجد رسائل'))
+                      ? Center(child: muted(!_mayWrite ? 'لا توجد رسائل' : widget.sessions && !_live ? 'لا توجد رسائل' : 'اكتب أول رسالة'))
                       // Newest at the bottom, where the list opens.
                       : ListView.builder(
                           reverse: true,
@@ -693,6 +956,26 @@ class _SupportChatState extends State<SupportChatScreen> {
                 ),
                 if (!_mayWrite)
                   Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 16), child: muted('للقراءة فقط'))
+                else if (widget.sessions && !_live)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        muted(_session?['status'] == 'pending' ? 'ينتظر قبولك من «طلبات المحادثة»' : 'لا توجد جلسة مفتوحة'),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            key: const ValueKey('openSession'),
+                            style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: const StadiumBorder()),
+                            onPressed: _openSession,
+                            child: Text(_session?['status'] == 'pending' ? 'قبول وفتح المحادثة' : 'فتح جلسة'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
                 else
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),

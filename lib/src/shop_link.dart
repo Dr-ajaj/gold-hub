@@ -567,6 +567,43 @@ extension SupportDevices on ShopLink {
     await _log('support_close', const {});
   }
 
+  // ---------- support as a session (shop v201) ----------
+  /// Requests waiting and chats open, every conversation of this server;
+  /// null = a server before v201 (the open thread, no sessions).
+  Future<List<Map<String, dynamic>>?> supportSessions() async {
+    try {
+      return _list(await _rpc('admin_support_chat_sessions'));
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  /// «قبول»: the chat opens on the shop's side by itself.
+  Future<Map<String, dynamic>> supportAccept(String id) async {
+    _guard();
+    final r = (await _rpc('admin_support_chat_accept', params: {'p_id': id}) as Map).cast<String, dynamic>();
+    await _log('support_accept', const {});
+    return r;
+  }
+
+  /// The developer starts a session himself (a waiting request is accepted).
+  Future<Map<String, dynamic>> supportOpen(String shopUuid, String? member) async {
+    _guard();
+    final r = (await _rpc('admin_support_chat_open', params: {'p_shop': shopUuid, 'p_member': member}) as Map).cast<String, dynamic>();
+    await _log('support_open', const {});
+    return r;
+  }
+
+  /// «إنهاء المحادثة»: the conversation is deleted on the shop's server; the
+  /// answer has how long it lasted (`seconds`).
+  Future<Map<String, dynamic>> supportEnd(String id) async {
+    _guard();
+    final r = (await _rpc('admin_support_chat_end', params: {'p_id': id}) as Map).cast<String, dynamic>();
+    await _log('support_end', {if (r['seconds'] != null) 'seconds': r['seconds']});
+    return r;
+  }
+
   /// The shop has its own translation account and its switch is open (v182).
   Future<bool> translateOpen(String shopUuid) async {
     // The shop's own function asks for an account there.
