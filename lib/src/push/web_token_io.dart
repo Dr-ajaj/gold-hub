@@ -36,3 +36,19 @@ Future<String> webPushToken({required bool ask}) async {
   if (s.authorizationStatus != AuthorizationStatus.authorized) return '';
   return await m.getToken() ?? '';
 }
+
+/// A tap on a notification (the app opened by it, or brought back by it)
+/// hands its data and title to [onTap]. Android only.
+Future<void> listenPushOpens(void Function(Map<String, dynamic> data, String? title) onTap) async {
+  if (!Platform.isAndroid) return;
+  try {
+    if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: _options);
+    final m = FirebaseMessaging.instance;
+    void tap(RemoteMessage r) => onTap(Map<String, dynamic>.from(r.data), r.notification?.title);
+    FirebaseMessaging.onMessageOpenedApp.listen(tap);
+    final first = await m.getInitialMessage();
+    if (first != null) tap(first);
+  } catch (_) {
+    // No notifications on this device: nothing to open.
+  }
+}

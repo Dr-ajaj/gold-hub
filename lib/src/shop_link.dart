@@ -110,6 +110,16 @@ class ShopLink {
     await _log('staff_link');
   }
 
+  /// Signed in already (a link kept by a refresh), else [restore].
+  Future<bool> ensure() async => connected || await restore();
+
+  /// Ends this link's own client (its token refresh timer goes with it).
+  Future<void> dispose() async {
+    try {
+      await db.dispose();
+    } catch (_) {}
+  }
+
   /// Restores the saved session of this shop, if any.
   Future<bool> restore() async {
     if (!HubPrefs.admin) {
@@ -732,6 +742,18 @@ extension ShopProtection on ShopLink {
       params: {'p_id': id, 'p_approve': approve},
     );
     await _log('device_block', {'device': label, 'blocked': !approve});
+  }
+
+  /// «طلبات الأجهزة» (shop server v202 `admin_device_requests`): the newest
+  /// «اطلب الموافقة من الدعم» per device still waiting; null = an older server.
+  /// «موافقة» / «رفض» are [decideDevice] with the row's `approval_id`.
+  Future<List<Map<String, dynamic>>?> deviceRequests() async {
+    try {
+      return _list(await _rpc('admin_device_requests'));
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
   }
 
   /// «حذف» in «الأجهزة» (shop server v202 `admin_delete_device`, the

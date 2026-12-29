@@ -224,3 +224,50 @@ class ShopDevicesCard extends StatelessWidget {
     );
   }
 }
+
+/// «طلبات الأجهزة» of one shop (shop server v202): a device waiting for
+/// approval pressed «اطلب الموافقة من الدعم». «موافقة» / «رفض» are the same
+/// decision as the protection's list (admin_decide_device on `approval_id`).
+class DeviceRequestsCard extends StatelessWidget {
+  const DeviceRequestsCard({super.key, required this.name, required this.requests, required this.onDecide, this.busy = false});
+  final String name;
+  final List<Map<String, dynamic>> requests;
+  final bool busy;
+  final void Function(Map<String, dynamic> r, bool approve) onDecide;
+
+  static String roleAr(Object? r) => switch ('$r') {
+    'owner' => 'المالك',
+    'manager' => 'مدير',
+    'sales' => 'مبيعات',
+    'viewer' => 'مشاهدة فقط',
+    _ => '',
+  };
+
+  @override
+  Widget build(BuildContext context) => Sec(
+    key: ValueKey('deviceRequests_$name'),
+    title: 'طلبات الأجهزة · $name',
+    note: '${requests.length}',
+    children: [
+      for (final r in requests)
+        DRow(
+          key: ValueKey('deviceRequest_${r['id']}'),
+          dot: HubColors.warn,
+          title: [deviceLabel(r), roleAr(r['role'])].where((x) => x.isNotEmpty).join(' · '),
+          sub: [
+            '${r['email'] ?? '—'}',
+            if ('${r['note'] ?? ''}'.trim().isNotEmpty) '«${'${r['note']}'.trim()}»',
+            fmtDate(r['created_at']),
+            if (((r['times'] as num?) ?? 1) > 1) '${r['times']} مرات اليوم',
+          ].join(' · '),
+          end: !HubPrefs.can('devices.decide')
+              ? const []
+              : [
+                  FillPill('موافقة', key: ValueKey('approveRequest_${r['id']}'), small: true, onPressed: busy ? null : () => onDecide(r, true)),
+                  SizedBox(width: 6),
+                  OutlinePill('رفض', key: ValueKey('refuseRequest_${r['id']}'), small: true, danger: true, onPressed: busy ? null : () => onDecide(r, false)),
+                ],
+        ),
+    ],
+  );
+}

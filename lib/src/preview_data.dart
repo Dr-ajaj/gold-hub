@@ -684,6 +684,43 @@ List<ServerRows> previewSupport() => [
   ),
 ];
 
+/// A chat request waiting for «قبول» (shop v201), for the previews of
+/// «الرسائل» and the home page.
+List<({HubShop shop, Map<String, dynamic> x})> previewChatRequests() => [
+  (
+    shop: _pvTest,
+    x: {
+      'id': 'pr1',
+      'status': 'pending',
+      'shop_id': 'u2',
+      'shop_name': 'محل تجربة',
+      'member_id': null,
+      'subject': 'لا أستطيع إضافة فرع جديد',
+      'requested_at': _ago(Duration(minutes: 6)),
+    },
+  ),
+];
+
+/// «اطلب الموافقة من الدعم» (shop v202): a device still waiting.
+List<({HubShop shop, Map<String, dynamic> x})> previewDeviceRequests() => [
+  (
+    shop: _pvTest,
+    x: {
+      'id': 'dr1',
+      'approval_id': 'a1',
+      'shop_id': 'u2',
+      'shop_name': 'محل تجربة',
+      'email': 'staff3@example.com',
+      'label': 'Chrome · Windows',
+      'platform': 'web',
+      'note': 'موظف جديد، جهاز الكاشير',
+      'role': 'sales',
+      'created_at': _ago(Duration(minutes: 3)),
+      'times': 2,
+    },
+  ),
+];
+
 Map<String, dynamic> _pvDevice(
   String id,
   String email,

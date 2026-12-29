@@ -20,6 +20,7 @@ import 'insights.dart';
 import 'plans.dart';
 import 'preview_data.dart';
 import 'push.dart';
+import 'push_open.dart';
 import 'push_screen.dart';
 import 'security.dart';
 import 'shell/nav.dart';
@@ -28,10 +29,12 @@ import 'shell/sections.dart';
 import 'shell/ui.dart';
 import 'server_care.dart';
 import 'shop/shop_ui.dart' show ovalInput;
+import 'shop_devices.dart' show deviceLabel;
 import 'shop_link.dart';
 import 'shop_screen.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
+import 'support_pulse.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
@@ -67,6 +70,15 @@ class HomeScreen extends StatefulWidget {
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
+}
+
+/// The head of «الرسائل»: «1 رسالة غير مقروءة · 1 طلب محادثة».
+String messagesMeta(int messages, int requests) {
+  if (messages == 0 && requests == 0) return 'لا يوجد ما ينتظر الرد';
+  return [
+    if (messages > 0) messages == 1 ? 'رسالة غير مقروءة' : messages == 2 ? 'رسالتان غير مقروءتين' : '$messages ${messages <= 10 ? 'رسائل غير مقروءة' : 'رسالة غير مقروءة'}',
+    if (requests > 0) requests == 1 ? 'طلب محادثة' : requests == 2 ? 'طلبا محادثة' : '$requests ${requests <= 10 ? 'طلبات محادثة' : 'طلب محادثة'}',
+  ].join(' · ');
 }
 
 /// Wide layout (rail, two columns, master-detail): wide windows, and any
@@ -110,6 +122,86 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() {});
   }
 
+  /// «الرسائل» keep themselves fresh (see [SupportPulse]).
+  SupportPulse? _pulse;
+  final _links = <String, ShopLink>{};
+
+  @override
+  void initState() {
+    super.initState();
+    hubOpen.addListener(_onOpen);
+    if (hubOpen.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _onOpen());
+  }
+
+  @override
+  void dispose() {
+    hubOpen.removeListener(_onOpen);
+    _pulse?.stop();
+    for (final l in _links.values) {
+      l.dispose();
+    }
+    super.dispose();
+  }
+
+  void _startPulse(List<HubShop> shops) {
+    final hub = widget.hub;
+    _pulse?.stop();
+    if (hub == null || !HubPrefs.admin) return;
+    _pulse = SupportPulse(
+      read: () => readSupport(hub, shops, _links),
+      onData: (d) {
+        final o = _overview;
+        if (!mounted || o == null) return;
+        final next = o.withSupport(d);
+        if (next.supportSignature != o.supportSignature) setState(() => _overview = next);
+      },
+    )..start();
+  }
+
+  /// A tap on a notification: that conversation, or «طلبات الأجهزة».
+  Future<void> _onOpen() async {
+    final t = hubOpen.value;
+    if (t == null || !mounted) return;
+    hubOpen.value = null;
+    final shops = await _shops;
+    if (!mounted) return;
+    final shop = shops.where((s) => s.id == t.shop || (t.shop == null && s.name == t.shopName)).firstOrNull;
+    if (t.support) {
+      _go(pageMessages);
+      _openSupport(shops, shop: shop, shopUuid: t.shopUuid, member: t.member);
+    } else {
+      _openDevices(shops, requests: true);
+    }
+  }
+
+  /// «رسائل الدعم», straight into one conversation when [shop] is given.
+  void _openSupport(List<HubShop> shops, {HubShop? shop, String? shopUuid, String? member}) => _openThen(
+    SupportInboxScreen(
+      hub: widget.hub,
+      shops: shops,
+      preview: widget.hub == null ? previewSupport() : null,
+      previewPeople: previewSupportPeople,
+      openShop: shop?.id,
+      openUuid: shopUuid,
+      openMember: member,
+    ),
+  );
+
+  void _openDevices(List<HubShop> shops, {bool requests = false}) => _openThen(
+    DevicesScreen(
+      hub: widget.hub,
+      shops: shops,
+      preview: widget.hub == null ? previewDevices() : null,
+      previewRequests: widget.hub == null ? (_overview?.deviceRequests ?? const []) : null,
+    ),
+  );
+
+  /// Opens [w]; when it closes, the pulse looks at once (read, accepted…).
+  void _openThen(Widget w) {
+    final f = _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => w));
+    f?.then((_) => _pulse?.beat());
+  }
+
   /// Older 8-tab index to open the shop page on (see `shopTabFor`).
   int _shopTab = 0;
 
@@ -147,6 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
     loadOverview(widget.hub, shops).then(
       (o) {
         if (mounted) setState(() => _overview = o);
+        if (mounted) _startPulse(shops);
       },
       onError: (_) {
         if (mounted) setState(() => _overview = HubOverview(loaded: true));
@@ -467,6 +560,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Opens a hub tool's own screen.
   void _openTool(String label, List<HubShop> shops) {
+    if (label == 'رسائل الدعم') return _openSupport(shops);
+    if (label == 'حظر الأجهزة') return _openDevices(shops);
     final s = _toolScreen(label, shops);
     if (s != null) _open(s);
   }
@@ -887,6 +982,35 @@ class _HomeScreenState extends State<HomeScreen> {
         act,
       ));
     }
+    // A chat request and a device asking for approval show on the home
+    // page too (2026-12-30), with the usual ring on the phone; they wait on
+    // the developer now, so first within their level.
+    final asks = <(AlertLevel, String, String, String, VoidCallback)>[];
+    for (final r in o.requests) {
+      final subject = '${r.x['subject'] ?? ''}'.trim();
+      asks.add((
+        AlertLevel.warning,
+        'طلب محادثة · ${r.x['shop_name'] ?? r.shop.name}',
+        [subject.isEmpty ? 'بدون موضوع' : '«$subject»', agoAr(DateTime.tryParse('${r.x['requested_at']}'), now)].join(' · '),
+        'قبول',
+        () => _openSupport(shops),
+      ));
+    }
+    for (final d in o.deviceRequests) {
+      asks.add((
+        AlertLevel.warning,
+        'طلب موافقة جهاز · ${d.x['shop_name'] ?? d.shop.name}',
+        [
+          '${d.x['email'] ?? ''}',
+          deviceLabel(d.x),
+          if ('${d.x['note'] ?? ''}'.trim().isNotEmpty) '«${d.x['note']}»',
+          agoAr(DateTime.tryParse('${d.x['created_at']}'), now),
+        ].where((x) => x.isNotEmpty).join(' · '),
+        'راجِع',
+        () => _openDevices(shops, requests: true),
+      ));
+    }
+    out.insertAll(0, asks);
     for (final srv in o.support) {
       final byShop = <String, List<Map<String, dynamic>>>{};
       for (final m in srv.rows) {
@@ -1343,6 +1467,39 @@ class _HomeScreenState extends State<HomeScreen> {
     final o = _overview;
     final unread = o?.supportUnread;
     final rows = <Widget>[];
+    final now = DateTime.now();
+    // The head counts what is listed: unread messages and chat requests
+    // apart (2026-12-30: «2 ناطرة رد» over one conversation was a request
+    // from another shop that had no conversation yet).
+    final asks = [
+      for (final r in o?.requests ?? const <ShopRow>[])
+        DRow(
+          key: ValueKey('msgRequest_${r.x['id']}'),
+          dot: HubColors.warn,
+          title: ['${r.x['shop_name'] ?? r.shop.name}', if (r.x['member_id'] != null) '${r.x['member_name'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '),
+          sub: [
+            '${r.x['subject'] ?? ''}'.trim().isEmpty ? 'طلب محادثة بدون موضوع' : 'طلب محادثة: «${'${r.x['subject']}'.trim()}»',
+            agoAr(DateTime.tryParse('${r.x['requested_at']}'), now),
+          ].join(' · '),
+          onTap: () => _openSupport(shops),
+          end: [ActText('قبول', onTap: () => _openSupport(shops))],
+        ),
+    ];
+    final devices = [
+      for (final d in o?.deviceRequests ?? const <ShopRow>[])
+        DRow(
+          key: ValueKey('msgDevice_${d.x['id']}'),
+          dot: HubColors.warn,
+          title: '${d.x['shop_name'] ?? d.shop.name} · ${deviceLabel(d.x)}',
+          sub: [
+            '${d.x['email'] ?? ''}',
+            if ('${d.x['note'] ?? ''}'.trim().isNotEmpty) '«${d.x['note']}»',
+            agoAr(DateTime.tryParse('${d.x['created_at']}'), now),
+          ].where((x) => x.isNotEmpty).join(' · '),
+          onTap: () => _openDevices(shops, requests: true),
+          end: [ActText('راجِع', onTap: () => _openDevices(shops, requests: true))],
+        ),
+    ];
     if (o != null) {
       for (final srv in o.support) {
         final byShop = <String, List<Map<String, dynamic>>>{};
@@ -1385,11 +1542,11 @@ class _HomeScreenState extends State<HomeScreen> {
       [
         PageHead(
           'الرسائل',
-          meta: unread == null
-              ? (o == null ? 'جارٍ قراءة الرسائل…' : '')
-              : unread > 0
-              ? '$unread ناطرة رد'
-              : 'لا يوجد ما ينتظر الرد',
+          meta: o == null
+              ? 'جارٍ قراءة الرسائل…'
+              : unread == null
+              ? ''
+              : messagesMeta(o.unreadMessages, o.requests.length),
           end: FillPill(
             'رسالة للمحلات',
             key: ValueKey('broadcast'),
@@ -1397,6 +1554,8 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => _openTool('رسائل وثيمات وإقفال', shops),
           ),
         ),
+        if (asks.isNotEmpty) Sec(key: ValueKey('msgRequests'), title: 'طلبات المحادثة', note: '${asks.length}', children: asks),
+        if (devices.isNotEmpty) Sec(key: ValueKey('msgDevices'), title: 'طلبات الأجهزة', note: '${devices.length}', children: devices),
         Sec(
           key: ValueKey('conversations'),
           children: [

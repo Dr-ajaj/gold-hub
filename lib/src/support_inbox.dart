@@ -20,6 +20,7 @@ import 'chat_kit.dart';
 import 'home_screen.dart' show hubWide;
 import 'hub_prefs.dart';
 import 'shop_link.dart';
+import 'support_pulse.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_4.dart';
@@ -98,9 +99,13 @@ String _since(Object? at) {
 }
 
 class SupportInboxScreen extends StatefulWidget {
-  SupportInboxScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewPeople, this.previewSessions, this.mic, this.pick});
+  SupportInboxScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewPeople, this.previewSessions, this.mic, this.pick, this.openShop, this.openUuid, this.openMember});
   final SupabaseClient? hub;
   final List<HubShop> shops;
+
+  /// Opens this conversation as soon as the list is read (a tap on a
+  /// notification): the hub's shop id, and optionally the conversation.
+  final String? openShop, openUuid, openMember;
 
   /// Sample data: everything stays on the screen.
   final List<ServerRows>? preview;
@@ -127,19 +132,82 @@ class _SupportInboxState extends State<SupportInboxScreen> {
   final _closed = <({String shop, DateTime at, String title, int? seconds})>[];
   late final _sampleSessions = widget.previewSessions == null ? null : [for (final x in widget.previewSessions!) {...x}];
 
-  /// New requests show up by themselves (a push rings too).
+  /// New requests show up by themselves (a push rings too): every 30
+  /// seconds while on screen, never two reads at once, none while the app is
+  /// in the background, through the same links (no new client each time).
   Timer? _poll;
+  AppLifecycleListener? _life;
+  bool _away = false, _reading = false;
+  final _links = <String, ShopLink>{};
 
   @override
   void initState() {
     super.initState();
-    if (!_demo) _poll = Timer.periodic(const Duration(seconds: 30), (_) => mounted ? setState(() => _f = _load()) : null);
+    if (_demo) {
+      SupportReads.memoryOnly = true;
+    } else {
+      _poll = Timer.periodic(const Duration(seconds: 30), (_) => _again());
+      _life = AppLifecycleListener(
+        onResume: () {
+          _away = false;
+          _again();
+        },
+        onHide: () => _away = true,
+        onPause: () => _away = true,
+      );
+    }
+    if (widget.openShop != null) unawaited(_f.then(_openFirst));
+  }
+
+  void _again() {
+    if (!mounted || _away || _reading) return;
+    setState(() => _f = _load());
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _life?.dispose();
+    for (final l in _links.values) {
+      l.dispose();
+    }
     super.dispose();
+  }
+
+  /// The conversation a notification named; the list when it is not there
+  /// (a request still waiting has none yet).
+  Future<void> _openFirst(List<_Server> data) async {
+    if (!mounted) return;
+    for (final s in data) {
+      if (s.shop.id != widget.openShop) continue;
+      final p = s.people.where((p) => (widget.openUuid == null || p.shopUuid == widget.openUuid) && p.member == widget.openMember).firstOrNull;
+      if (p != null) return _open(p, s);
+    }
+  }
+
+  /// «تم القراءة»: on the shop's server (v182) and on this device (every server).
+  Future<void> _markRead(SupportPerson p, _Server s) async {
+    final mine = s.rows.where(p.owns).toList();
+    if (supportUnread(mine) == 0) return;
+    setState(() {}); // the dot goes at once
+    await SupportReads.mark(p.shop.id, mine);
+    if (mounted) setState(() {});
+    if (_demo || !p.full) return;
+    try {
+      final l = _links.putIfAbsent(p.shop.id, () => ShopLink(p.shop, widget.hub!));
+      if (await l.ensure()) await l.supportRead(p.shopUuid, p.member);
+    } catch (_) {
+      // Kept as read here; the server is told again when the chat opens.
+    }
+  }
+
+  /// «قراءة الكل».
+  Future<void> _markAll(List<_Server> data) async {
+    await Future.wait([
+      for (final s in data)
+        for (final p in s.people)
+          if (supportUnread(s.rows.where(p.owns).toList()) > 0) _markRead(p, s),
+    ]);
   }
 
   Future<List<_Server>> _load() async {
@@ -160,13 +228,19 @@ class _SupportInboxState extends State<SupportInboxScreen> {
     }
     final people = <String, List<Map<String, dynamic>>?>{};
     final sessions = <String, List<Map<String, dynamic>>?>{};
-    final rows = await loadAllServers(widget.hub!, widget.shops, (l) async {
-      final (messages, who, live) = await (l.supportInbox(), l.supportPeople(), l.supportSessions()).wait;
-      people[l.shop.id] = who;
-      sessions[l.shop.id] = live;
-      return messages;
-    });
-    return [for (final s in rows) _server(s.shop, s.rows, people[s.shop.id], s.note, sessions[s.shop.id])];
+    _reading = true;
+    try {
+      await SupportReads.load();
+      final rows = await loadAllServers(widget.hub!, widget.shops, (l) async {
+        final (messages, who, live) = await (l.supportInbox(), l.supportPeople(), l.supportSessions()).wait;
+        people[l.shop.id] = who;
+        sessions[l.shop.id] = live;
+        return SupportReads.apply(l.shop.id, messages);
+      }, links: _links);
+      return [for (final s in rows) _server(s.shop, s.rows, people[s.shop.id], s.note, sessions[s.shop.id])];
+    } finally {
+      _reading = false;
+    }
   }
 
   _Server _server(HubShop shop, List<Map<String, dynamic>> rows, List<Map<String, dynamic>>? who, String? note, [List<Map<String, dynamic>>? sessions]) {
@@ -235,6 +309,7 @@ class _SupportInboxState extends State<SupportInboxScreen> {
   });
 
   Future<void> _open(SupportPerson p, _Server s) async {
+    unawaited(_markRead(p, s));
     if (_panes) return setState(() => _beside = p);
     final closed = await Navigator.of(context).push<({String title, int? seconds})>(MaterialPageRoute(builder: (_) => _chat(p, s)));
     if (mounted) _reload(p, closed);
@@ -294,9 +369,24 @@ class _SupportInboxState extends State<SupportInboxScreen> {
         padding: EdgeInsets.all(30),
         child: Center(child: CircularProgressIndicator()),
       );
+    final anyUnread = data.any((s) => s.people.any((p) => supportUnread(s.rows.where(p.owns).toList()) > 0));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (anyUnread)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton.icon(
+                key: const ValueKey('readAll'),
+                style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                onPressed: () => _markAll(data),
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: const Text('قراءة الكل'),
+              ),
+            ),
+          ),
         ?_requests(data),
         for (final s in data)
           if (s.note != null) _note(s.shop.name, s.note!) else if (s.people.isEmpty) _note(s.shop.name, 'لا توجد رسائل') else ..._shops(s),
@@ -463,7 +553,25 @@ class _SupportInboxState extends State<SupportInboxScreen> {
               )
             else
               Text(_when(m?['created_at']), style: TextStyle(color: HubColors.label, fontSize: 11.5)),
-            if (unread > 0 && !open) ...[const SizedBox(height: 4), Badge.count(count: unread, backgroundColor: HubColors.danger)],
+            if (unread > 0 && !open) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    key: ValueKey('read_${p.member ?? 'owner'}'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _markRead(p, s),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      child: Text('تم القراءة', style: TextStyle(color: HubColors.sage, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Badge.count(count: unread, backgroundColor: HubColors.danger),
+                ],
+              ),
+            ],
           ],
         ),
         onTap: () => _open(p, s),
@@ -607,8 +715,8 @@ class _SupportChatState extends State<SupportChatScreen> {
     unawaited(_fetchFiles());
     try {
       final l = await _shop();
-      if (!p.full) return;
       await _markRead(l);
+      if (!p.full) return;
       if (await l.translateOpen(p.shopUuid) && mounted) {
         setState(
           () => _useTranslation((texts, to) async {
@@ -631,8 +739,11 @@ class _SupportChatState extends State<SupportChatScreen> {
     }
   }
 
+  /// Read on this device (every server) and on the server (v182).
   Future<void> _markRead(ShopLink l) async {
-    if (p.full && supportUnread(_msgs) > 0) await l.supportRead(p.shopUuid, p.member);
+    if (supportUnread(_msgs) == 0) return;
+    await SupportReads.mark(p.shop.id, _msgs);
+    if (p.full) await l.supportRead(p.shopUuid, p.member);
   }
 
   /// Reads the conversation again; a refresh that fails leaves what is shown.
@@ -641,7 +752,7 @@ class _SupportChatState extends State<SupportChatScreen> {
     _asking = true;
     try {
       final l = await _shop();
-      final all = await l.supportInbox(), rows = all.where(p.owns).toList();
+      final all = SupportReads.apply(p.shop.id, await l.supportInbox()), rows = all.where(p.owns).toList();
       if (!mounted) return;
       widget.onRows?.call(all);
       setState(() => _msgs = rows);

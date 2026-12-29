@@ -88,8 +88,10 @@ async function accessToken(): Promise<string> {
   return _tok.v;
 }
 
-/** Sends to each token; returns counts and the tokens FCM says are gone. */
-async function send(tokens: string[], title: string, body: string, link?: string) {
+/** Sends to each token; returns counts and the tokens FCM says are gone.
+ *  [data] goes with the ring (strings only), so a tap opens the right place
+ *  in the hub (2026-12-30: open / shop / shop_uuid / member). */
+async function send(tokens: string[], title: string, body: string, link?: string, data?: Record<string, string>) {
   const t = await accessToken();
   const pid = sa().project_id;
   let sent = 0, failed = 0;
@@ -103,6 +105,7 @@ async function send(tokens: string[], title: string, body: string, link?: string
       body: JSON.stringify({ message: {
         token,
         notification: { title, body },
+        data: data && Object.keys(data).length ? data : undefined,
         webpush: { fcm_options: link ? { link } : undefined, notification: { dir: "rtl", lang: "ar" } },
         android: { priority: "high" },
       } }),
@@ -156,11 +159,18 @@ Deno.serve(async (req) => {
       const title = toDev
         ? (b.kind === "device" ? `جهاز جديد · ${k.name}` : `رسالة دعم · ${k.name}`)
         : b.kind === "notify" ? (clip(b.title, 80) || String(k.name)) : "ردّ من الدعم";
-      const r = await send(tokens, title, clip(b.text, 180));
+      // What a tap opens (shop v202 sends open / shop_uuid / member).
+      const data: Record<string, string> = {};
+      for (const [k, v] of [["kind", b.kind], ["open", b.open], ["shop_uuid", b.shop_uuid], ["member", b.member]] as const) {
+        if (v !== undefined && v !== null && String(v) !== "") data[k] = clip(v, 64);
+      }
+      data.shop = shop;
+      const finalTitle = !toDev && b.kind === "support" && b.title ? clip(b.title, 80) : title;
+      const r = await send(tokens, finalTitle, clip(b.text, 180), undefined, data);
       // An employee's phone only hears that something came, not its words.
       const staff = to.filter((x) => !x.mine).map((x) => x.token);
       if (staff.length) {
-        const s = await send(staff, title, b.kind === "device" ? "ينتظر الموافقة" : "وصلت رسالة جديدة");
+        const s = await send(staff, title, b.kind === "device" ? "ينتظر الموافقة" : "وصلت رسالة جديدة", undefined, data);
         r.sent += s.sent, r.failed += s.failed, r.dead.push(...s.dead);
       }
       if (toDev && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;

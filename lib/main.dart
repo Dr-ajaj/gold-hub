@@ -22,6 +22,8 @@ import 'src/plans.dart';
 import 'src/preview_data.dart';
 import 'src/staff/staff_screen.dart';
 import 'src/theme.dart';
+import 'src/push/web_token.dart' show listenPushOpens;
+import 'src/push_open.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
 
@@ -44,6 +46,8 @@ Future<void> main() async {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
     auth = HubAuth(Supabase.instance.client);
     await auth.applyRemember();
+    // A tap on a notification opens that chat or list (2026-12-30).
+    unawaited(listenPushOpens((data, title) => hubOpenTap(data, title: title)));
   }
   runApp(HubApp(auth: auth));
 }

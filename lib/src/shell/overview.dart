@@ -6,6 +6,8 @@ import '../preview_data.dart';
 import '../shop_link.dart';
 import '../shop_tools_tab.dart' show ShopToolsTab;
 import '../tool_screens_4.dart';
+import '../hub_prefs.dart';
+import '../support_pulse.dart';
 
 /// State of one shop as the new panel shows it (tag + filter chips).
 enum ShopState { loading, offline, active, ending, stopped }
@@ -139,6 +141,8 @@ class HubOverview {
     this.plans = const {},
     this.packages = const {},
     this.support = const [],
+    this.requests = const [],
+    this.deviceRequests = const [],
     this.loadedAt,
     this.loaded = false,
   });
@@ -182,6 +186,44 @@ class HubOverview {
 
   /// Support conversations per shop server (same rows as «رسائل الدعم»).
   final List<ServerRows> support;
+
+  /// Chat requests waiting for «قبول» (shop v201), oldest first. They count
+  /// in [supportUnread] and are listed on «الرسائل» too (2026-12-30: the
+  /// head said «2 ناطرة رد» over one conversation).
+  final List<ShopRow> requests;
+
+  /// «اطلب الموافقة من الدعم» of devices still waiting (shop v202).
+  final List<ShopRow> deviceRequests;
+
+  /// Unread messages alone (without [requests]).
+  int get unreadMessages => [for (final s in support) unreadOf(s.rows)].fold<int>(0, (a, b) => a + b);
+
+  /// Same as the last look of the pulse: equal = nothing to redraw.
+  String get supportSignature => SupportPulseData(support: support, requests: requests, devices: deviceRequests).signature;
+
+  /// This overview with a fresh look at support ([SupportPulse]).
+  HubOverview withSupport(SupportPulseData d) {
+    final read = {for (final s in d.support) s.shop.id};
+    // A server the look could not read keeps what it had.
+    final support = [...d.support, for (final s in this.support) if (!read.contains(s.shop.id)) s];
+    final unread = [for (final s in support) unreadOf(s.rows)].fold<int>(0, (a, b) => a + b) + d.requests.length;
+    return HubOverview(
+      snaps: snaps,
+      alerts: alerts,
+      crashes24h: crashes24h,
+      supportUnread: support.isEmpty && supportUnread == null ? null : unread,
+      billingDue: billingDue,
+      bills: bills,
+      contracts: contracts,
+      plans: plans,
+      packages: packages,
+      support: support,
+      requests: d.requests,
+      deviceRequests: d.devices,
+      loadedAt: loadedAt,
+      loaded: loaded,
+    );
+  }
 
   /// When this was read.
   final DateTime? loadedAt;
@@ -256,7 +298,8 @@ Future<HubOverview> loadOverview(
       ]),
       crashes24h: _recentCrashes(crashes, now),
       supportUnread: [for (final r in previewSupport()) supportUnread(r.rows)]
-          .fold<int>(0, (a, b) => a + b),
+              .fold<int>(0, (a, b) => a + b) +
+          previewChatRequests().length,
       billingDue: billingAlerts(previewBilling.$1, names, now).length,
       bills: previewBilling.$1,
       contracts: previewContracts(),
@@ -267,6 +310,8 @@ Future<HubOverview> loadOverview(
               : 'trial',
       },
       support: previewSupport(),
+      requests: previewChatRequests(),
+      deviceRequests: previewDeviceRequests(),
       loadedAt: now,
       loaded: true,
     );
@@ -291,6 +336,8 @@ Future<HubOverview> loadOverview(
   var unreadKnown = false;
   final plans = <String, String?>{};
   final support = <ServerRows>[];
+  final requests = <ShopRow>[], deviceRequests = <ShopRow>[];
+  await SupportReads.load();
   final snaps = await Future.wait([
     for (final s in shops)
       () async {
@@ -302,7 +349,7 @@ Future<HubOverview> loadOverview(
             await Future.wait([
               () async {
                 try {
-                  final rows = await l.supportInbox();
+                  final rows = SupportReads.apply(s.id, await l.supportInbox());
                   support.add(ServerRows(s, rows));
                   unread += supportUnread(rows);
                   unreadKnown = true;
@@ -312,7 +359,19 @@ Future<HubOverview> loadOverview(
                 // Requests for a chat waiting for «قبول» (shop v201) count too.
                 try {
                   final live = await l.supportSessions();
+                  for (final x in live ?? const <Map<String, dynamic>>[]) {
+                    if (x['status'] == 'pending') requests.add((shop: s, x: x));
+                  }
                   unread += live?.where((x) => x['status'] == 'pending').length ?? 0;
+                } catch (_) {}
+              }(),
+              () async {
+                // «اطلب الموافقة من الدعم» (shop v202).
+                if (!HubPrefs.can('devices.decide')) return;
+                try {
+                  for (final x in await l.deviceRequests() ?? const <Map<String, dynamic>>[]) {
+                    deviceRequests.add((shop: s, x: x));
+                  }
                 } catch (_) {}
               }(),
               () async {
@@ -373,6 +432,8 @@ Future<HubOverview> loadOverview(
     plans: plans,
     packages: packages,
     support: support,
+    requests: requests..sort((a, b) => '${a.x['requested_at']}'.compareTo('${b.x['requested_at']}')),
+    deviceRequests: deviceRequests..sort((a, b) => '${b.x['created_at']}'.compareTo('${a.x['created_at']}')),
     loadedAt: now,
     loaded: true,
   );

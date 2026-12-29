@@ -20,15 +20,18 @@ class ServerRows {
   final String? note;
 }
 
+/// [links] keeps one link per shop between calls (a screen that reads again
+/// and again, so no new client each time); without it each call makes its own.
 Future<List<ServerRows>> loadAllServers(
   SupabaseClient hub,
   List<HubShop> shops,
-  Future<List<Map<String, dynamic>>> Function(ShopLink) read,
-) => Future.wait([
+  Future<List<Map<String, dynamic>>> Function(ShopLink) read, {
+  Map<String, ShopLink>? links,
+}) => Future.wait([
   for (final s in shops)
     () async {
-      final l = ShopLink(s, hub);
-      if (!await l.restore()) {
+      final l = links == null ? ShopLink(s, hub) : links.putIfAbsent(s.id, () => ShopLink(s, hub));
+      if (!await (links == null ? l.restore() : l.ensure())) {
         return ServerRows(s, const [], note: 'غير متصل بخادم هذا المحل');
       }
       try {
@@ -79,20 +82,27 @@ class ShopDevicesData {
     this.shopId,
     this.rules,
     this.plain = const [],
+    this.requests = const [],
     this.note,
   });
   final HubShop shop;
   final String? shopId;
   final DeviceRules? rules;
   final List<Map<String, dynamic>> plain;
+
+  /// «اطلب الموافقة من الدعم» still waiting (shop v202).
+  final List<Map<String, dynamic>> requests;
   final String? note;
 }
 
 class DevicesScreen extends StatefulWidget {
-  DevicesScreen({super.key, this.hub, this.shops = const [], this.preview});
+  DevicesScreen({super.key, this.hub, this.shops = const [], this.preview, this.previewRequests});
   final SupabaseClient? hub;
   final List<HubShop> shops;
   final List<ShopDevicesData>? preview;
+
+  /// Sample «طلبات الأجهزة» shown above [preview] (decisions stay on screen).
+  final List<({HubShop shop, Map<String, dynamic> x})>? previewRequests;
   @override
   State<DevicesScreen> createState() => _DevicesState();
 }
@@ -101,8 +111,19 @@ class _DevicesState extends State<DevicesScreen> {
   late Future<List<ShopDevicesData>> _f = _load();
   bool _busy = false;
 
+  late final _sampleRequests = [...?widget.previewRequests];
+
   Future<List<ShopDevicesData>> _load() async => widget.preview != null
-      ? widget.preview!
+      ? [
+          for (final d in widget.preview!)
+            ShopDevicesData(d.shop, shopId: d.shopId, rules: d.rules, plain: d.plain, note: d.note, requests: [
+              for (final r in _sampleRequests)
+                if (r.shop.id == d.shop.id) r.x,
+            ]),
+          // A sample shop with requests but no devices card of its own.
+          for (final s in {for (final r in _sampleRequests) r.shop}.where((s) => !widget.preview!.any((d) => d.shop.id == s.id)))
+            ShopDevicesData(s, requests: [for (final r in _sampleRequests) if (r.shop.id == s.id) r.x]),
+        ]
       : Future.wait([for (final s in widget.shops) _one(s)]);
 
   Future<ShopDevicesData> _one(HubShop s) async {
@@ -118,11 +139,16 @@ class _DevicesState extends State<DevicesScreen> {
               !HubPrefs.canAny(const ['shop.status', 'devices.decide'])
           ? const <Map<String, dynamic>>[]
           : await l.devices();
+      List<Map<String, dynamic>>? asks;
+      try {
+        asks = HubPrefs.can('devices.decide') ? await l.deviceRequests() : null;
+      } catch (_) {}
       return ShopDevicesData(
         s,
         shopId: id,
         rules: rules,
         plain: plain,
+        requests: asks ?? const [],
         note: rules == null && plain.isEmpty
             ? 'لا توجد أجهزة مسجّلة بعد'
             : null,
@@ -257,6 +283,22 @@ class _DevicesState extends State<DevicesScreen> {
     );
   }
 
+  /// «موافقة» / «رفض» on a request: the protection's own decision.
+  Future<void> _decideRequest(ShopDevicesData s, Map<String, dynamic> r, bool approve) async {
+    if (blockedByReadOnly(context, 'devices.decide')) return;
+    final label = deviceLabel(r);
+    if (!approve && !await confirmDialog(context, 'رفض $label', '${r['email'] ?? ''}\n\nيبقى الجهاز محظوراً على هذا المحل.')) return;
+    if (!mounted) return;
+    if (widget.hub == null) {
+      setState(() {
+        _sampleRequests.removeWhere((x) => x.x['id'] == r['id']);
+        _f = _load();
+      });
+      return _toast(context, approve ? 'قُبل الجهاز' : 'رُفض الجهاز');
+    }
+    await _act(s, (l) => l.decideDevice('${r['approval_id']}', label, approve), approve ? 'قُبل الجهاز، ويدخل بعد «تحديث»' : 'رُفض الجهاز');
+  }
+
   @override
   Widget build(BuildContext context) => ToolFrame2('الأجهزة', [
     FutureBuilder<List<ShopDevicesData>>(
@@ -266,7 +308,12 @@ class _DevicesState extends State<DevicesScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // What waits on the developer first, one card per shop.
             for (final s in snap.data!)
+              if (s.requests.isNotEmpty)
+                DeviceRequestsCard(name: s.shop.name, requests: s.requests, busy: _busy, onDecide: (r, ok) => _decideRequest(s, r, ok)),
+            for (final s in snap.data!)
+              if (!(s.rules == null && s.plain.isEmpty && s.note == null && s.requests.isNotEmpty))
               ShopDevicesCard(
                 name: s.shop.name,
                 note: s.note,
