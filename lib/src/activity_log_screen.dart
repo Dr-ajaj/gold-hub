@@ -66,6 +66,8 @@ String activityText(String? entity, Map? details) {
     ),
     'storage_prune' => 'تنظيف التخزين',
     'storage_reset' => 'تصفير البيانات',
+    // v202 «حذف الحساب»: details has the e-mail itself.
+    'account' => 'حساب الدخول: ${details?['email'] ?? ''}',
     _ => entity ?? '',
   };
 }

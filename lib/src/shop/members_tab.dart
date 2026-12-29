@@ -109,8 +109,9 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
   Future<bool> _run(
     String key,
     Future<void> Function(ShopLink l) f,
-    String done,
-  ) async {
+    String done, {
+    String Function()? doneOf,
+  }) async {
     if (_preview) {
       _toast('هذه معاينة، لا يوجد خادم');
       return false;
@@ -121,7 +122,7 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
       await f(widget.link!);
       await widget.onChanged();
       await _loadLists();
-      _toast(done);
+      _toast(doneOf?.call() ?? done);
       return true;
     } catch (e) {
       _toast(shopError(e));
@@ -322,6 +323,18 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           'members.block',
           (l) => l.removeMember(id, email),
           'أُزيل $email من المحل',
+        );
+      case _DeleteAccount():
+        Map<String, dynamic> r = const {};
+        await _run(
+          'admin',
+          (l) async => r = await l.deleteMemberAccount(id, email),
+          'حُذف حساب $email نهائياً',
+          doneOf: () => r['account_deleted'] == true
+              ? 'حُذف حساب $email نهائياً'
+              : r['other_shops'] == true
+              ? 'حُذف $email من المحل، وبقي حسابه لأنه في محل آخر'
+              : 'حُذف $email من المحل، وبقي حساب الدخول على الخادم',
         );
     }
   }
@@ -573,6 +586,9 @@ class _SetPassword extends _SheetAction {
 
 class _Remove extends _SheetAction {}
 
+/// «حذف الحساب» (shop server v202): the member and the sign-in account.
+class _DeleteAccount extends _SheetAction {}
+
 class _ConfirmMail extends _SheetAction {}
 
 class _SetAccess extends _SheetAction {
@@ -726,6 +742,26 @@ class _MemberSheetState extends State<_MemberSheet> {
       return;
     }
     if (mounted) _done(_Remove());
+  }
+
+  /// «حذف الحساب»: two questions, then the member row and the sign-in
+  /// account go for good (the developer's alone).
+  Future<void> _deleteAccount() async {
+    if (_ownerGuard()) return;
+    if (!await _ask(
+      'تحذف حساب $_email؟',
+      'يُحذف الحساب نهائياً ولا يستطيع الدخول، ولا رجوع.',
+    )) {
+      return;
+    }
+    if (!mounted ||
+        !await _ask(
+          'تأكيد أخير',
+          'سيُحذف حساب $_email وكل ما يخصه في هذا المحل الآن. لا يمكن التراجع.',
+        )) {
+      return;
+    }
+    if (mounted) _done(_DeleteAccount());
   }
 
   Future<void> _block() async {
@@ -958,6 +994,13 @@ class _MemberSheetState extends State<_MemberSheet> {
                 ),
                 if (HubPrefs.can('members.block'))
                 OutlinePill('شيلو من المحل', danger: true, onPressed: _remove),
+                if (HubPrefs.admin)
+                OutlinePill(
+                  'حذف الحساب',
+                  key: const ValueKey('deleteAccount'),
+                  danger: true,
+                  onPressed: _deleteAccount,
+                ),
                 OutlinePill('أغلق', onPressed: () => Navigator.pop(context)),
               ],
             ),

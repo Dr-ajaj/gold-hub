@@ -13,7 +13,10 @@ import 'shell/ui.dart';
 import 'shop/screen_theme_row.dart';
 import 'shop/extra_tabs.dart';
 import 'shop/members_tab.dart';
+import 'shop/reset_dialogs.dart';
 import 'shop/restore.dart';
+import 'export/save_file.dart';
+import 'security.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
@@ -1336,6 +1339,46 @@ class _ShopScreenState extends State<ShopScreen> {
     await _write((k) => k.setPlan(_shopId, null), 'انتهت التجربة');
   }
 
+  /// «تصفير كامل لبيانات المحل» (the developer's alone): what goes and what
+  /// stays, a full copy first if he wants, «تصفير» typed, then the shop
+  /// server's `storage_reset`.
+  Future<void> _resetData() async {
+    if (_preview) return _previewToast();
+    if (blockedByReadOnly(context) || _link == null) return;
+    final name = widget.shop.name;
+    final step = await showDialog<ShopResetStep>(
+      context: context,
+      builder: (_) => ShopResetIntro(shopName: name),
+    );
+    if (step == null || !mounted) return;
+    if (step == ShopResetStep.backupFirst) {
+      setState(() => _busy = true);
+      try {
+        final data = await _link!.export(_shopId);
+        final day = DateTime.now().toIso8601String().split('T').first;
+        final path = await saveTextFile('gold-shop-${widget.shop.id}-$day.json', data);
+        _toast('حُفظت النسخة: $path');
+      } catch (e) {
+        if (mounted) setState(() => _busy = false);
+        _toast('لم تُحفظ النسخة، ولم يُصفَّر شيء (${shopError(e)})');
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _busy = false);
+    }
+    final typed = await showDialog<bool>(
+      context: context,
+      builder: (_) => ShopResetTyped(shopName: name),
+    );
+    if (typed != true || !mounted) return;
+    if (HubSecurity.secureConfirm &&
+        !await HubSecurity.verify(context, 'أكّد: تصفير بيانات $name')) {
+      _toast('لم يتم التأكيد، ولم يُنفَّذ شيء');
+      return;
+    }
+    await _write((k) => k.resetShopData(_shopId), 'صُفّرت بيانات «$name»');
+  }
+
   List<Widget> _subscriptionTab() {
     final l = _lic ?? const {};
     final type = (l['type'] as String?) ?? 'permanent';
@@ -1976,6 +2019,19 @@ class _ShopScreenState extends State<ShopScreen> {
                           active ? 'أُلغي الترخيص' : 'فُعّل الترخيص',
                         );
                       },
+              ),
+            ],
+          ),
+          DRow(
+            key: const ValueKey('shopReset'),
+            title: 'تصفير كامل لبيانات المحل',
+            sub: 'يمسح المبيعات والزبائن والمخزون، ويُبقي المحل والموظفين',
+            end: [
+              OutlinePill(
+                'صفّر',
+                small: true,
+                danger: true,
+                onPressed: _busy ? null : _resetData,
               ),
             ],
           ),

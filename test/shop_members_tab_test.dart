@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_hub/src/hub_prefs.dart';
+import 'package:gold_hub/src/shop/reset_dialogs.dart';
 import 'package:gold_hub/src/shop_link.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:gold_hub/src/shop_screen.dart';
 import 'package:gold_hub/src/theme.dart';
 import 'package:gold_hub/src/shell/ui.dart';
@@ -120,6 +123,87 @@ void main() {
     await t.pump();
     expect(find.textContaining('آخر مالك'), findsOneWidget);
     expect(find.byKey(const ValueKey('memberSheet')), findsOneWidget);
+  });
+
+  testWidgets('«حذف الحساب»: the admin\'s alone, two questions, last owner refused', (t) async {
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_2')));
+    await t.tap(find.byKey(const ValueKey('member_2')));
+    await t.pumpAndSettle();
+    final del = find.byKey(const ValueKey('deleteAccount'));
+    expect(del, findsOneWidget);
+    expect(find.text('حذف الحساب'), findsOneWidget);
+    // Preview: no questions, the write is refused.
+    await t.ensureVisible(del);
+    await t.tap(del);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('memberSheet')), findsNothing);
+    expect(find.text('هذه معاينة، لا يوجد خادم'), findsOneWidget);
+
+    // The shop's only owner: refused in the sheet.
+    await t.ensureVisible(find.byKey(const ValueKey('member_1')));
+    await t.tap(find.byKey(const ValueKey('member_1')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const ValueKey('deleteAccount')));
+    await t.tap(find.byKey(const ValueKey('deleteAccount')));
+    await t.pump();
+    expect(find.textContaining('آخر مالك'), findsOneWidget);
+    expect(find.byKey(const ValueKey('memberSheet')), findsOneWidget);
+  });
+
+  testWidgets('hub staff never see «حذف الحساب»', (t) async {
+    HubPrefs.admin = false;
+    HubPrefs.perms = {'members.edit', 'members.block'};
+    addTearDown(() {
+      HubPrefs.admin = true;
+      HubPrefs.perms = const <String>{};
+    });
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_2')));
+    await t.tap(find.byKey(const ValueKey('member_2')));
+    await t.pumpAndSettle();
+    expect(find.text('شيلو من المحل'), findsOneWidget);
+    expect(find.byKey(const ValueKey('deleteAccount')), findsNothing);
+  });
+
+  testWidgets('«تصفير كامل لبيانات المحل» sits in «إجراءات حساسة»', (t) async {
+    t.view.physicalSize = const Size(430, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 5)));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shopReset')), findsOneWidget);
+    expect(find.text('تصفير كامل لبيانات المحل'), findsOneWidget);
+  });
+
+  testWidgets('reset questions: what goes, what stays; «تصفير» typed', (t) async {
+    await t.pumpWidget(app(const Scaffold(body: ShopResetIntro(shopName: 'مجوهرات الجود'))));
+    expect(find.text('تصفير كامل لبيانات «مجوهرات الجود»؟'), findsOneWidget);
+    expect(find.textContaining('المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون'), findsOneWidget);
+    expect(find.textContaining('الموظفون والإعدادات'), findsOneWidget);
+    expect(find.byKey(const ValueKey('resetBackupFirst')), findsOneWidget);
+
+    await t.pumpWidget(app(const Scaffold(body: ShopResetTyped(shopName: 'مجوهرات الجود'))));
+    FilledButton go() => t.widget<FilledButton>(find.byKey(const ValueKey('resetGo')));
+    expect(go().onPressed, isNull);
+    await t.enterText(find.byKey(const ValueKey('resetWord')), 'تصفي');
+    await t.pump();
+    expect(go().onPressed, isNull);
+    await t.enterText(find.byKey(const ValueKey('resetWord')), ' تصفير ');
+    await t.pump();
+    expect(go().onPressed, isNotNull);
+  });
+
+  test('«حذف الحساب» refusals in Arabic', () {
+    PostgrestException ex(String code, String msg, [String? hint]) =>
+        PostgrestException(message: msg, code: code, hint: hint);
+    expect(shopError(ex('22023', 'last owner', 'last_owner')), contains('آخر مالك'));
+    expect(shopError(ex('42501', 'own account', 'own_account')), contains('حسابك أنت'));
+    expect(shopError(ex('42501', 'developer account', 'developer_account')), contains('خاص بالمطوّر'));
+    expect(
+      shopError(ex('PGRST202', 'Could not find the function public.admin_delete_member_account(p_member)')),
+      'حذف الحساب يحتاج تحديث خادم المحل v202 أولاً',
+    );
   });
 
   for (final size in const [Size(600, 1400), Size(1200, 1600)]) {

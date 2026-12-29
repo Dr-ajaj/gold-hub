@@ -349,6 +349,22 @@ class ShopLink {
     return ((r as Map)['total'] as num).toInt();
   }
 
+  /// «تصفير كامل لبيانات المحل»: the shop server's `storage_reset` with its
+  /// confirm word, as the shop app sends it. Sales, purchases, customers,
+  /// dues, expenses, stock and the shop's own log go; the shop, its staff
+  /// and settings stay. On shop server v202 it is the developer's alone.
+  /// Returns the number of rows removed.
+  Future<int> resetShopData(String shopUuid) async {
+    _guard();
+    final r = await _rpc(
+      'storage_reset',
+      params: {'p_shop': shopUuid, 'p_confirm': shopResetWord},
+    );
+    final n = ((r as Map?)?['total'] as num?)?.toInt() ?? 0;
+    await _log('shop_reset', {'rows': n});
+    return n;
+  }
+
   /// The shop's whole data as JSON, in the shape a restore takes (v177).
   Future<String> export(String shopUuid) async {
     final r = await _rpc('shop_export', params: {'p_shop': shopUuid});
@@ -1028,6 +1044,29 @@ extension ShopLinkMembers on ShopLink {
     );
   }
 
+  /// «حذف الحساب» (shop server v202 `admin_delete_member_account`): the
+  /// member row goes, and the sign-in account too when no other shop on
+  /// that server has it. Refused for the last active owner, the
+  /// developer's own and hidden accounts (see [shopError]). An older
+  /// server throws a missing-function error (see [isMissingRpc]).
+  /// Returns {account_deleted, other_shops}.
+  Future<Map<String, dynamic>> deleteMemberAccount(
+    String memberId,
+    String email,
+  ) async {
+    _guard();
+    final r = await _rpc(
+      'admin_delete_member_account',
+      params: {'p_member': memberId},
+    );
+    final m = ((r as Map?) ?? const {}).cast<String, dynamic>();
+    await _log('delete_account', {
+      'email': email,
+      'account_deleted': m['account_deleted'] == true,
+    });
+    return m;
+  }
+
   /// New password for the account [userId]. The password goes straight to
   /// the server and is never logged or kept.
   Future<void> setPassword(
@@ -1098,6 +1137,12 @@ extension ShopLinkMembers on ShopLink {
   }
 }
 
+/// The word the shop server's `storage_reset` wants (shop app storage.dart).
+const shopResetWord = 'RESET';
+
+/// The word typed in the hub before «تصفير كامل لبيانات المحل».
+const shopResetTyped = 'تصفير';
+
 /// Shortest password admin_set_password accepts (shop app contracts.dart).
 const adminMinPasswordLength = 6;
 
@@ -1105,6 +1150,18 @@ const adminMinPasswordLength = 6;
 String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
   if (e is PostgrestException) {
+    // v202 «حذف الحساب»: the server says why it refused.
+    switch (e.hint) {
+      case 'last_owner':
+        return 'هذا آخر مالك فعّال في المحل. أضف مالكاً آخر أولاً، ثم احذف حسابه.';
+      case 'own_account':
+        return 'هذا حسابك أنت، لا يُحذف من هنا';
+      case 'developer_account':
+        return 'هذا حساب خاص بالمطوّر، لا يُحذف';
+    }
+    if (isMissingRpc(e) && e.message.contains('admin_delete_member_account')) {
+      return 'حذف الحساب يحتاج تحديث خادم المحل v202 أولاً';
+    }
     if (e.code == '42501') {
       if (!HubPrefs.admin) return 'هذه الخطوة ليست ضمن صلاحياتك في هذا المحل';
       if (e.message.contains('reserved')) return 'هذا البريد خاص بالمطوّر';
