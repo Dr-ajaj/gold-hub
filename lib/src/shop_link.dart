@@ -1062,7 +1062,7 @@ extension ShopLinkMembers on ShopLink {
   /// Last day ([until] `yyyy-MM-dd`, inclusive; null = open) a member may
   /// sign in, with a short note (e.g. «تجربة»). The owner too: the shop
   /// server refuses an owner's end date to anyone but the developer.
-  /// Needs shop server v194 (`admin_set_member_access`); an older server
+  /// Needs shop server v195 (`admin_set_member_access`); an older server
   /// throws a missing-function error (see [isMissingRpc]).
   Future<void> setMemberAccess(
     String memberId,
@@ -1104,7 +1104,7 @@ String shopError(Object e) {
       return 'لم أجده على الخادم، ربما أُزيل';
     }
     if (isMissingRpc(e) && e.message.contains('admin_set_member_access')) {
-      return 'مدة الدخول تحتاج تحديث خادم المحل v194 أولاً';
+      return 'مدة الدخول تحتاج تحديث خادم المحل v195 أولاً';
     }
     return 'خطأ من السيرفر: ${e.message}';
   }
