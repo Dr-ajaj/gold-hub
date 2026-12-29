@@ -151,6 +151,88 @@ void main() {
     expect(find.byKey(const ValueKey('memberSheet')), findsOneWidget);
   });
 
+  testWidgets('«أنشئ الحساب بكلمة السر» for a member who never signed up', (
+    t,
+  ) async {
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_4')));
+    await t.tap(find.byKey(const ValueKey('member_4')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('لم ينشئ حساباً في التطبيق بعد'), findsOneWidget);
+    expect(find.textContaining('فلا توجد كلمة سر لتغييرها'), findsNothing);
+    expect(find.byKey(const ValueKey('newPassword')), findsNothing);
+    expect(find.text('غيّر كلمة السر'), findsNothing);
+    final pw = find.byKey(const ValueKey('createPassword'));
+    expect(pw, findsOneWidget);
+    expect(t.widget<TextField>(pw).obscureText, isTrue);
+    final go = find.byKey(const ValueKey('createAccount'));
+    expect(find.text('أنشئ الحساب بكلمة السر'), findsOneWidget);
+
+    // A short password is refused in the sheet before anything is sent.
+    await t.enterText(pw, '12345');
+    await t.ensureVisible(go);
+    await t.tap(go);
+    await t.pump();
+    expect(find.textContaining('6 أحرف'), findsWidgets);
+    expect(find.byKey(const ValueKey('memberSheet')), findsOneWidget);
+
+    // Preview: no question, the write is refused.
+    await t.enterText(pw, 'Joud-2026');
+    await t.tap(go);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('memberSheet')), findsNothing);
+    expect(find.text('هذه معاينة، لا يوجد خادم'), findsOneWidget);
+  });
+
+  testWidgets('a member with an account keeps «غيّر كلمة السر», no create', (
+    t,
+  ) async {
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_2')));
+    await t.tap(find.byKey(const ValueKey('member_2')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('createAccount')), findsNothing);
+    expect(find.byKey(const ValueKey('createPassword')), findsNothing);
+    expect(find.byKey(const ValueKey('newPassword')), findsOneWidget);
+  });
+
+  testWidgets('hub staff never see «أنشئ الحساب بكلمة السر»', (t) async {
+    HubPrefs.admin = false;
+    HubPrefs.perms = {'members.edit', 'members.block'};
+    addTearDown(() {
+      HubPrefs.admin = true;
+      HubPrefs.perms = const <String>{};
+    });
+    await open(t, const Size(430, 1600));
+    await t.ensureVisible(find.byKey(const ValueKey('member_4')));
+    await t.tap(find.byKey(const ValueKey('member_4')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('createAccount')), findsNothing);
+    expect(find.byKey(const ValueKey('createPassword')), findsNothing);
+  });
+
+  test('«أنشئ الحساب بكلمة السر» refusals in Arabic', () {
+    PostgrestException ex(String code, String msg, [String? hint]) =>
+        PostgrestException(message: msg, code: code, hint: hint);
+    String ar(Object e) => shopError(createAccountError(e));
+    expect(
+      ar(ex('PGRST202', 'Could not find the function public.admin_create_member_account(p_member, p_password)')),
+      'يحتاج تحديث خادم المحل v202 أولاً',
+    );
+    expect(ar(ex('42883', 'function public.admin_create_member_account(uuid, text) does not exist')),
+        'يحتاج تحديث خادم المحل v202 أولاً');
+    expect(ar(ex('22023', 'member already has an account', 'linked')), contains('غيّر كلمة السر'));
+    expect(ar(ex('22023', 'account exists', 'account_exists')), contains('حساب على الخادم من قبل'));
+    expect(ar(ex('42501', 'own account', 'own_account')), contains('بريدك أنت'));
+    expect(ar(ex('42501', 'developer account', 'developer_account')), contains('خاص بالمطوّر'));
+    expect(ar(ex('22023', 'weak_password')), contains('6 أحرف'));
+    expect(ar(ex('P0002', 'member not found')), contains('لم أجده'));
+    // Not a refusal of its own: unchanged.
+    final other = ex('XX000', 'boom');
+    expect(identical(createAccountError(other), other), isTrue);
+    expect(shopError(const ShopRefusal('نص')), 'نص');
+  });
+
   testWidgets('hub staff never see «حذف الحساب»', (t) async {
     HubPrefs.admin = false;
     HubPrefs.perms = {'members.edit', 'members.block'};

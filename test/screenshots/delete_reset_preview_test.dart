@@ -1,5 +1,5 @@
-/// Preview pictures of «تصفير كامل لبيانات المحل» and «حذف الحساب» (shop
-/// server v202). Skipped normally:
+/// Preview pictures of «تصفير كامل لبيانات المحل», «حذف الحساب» and
+/// «أنشئ الحساب بكلمة السر» (shop server v202). Skipped normally:
 ///
 ///   PREVIEW_DIR=… flutter test --run-skipped --tags screenshots test/screenshots/delete_reset_preview_test.dart
 @Tags(['screenshots'])
@@ -93,6 +93,18 @@ void main() {
     await t.ensureVisible(find.byKey(const ValueKey('deleteAccount')));
     await save(t, 'hub_5_member_sheet_delete');
 
+  });
+
+  testWidgets('hub: member sheet with «أنشئ الحساب بكلمة السر»', (t) async {
+    phone(t, 1500);
+    await t.pumpWidget(app(ShopScreen(shop: shop, hub: null, initialTab: 2)));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const ValueKey('member_4')));
+    await t.tap(find.byKey(const ValueKey('member_4')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('createPassword')), 'Joud2026');
+    await t.ensureVisible(find.byKey(const ValueKey('createAccount')));
+    await save(t, 'hub_8_create_password');
   });
 
   // The two questions, as the sheet asks them on a live shop.

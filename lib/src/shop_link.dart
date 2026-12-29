@@ -1067,6 +1067,30 @@ extension ShopLinkMembers on ShopLink {
     return m;
   }
 
+  /// «أنشئ الحساب بكلمة السر» (shop server v202
+  /// `admin_create_member_account`): for a member added by e-mail who never
+  /// signed up (no `user_id`), the server makes his sign-in account with
+  /// [password], e-mail already confirmed, and links the member, so he signs
+  /// in at once. The password goes straight to the server and is never
+  /// logged or kept. Refusals come back as [ShopRefusal] in Arabic (see
+  /// [createAccountError]).
+  Future<void> createMemberAccount(
+    String memberId,
+    String email,
+    String password,
+  ) async {
+    _guard();
+    try {
+      await _rpc(
+        'admin_create_member_account',
+        params: {'p_member': memberId, 'p_password': password},
+      );
+    } catch (e) {
+      throw createAccountError(e);
+    }
+    await _log('create_account', {'email': email});
+  }
+
   /// New password for the account [userId]. The password goes straight to
   /// the server and is never logged or kept.
   Future<void> setPassword(
@@ -1146,9 +1170,43 @@ const shopResetTyped = 'تصفير';
 /// Shortest password admin_set_password accepts (shop app contracts.dart).
 const adminMinPasswordLength = 6;
 
+/// A shop server's refusal, already in Arabic (see [shopError]).
+class ShopRefusal implements Exception {
+  const ShopRefusal(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// What [ShopLinkMembers.createMemberAccount] throws for a failed call: the
+/// v202 refusals in Arabic as [ShopRefusal]; anything else unchanged (for
+/// [shopError]).
+Object createAccountError(Object e) {
+  if (e is! PostgrestException) return e;
+  if (isMissingRpc(e) && e.message.contains('admin_create_member_account')) {
+    return const ShopRefusal('يحتاج تحديث خادم المحل v202 أولاً');
+  }
+  switch (e.hint) {
+    case 'linked':
+      return const ShopRefusal(
+        'له حساب من قبل، فغيّر كلمة السر من «غيّر كلمة السر»',
+      );
+    case 'account_exists':
+      return const ShopRefusal(
+        'لهذا البريد حساب على الخادم من قبل. إن لم يؤكد بريده فأكّده، ثم غيّر كلمة السر.',
+      );
+    case 'own_account':
+      return const ShopRefusal('هذا بريدك أنت، لا يُنشأ له حساب من هنا');
+    case 'developer_account':
+      return const ShopRefusal('هذا بريد خاص بالمطوّر، لا يُنشأ له حساب');
+  }
+  return e;
+}
+
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
   if (e is ReadOnlyError) return e.toString();
+  if (e is ShopRefusal) return e.message;
   if (e is PostgrestException) {
     // v202 «حذف الحساب»: the server says why it refused.
     switch (e.hint) {

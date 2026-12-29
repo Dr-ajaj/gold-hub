@@ -567,6 +567,7 @@ String actionLabel(String a) => switch (a) {
   'save_member' => 'تعديل موظف',
   'remove_member' => 'إزالة موظف',
   'delete_account' => 'حذف حساب',
+  'create_account' => 'إنشاء حساب بكلمة سر',
   'shop_reset' => 'تصفير كامل لبيانات المحل',
   'restore' => 'ترجيع نسخة',
   'undo' => 'تراجع',

@@ -310,6 +310,12 @@ class _ShopMembersTabState extends State<ShopMembersTab> {
           ),
           confirm ? 'تغيّرت كلمة السر وتأكد الإيميل' : 'تغيّرت كلمة السر',
         );
+      case _CreateAccount(:final password):
+        await _run(
+          'admin',
+          (l) => l.createMemberAccount(id, email, password),
+          'أُنشئ الحساب، ويستطيع الدخول الآن بكلمة السر',
+        );
       case _ConfirmMail():
         await _run('admin', (l) => l.confirmEmail(email), 'تأكد بريد $email');
       case _SetAccess(:final until, :final note):
@@ -586,6 +592,13 @@ class _SetPassword extends _SheetAction {
 
 class _Remove extends _SheetAction {}
 
+/// «أنشئ الحساب بكلمة السر» (shop server v202): carries the password only
+/// from the sheet to the RPC call.
+class _CreateAccount extends _SheetAction {
+  _CreateAccount(this.password);
+  final String password;
+}
+
 /// «حذف الحساب» (shop server v202): the member and the sign-in account.
 class _DeleteAccount extends _SheetAction {}
 
@@ -680,6 +693,28 @@ class _MemberSheetState extends State<_MemberSheet> {
       return;
     }
     if (mounted) _done(_SetPassword(pw, _confirmMail));
+  }
+
+  /// «أنشئ الحساب بكلمة السر»: a member added by e-mail who never signed
+  /// up gets his sign-in account on the shop server, e-mail confirmed, with
+  /// this password (the app's own sign-up refuses test domains like .demo).
+  Future<void> _createAccount() async {
+    if (m['user_id'] != null) return;
+    final pw = _pass.text;
+    if (pw.length < adminMinPasswordLength) {
+      setState(
+        () => _note = 'يجب ألا تقل كلمة السر عن $adminMinPasswordLength أحرف',
+      );
+      return;
+    }
+    _pass.clear();
+    if (!await _ask(
+      'تنشئ حساب $_email؟',
+      'يُنشأ حسابه على خادم المحل ببريد مؤكَّد، ويدخل إلى التطبيق بكلمة السر هذه مباشرة بلا تسجيل.',
+    )) {
+      return;
+    }
+    if (mounted) _done(_CreateAccount(pw));
   }
 
   /// «أكّد بريده»: saved on its own, straight away.
@@ -860,11 +895,36 @@ class _MemberSheetState extends State<_MemberSheet> {
             ],
             if (HubPrefs.admin) ...[
             _label('كلمة سر جديدة'),
-            if (m['user_id'] == null)
+            // Signed up but never confirmed: confirm below, then the usual
+            // password change works.
+            if (m['user_id'] == null && widget.emailConfirmed == false)
               mutedText(
-                'لم ينشئ حساباً في التطبيق بعد، فلا توجد كلمة سر لتغييرها.',
+                'سجّل في التطبيق ولم يؤكد بريده بعد. أكّد بريده أدناه، ثم غيّر كلمة السر.',
               )
-            else ...[
+            else if (m['user_id'] == null) ...[
+              mutedText(
+                'لم ينشئ حساباً في التطبيق بعد. اكتب له كلمة سر، فيُنشأ حسابه ببريد مؤكَّد ويدخل بها مباشرة.',
+              ),
+              SizedBox(height: 10),
+              TextField(
+                key: ValueKey('createPassword'),
+                controller: _pass,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textDirection: TextDirection.ltr,
+                decoration: ovalInput('على الأقل $adminMinPasswordLength أحرف'),
+              ),
+              SizedBox(height: 6),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinePill(
+                  'أنشئ الحساب بكلمة السر',
+                  key: const ValueKey('createAccount'),
+                  onPressed: _createAccount,
+                ),
+              ),
+            ] else ...[
               TextField(
                 key: ValueKey('newPassword'),
                 controller: _pass,

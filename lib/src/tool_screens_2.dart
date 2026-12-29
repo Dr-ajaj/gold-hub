@@ -581,6 +581,7 @@ String auditActionAr(Object? a) => switch (a) {
   'shop_export' => 'نسخة كاملة من المحل',
   'shop_reset' => 'تصفير كامل لبيانات المحل',
   'delete_account' => 'حذف حساب',
+  'create_account' => 'إنشاء حساب بكلمة سر',
   'set_pause' => 'إيقاف/تشغيل',
   'set_owner_message' => 'رسالة للمالك',
   'set_lock_grace' => 'مهلة',

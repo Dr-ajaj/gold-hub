@@ -158,6 +158,7 @@ String staffActionAr(Object? a) => switch (a) {
   'save_member' => 'عدّل موظفاً في المحل',
   'remove_member' => 'أزال موظفاً من المحل',
   'delete_account' => 'حذف حساب موظف نهائياً',
+  'create_account' => 'أنشأ حساب دخول لموظف بكلمة سر',
   'shop_reset' => 'صفّر بيانات المحل كاملة',
   'approve_user' => 'قبل طلب دخول',
   'reject_user' => 'رفض طلب دخول',
