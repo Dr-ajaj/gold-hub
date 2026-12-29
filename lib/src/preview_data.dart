@@ -1025,3 +1025,30 @@ const previewShopData = <String, dynamic>{
   'description': 'مجوهرات ذهب عيار 18 و21، تصاميم عرائس وهدايا',
   'map_url': 'https://maps.app.goo.gl/example',
 };
+
+/// «شبكة النداء» of the three servers (mesh_status rows): one asleep, one
+/// not answering, the rest fine.
+Map<String, List<Map<String, dynamic>>> previewMesh(DateTime now) {
+  String ago(Duration d) => now.subtract(d).toUtc().toIso8601String();
+  Map<String, dynamic> row(String peer, int? status, Duration? ok) => {
+    'peer': peer,
+    'status': status,
+    'last_ok': ok == null ? null : ago(ok),
+    'last_call': ago(const Duration(minutes: 40)),
+    'paused': status == 540,
+  };
+  return {
+    'hub': [
+      row('dar-dahab', 200, const Duration(minutes: 40)),
+      row('gold-saudi', 540, const Duration(days: 8)),
+    ],
+    'saudi_base': [
+      row('dar-dahab', 0, const Duration(hours: 7)),
+      row('hub', 200, const Duration(hours: 2)),
+    ],
+    'dar_dahab': [
+      row('gold-saudi', 540, const Duration(days: 8)),
+      row('hub', 200, const Duration(hours: 1)),
+    ],
+  };
+}

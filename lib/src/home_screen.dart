@@ -10,6 +10,7 @@ import 'github_usage.dart';
 import 'handoff_checks.dart';
 import 'handoff_screen.dart';
 import 'handoff_server.dart';
+import 'home/mesh.dart';
 import 'home/records.dart';
 import 'home/renew.dart';
 import 'home/server_state.dart';
@@ -1084,6 +1085,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _servers(shops),
+                    _mesh(shops),
                     _health(shops),
                     _shopsSec(shops),
                     _recent(shops),
@@ -1096,6 +1098,7 @@ class _HomeScreenState extends State<HomeScreen> {
           kpis,
           _attention(shops),
           _servers(shops),
+          _mesh(shops),
           _health(shops),
           if (HubPrefs.admin) _income(),
           if (HubPrefs.admin) _work(),

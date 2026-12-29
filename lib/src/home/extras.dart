@@ -406,6 +406,40 @@ extension _HomeExtras on _HomeScreenState {
     );
   }
 
+  /// «شبكة النداء»: whom each server calls and the answer (developer only;
+  /// read when the section opens).
+  Widget _mesh(List<HubShop> shops) {
+    final hub = widget.hub;
+    if (hub != null && !HubPrefs.admin) return const SizedBox.shrink();
+    final names = {for (final s in shops) s.id: s.name};
+    final sample = hub == null ? previewMesh(DateTime.now()) : null;
+    Future<List<MeshPeer>?> Function() read(
+      String id,
+      Future<Object?> Function() call,
+    ) =>
+        () async => parseMesh(sample != null ? sample[id] : await call());
+    return MeshSection(
+      key: const ValueKey('meshSection'),
+      shopNames: names,
+      sources: [
+        MeshSource(
+          'hub',
+          meshPeerName('hub'),
+          read('hub', () => hub!.rpc('mesh_status')),
+        ),
+        for (final id in meshShopIds)
+          if (shops.where((s) => s.id == id).firstOrNull case final s?)
+            MeshSource(
+              id,
+              s.name,
+              read(id, () => ShopLink(s, hub!).meshStatus()),
+            )
+          else if (hub == null)
+            MeshSource(id, meshPeerName(id), read(id, () async => null)),
+      ],
+    );
+  }
+
   /// One light per shop, with the first reason.
   Widget _health(List<HubShop> shops) {
     final o = _overview;

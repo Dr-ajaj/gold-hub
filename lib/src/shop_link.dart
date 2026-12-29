@@ -285,6 +285,21 @@ class ShopLink {
     }
   }
 
+  /// «شبكة النداء»: the rows of the shop server's `mesh_status()` (developer
+  /// only). Null when not signed in to the shop, or the server has none.
+  Future<List<dynamic>?> meshStatus() async {
+    if (!HubPrefs.admin) return null;
+    if (db.auth.currentSession == null && !await restore()) {
+      return null;
+    }
+    try {
+      final r = await db.rpc('mesh_status');
+      return r is List ? r : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> members(String shopId) async =>
       _list(await _rpc('admin_members', params: {'p_shop': shopId}));
   Future<List<Map<String, dynamic>>> presence() async =>
