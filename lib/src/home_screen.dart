@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -126,21 +129,91 @@ class _HomeScreenState extends State<HomeScreen> {
   SupportPulse? _pulse;
   final _links = <String, ShopLink>{};
 
+  /// The numbers read themselves again every [_autoEvery] while the app is
+  /// on screen. The new read replaces the old one; nothing is stored.
+  static const _autoEvery = Duration(seconds: 60);
+  Timer? _auto;
+  AppLifecycleListener? _life;
+  bool _autoBusy = false;
+  String _rowsSeen = '';
+
   @override
   void initState() {
     super.initState();
     hubOpen.addListener(_onOpen);
+    if (widget.hub != null) {
+      _armAuto();
+      _life = AppLifecycleListener(
+        onResume: () {
+          _armAuto();
+          final at = _overview?.loadedAt;
+          if (at != null && DateTime.now().difference(at) >= _autoEvery) unawaited(_autoRefresh());
+        },
+        onHide: () => _auto?.cancel(),
+        onPause: () => _auto?.cancel(),
+      );
+    }
     if (hubOpen.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _onOpen());
   }
 
   @override
   void dispose() {
     hubOpen.removeListener(_onOpen);
+    _auto?.cancel();
+    _life?.dispose();
     _pulse?.stop();
     for (final l in _links.values) {
       l.dispose();
     }
     super.dispose();
+  }
+
+  void _armAuto() {
+    _auto?.cancel();
+    _auto = Timer.periodic(_autoEvery, (_) => unawaited(_autoRefresh()));
+  }
+
+  /// Quiet: no spinner, the page stays where it is; a failed read keeps the
+  /// old numbers and the next one tries again.
+  Future<void> _autoRefresh() async {
+    final hub = widget.hub;
+    // Not while the first read (or a pull to refresh) is still running.
+    if (hub == null || _autoBusy || !HubPrefs.admin || _overview == null) return;
+    _autoBusy = true;
+    final before = _overview;
+    try {
+      await HubPrefs.refresh(hub);
+      final rows = await hub.from('shops').select().order('created_at');
+      final shops = [for (final r in rows) HubShop.fromRow(r)];
+      List<Map<String, dynamic>>? audit;
+      try {
+        audit = List<Map<String, dynamic>>.from(
+          await hub.from('audit_log').select().order('at', ascending: false).limit(8),
+        );
+      } catch (_) {}
+      final o = await loadOverview(hub, shops).timeout(const Duration(seconds: 45));
+      // A pull to refresh ran meanwhile: its read is newer.
+      if (!mounted || !identical(_overview, before)) return;
+      setState(() {
+        if (audit != null) _audit = audit;
+        // The shop list is swapped only when a shop changed, so an open shop
+        // page is left as it is.
+        final seen = '$rows';
+        if (seen != _rowsSeen) {
+          _rowsSeen = seen;
+          _shops = SynchronousFuture(shops);
+          final open = _shop;
+          if (open != null) _shop = shops.where((s) => s.id == open.id).firstOrNull;
+          _startPulse(shops);
+        }
+        _overview = o;
+      });
+      unawaited(_readExtras());
+    } catch (_) {
+      // Offline or slow: the old numbers stay.
+    } finally {
+      _autoBusy = false;
+    }
   }
 
   void _startPulse(List<HubShop> shops) {
@@ -228,6 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } catch (_) {}
     final shops = [for (final r in rows) HubShop.fromRow(r)];
+    _rowsSeen = '$rows';
     autoBackup(hub, shops); // daily, quiet, never blocks the screen
     _readOverview(shops);
     _readExtras();

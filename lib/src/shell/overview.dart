@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../alerts.dart';
@@ -341,8 +343,11 @@ Future<HubOverview> loadOverview(
   final snaps = await Future.wait([
     for (final s in shops)
       () async {
+        // One client per read, ended after it: the home page reads every
+        // minute, and a client left open would keep its token timer.
+        ShopLink? link;
         try {
-          final l = ShopLink(s, hub);
+          final l = link = ShopLink(s, hub);
           final snap = await snapshotOf(l);
           if (snap.connected) {
             final uuid = snap.license?['shop_id'];
@@ -388,6 +393,9 @@ Future<HubOverview> loadOverview(
             s.id,
             ShopSnapshot(shopName: s.name, connected: false),
           );
+        } finally {
+          final done = link;
+          if (done != null) unawaited(done.dispose());
         }
       }(),
   ]);
