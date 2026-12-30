@@ -60,7 +60,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
       PlanFeature('cashbox', 'إدارة الصندوق اليومي', server: 'cashbox'),
       PlanFeature(
         'compare',
-        'مقارنة أداء الفروع والموظفين',
+        'الأفرع ومقارنة أدائها',
         server: 'branches',
       ),
     ],
@@ -74,7 +74,7 @@ const planFeatureGroups = <(String, List<PlanFeature>)>[
         'نقل البضاعة بين الفروع',
         server: 'branch_transfer',
       ),
-      PlanFeature('owner_panel', 'لوحة تحكم المالك', server: 'owner_panel'),
+      PlanFeature('owner_panel', 'لوحة المالك', server: 'owner_panel'),
       PlanFeature('priority_support', 'دعم أولوية', always: true),
     ],
   ),
