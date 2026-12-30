@@ -41,27 +41,33 @@ class HubColors {
   static Color tagB = Color(0xFF5A3328);
   static Color tagS = Color(0xFF4A4436);
 
-  static void apply(bool isDark) {
-    dark = isDark;
-    Color c(int d, int l) => Color(isDark ? d : l);
-    bg = c(0xFF121417, 0xFFF4F1DE);
-    card = c(0xFF191C20, 0xFFEDE6D3);
-    card2 = c(0xFF1F2328, 0xFFE3DAC4);
-    edge = c(0xFF2A2F36, 0xFFD6CBB3);
-    line = c(0xFFD4C4A8, 0xFF415A77);
-    outline = c(0xFF3A4048, 0xFFB9AE96);
-    sage = c(0xFF7FB38A, 0xFF4F7556);
-    sand = c(0xFFD4C4A8, 0xFF415A77);
-    text = c(0xFFE9ECEF, 0xFF0D1B2A);
-    label = c(0xFF8C939C, 0xFF5B6B80);
-    onSand = c(0xFF0D1B2A, 0xFFF4F1DE);
-    danger = c(0xFFE07A5F, 0xFFA23B2A);
-    warn = c(0xFFD6AE6B, 0xFF8A6418);
-    tagOk = c(0xFF2F4A36, 0xFFA9BFA6);
-    tagOkText = c(0xFF7FB38A, 0xFF3E5A41);
-    tagW = c(0xFF4D3F24, 0xFFD9C08A);
-    tagB = c(0xFF5A3328, 0xFFD9A99A);
-    tagS = c(0xFF4A4436, 0xFFB7AE98);
+  static void apply(bool isDark) => at(isDark ? 2 : 0);
+
+  /// The colours at [t]: 0 = فاتح, 1 = غروب, 2 = ليلي, in between while the
+  /// screen blends from one to the next.
+  static void at(double t) {
+    dark = t >= .5;
+    Color c(int light, int dusk, int night) => t <= 1
+        ? Color.lerp(Color(light), Color(dusk), t.clamp(0, 1))!
+        : Color.lerp(Color(dusk), Color(night), (t - 1).clamp(0, 1))!;
+    bg = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF121417);
+    card = c(0xFFEDE6D3, 0xFF36151E, 0xFF191C20);
+    card2 = c(0xFFE3DAC4, 0xFF431C26, 0xFF1F2328);
+    edge = c(0xFFD6CBB3, 0xFF592A34, 0xFF2A2F36);
+    line = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
+    outline = c(0xFFB9AE96, 0xFF6A3642, 0xFF3A4048);
+    sage = c(0xFF4F7556, 0xFF8FC79A, 0xFF7FB38A);
+    sand = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
+    text = c(0xFF0D1B2A, 0xFFF4E7E2, 0xFFE9ECEF);
+    label = c(0xFF5B6B80, 0xFFC9A8A6, 0xFF8C939C);
+    onSand = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF0D1B2A);
+    danger = c(0xFFA23B2A, 0xFFF0907A, 0xFFE07A5F);
+    warn = c(0xFF8A6418, 0xFFD6AE6B, 0xFFD6AE6B);
+    tagOk = c(0xFFA9BFA6, 0xFF2F4A36, 0xFF2F4A36);
+    tagOkText = c(0xFF3E5A41, 0xFF8FC79A, 0xFF7FB38A);
+    tagW = c(0xFFD9C08A, 0xFF5A4424, 0xFF4D3F24);
+    tagB = c(0xFFD9A99A, 0xFF6A3328, 0xFF5A3328);
+    tagS = c(0xFFB7AE98, 0xFF54363A, 0xFF4A4436);
   }
 }
 

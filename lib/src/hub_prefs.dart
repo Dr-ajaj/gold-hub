@@ -1,11 +1,41 @@
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// «الشكل» of this device.
+enum AppLook {
+  light('فاتح'),
+  dusk('غروب'),
+  night('ليلي');
+
+  const AppLook(this.labelAr);
+  final String labelAr;
+}
 
 /// App-wide switches (tools «وضع القراءة فقط»، «قفل تلقائي»، «وضع ليلي»،
 /// «موظفي الدعم»). Device settings live in SharedPreferences; read-only mode
 /// and the role come from the hub server (hub_whoami, migration v004).
 class HubPrefs {
-  static bool dark = true;
+  /// «الشكل»: فاتح / غروب / ليلي, or following the device's light / dark.
+  static AppLook look = AppLook.night;
+  static bool followSystem = false;
+
+  /// From «غروب» the button goes on the way it was going: true → «ليلي».
+  static bool towardsNight = true;
+
+  /// The look shown now.
+  static AppLook get shown {
+    if (!followSystem) return look;
+    final device = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    return device == Brightness.dark ? AppLook.night : AppLook.light;
+  }
+
+  static bool get dark => shown != AppLook.light;
+  static set dark(bool v) {
+    followSystem = false;
+    look = v ? AppLook.night : AppLook.light;
+  }
+
   static bool autoLock = true;
   static int lockMinutes = 5;
 
@@ -43,16 +73,41 @@ class HubPrefs {
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    dark = p.getBool('dark') ?? true;
+    final saved = p.getString('look');
+    followSystem = saved == 'system';
+    look =
+        AppLook.values.asNameMap()[saved] ??
+        ((p.getBool('dark') ?? true) ? AppLook.night : AppLook.light);
+    towardsNight = true;
     admin = !(p.getBool('staff') ?? false);
     currency = p.getString('currency') ?? 'USD';
     monthGoal = p.getDouble('month_goal') ?? 0;
     autoLock = p.getBool('auto_lock') ?? true;
   }
 
-  static Future<void> setDark(bool v) async {
-    dark = v;
-    await (await SharedPreferences.getInstance()).setBool('dark', v);
+  static Future<void> setDark(bool v) =>
+      setLook(v ? AppLook.night : AppLook.light);
+
+  static Future<void> setLook(AppLook v) async {
+    followSystem = false;
+    look = v;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('look', v.name);
+    await p.setBool('dark', v != AppLook.light);
+  }
+
+  /// One press of the button: فاتح ← غروب ← ليلي ← غروب ← فاتح.
+  static Future<void> stepLook() {
+    final from = shown;
+    if (from == AppLook.light) towardsNight = true;
+    if (from == AppLook.night) towardsNight = false;
+    return setLook(AppLook.values[from.index + (towardsNight ? 1 : -1)]);
+  }
+
+  static Future<void> setFollowSystem(bool on) async {
+    if (!on) return setLook(shown);
+    followSystem = true;
+    await (await SharedPreferences.getInstance()).setString('look', 'system');
   }
 
   static Future<void> setAutoLock(bool v) async {

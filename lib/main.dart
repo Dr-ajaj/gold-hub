@@ -26,6 +26,7 @@ import 'src/push/web_token.dart' show listenPushOpens;
 import 'src/push_open.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
+import 'src/look_button.dart' show lookStepDuration;
 
 /// Preview screen name (build flag, or ?p= in the «gallery» preview build).
 String _pv = '';
@@ -40,7 +41,7 @@ Future<void> main() async {
   // Dark is the default; «light…» previews show the light side.
   if (_pv.startsWith('dark')) HubPrefs.dark = true;
   if (_pv.startsWith('light')) HubPrefs.dark = false;
-  HubColors.apply(HubPrefs.dark);
+  HubColors.at(HubPrefs.shown.index.toDouble());
   HubAuth? auth;
   if (previewScreen.isEmpty) {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
@@ -60,7 +61,15 @@ class HubApp extends StatefulWidget {
   State<HubApp> createState() => _HubAppState();
 }
 
-class _HubAppState extends State<HubApp> {
+class _HubAppState extends State<HubApp>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  /// The colours on screen: 0 = فاتح, 1 = غروب, 2 = ليلي.
+  late final AnimationController _look = AnimationController(
+    vsync: this,
+    upperBound: 2,
+    value: HubPrefs.shown.index.toDouble(),
+  )..addListener(_paint);
+
   late bool _signedIn =
       (_pv.endsWith('home') || _pv == 'update') ||
       (widget.auth?.session != null && !widget.auth!.mfa.needsCode);
@@ -69,6 +78,7 @@ class _HubAppState extends State<HubApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _askCode();
     // A code turned on from another device shows with the next token.
     _authSub = widget.auth?.db.auth.onAuthStateChange.listen((e) {
@@ -79,6 +89,8 @@ class _HubAppState extends State<HubApp> {
   @override
   void dispose() {
     _authSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _look.dispose();
     super.dispose();
   }
 
@@ -91,11 +103,35 @@ class _HubAppState extends State<HubApp> {
     if (mounted) setState(() => _signedIn = false);
   }
 
-  int _themeGen = 0;
-  void _retheme() => setState(() {
-    HubColors.apply(HubPrefs.dark);
-    _themeGen++;
-  });
+  /// New colours under every open page (pages, typed text and scroll stay as
+  /// they are), blending while the button's sun or moon moves.
+  void _retheme() {
+    final to = HubPrefs.shown.index.toDouble();
+    final steps = (to - _look.value).abs();
+    _look.animateTo(
+      to,
+      duration: lookStepDuration * (steps < .6 ? .6 : steps),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _paint() {
+    if (!mounted) return;
+    HubColors.at(_look.value);
+    void again(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(again);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(again);
+  }
+
+  /// «مزامنة مع نظام الجهاز»: the device went light / dark.
+  @override
+  void didChangePlatformBrightness() {
+    if (HubPrefs.followSystem) _retheme();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,10 +141,10 @@ class _HubAppState extends State<HubApp> {
         ? _pv.substring(5).replaceFirst('_', '')
         : _pv;
     return MaterialApp(
-      key: ValueKey(_themeGen),
       title: 'قاعدة البيانات',
       debugShowCheckedModeBanner: false,
       theme: hubTheme(),
+      themeAnimationDuration: Duration.zero,
       builder: (context, child) =>
           AutoLock(auth: widget.auth, child: child ?? const SizedBox()),
       locale: const Locale('ar'),

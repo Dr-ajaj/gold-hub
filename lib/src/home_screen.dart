@@ -47,6 +47,7 @@ import 'tool_screens_5.dart';
 import 'update/update_banner.dart';
 import 'whats_new.dart';
 import 'widgets.dart';
+import 'look_button.dart';
 
 part 'home/extras.dart';
 
@@ -396,10 +397,18 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Future<void> _setDark(bool v) async {
-    if (v == HubPrefs.dark) return;
-    await HubPrefs.setDark(v);
+  Future<void> _stepLook() async {
+    await HubPrefs.stepLook();
     widget.onTheme?.call();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _syncLook() async {
+    final follow = await showLookSyncSheet(context);
+    if (follow == null) return;
+    await HubPrefs.setFollowSystem(follow);
+    widget.onTheme?.call();
+    if (mounted) setState(() {});
   }
 
   void _toast(String m) =>
@@ -1753,19 +1762,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           DRow(
+            key: ValueKey('lookRow'),
             title: 'الشكل',
-            end: [
-              SizedBox(
-                width: 140,
-                child: SegBar(
-                  keyPrefix: 'theme',
-                  height: 26,
-                  options: const [('dark', 'ليلي'), ('light', 'فاتح')],
-                  selected: HubPrefs.dark ? 'dark' : 'light',
-                  onTap: (v) => _setDark(v == 'dark'),
-                ),
-              ),
-            ],
+            sub: 'اضغط هنا للمزامنة مع نظام الجهاز',
+            onTap: _syncLook,
+            end: [LookButton(look: HubPrefs.shown, onTap: _stepLook)],
           ),
         ],
       ),
