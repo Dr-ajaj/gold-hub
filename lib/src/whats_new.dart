@@ -469,7 +469,6 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: HubColors.bg,
     body: SafeArea(
       child: Align(
         alignment: AlignmentDirectional.topStart,

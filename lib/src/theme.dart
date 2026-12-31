@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'finger_pager.dart';
@@ -9,23 +11,26 @@ import 'finger_pager.dart';
 class HubColors {
   static bool dark = true;
 
+  /// Where the colours are: 0 = فاتح, 1 = غروب, 2 = ليلي.
+  static double look = 2;
+
   /// Page background.
-  static Color bg = Color(0xFF121417);
+  static Color bg = Color(0xFF000000);
 
   /// Panel (sections, tables, cards).
-  static Color card = Color(0xFF191C20);
+  static Color card = Color(0xFF0C0D0F);
 
   /// Raised surface (floating bar, selected segment, hover).
-  static Color card2 = Color(0xFF1F2328);
+  static Color card2 = Color(0xFF16181B);
 
   /// Thin separators and panel edges.
-  static Color edge = Color(0xFF2A2F36);
+  static Color edge = Color(0xFF25282D);
 
   /// Accent (selected / highlighted). Same as [sand].
   static Color line = Color(0xFFD4C4A8);
 
   /// Borders of outlined controls and off switch tracks.
-  static Color outline = Color(0xFF3A4048);
+  static Color outline = Color(0xFF383D44);
   static Color sage = Color(0xFF7FB38A);
   static Color sand = Color(0xFFD4C4A8); // filled button
   static Color text = Color(0xFFE9ECEF);
@@ -47,15 +52,16 @@ class HubColors {
   /// screen blends from one to the next.
   static void at(double t) {
     dark = t >= .5;
+    look = t;
     Color c(int light, int dusk, int night) => t <= 1
         ? Color.lerp(Color(light), Color(dusk), t.clamp(0, 1))!
         : Color.lerp(Color(dusk), Color(night), (t - 1).clamp(0, 1))!;
-    bg = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF121417);
-    card = c(0xFFEDE6D3, 0xFF36151E, 0xFF191C20);
-    card2 = c(0xFFE3DAC4, 0xFF431C26, 0xFF1F2328);
-    edge = c(0xFFD6CBB3, 0xFF592A34, 0xFF2A2F36);
+    bg = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF000000);
+    card = c(0xFFEDE6D3, 0xFF36151E, 0xFF0C0D0F);
+    card2 = c(0xFFE3DAC4, 0xFF431C26, 0xFF16181B);
+    edge = c(0xFFD6CBB3, 0xFF592A34, 0xFF25282D);
     line = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
-    outline = c(0xFFB9AE96, 0xFF6A3642, 0xFF3A4048);
+    outline = c(0xFFB9AE96, 0xFF6A3642, 0xFF383D44);
     sage = c(0xFF4F7556, 0xFF8FC79A, 0xFF7FB38A);
     sand = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
     text = c(0xFF0D1B2A, 0xFFF4E7E2, 0xFFE9ECEF);
@@ -69,6 +75,20 @@ class HubColors {
     tagB = c(0xFFD9A99A, 0xFF6A3328, 0xFF5A3328);
     tagS = c(0xFFB7AE98, 0xFF54363A, 0xFF4A4436);
   }
+}
+
+/// The system bars over the app: the page's colour with readable icons. In the
+/// browser this is the page's theme-color; on a phone the bar is clear and the
+/// page shows through.
+SystemUiOverlayStyle hubBars() {
+  final icons = HubColors.dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: kIsWeb ? HubColors.bg : Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: HubColors.dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: HubColors.bg,
+    systemNavigationBarIconBrightness: icons,
+  );
 }
 
 /// Numbers line up in columns (tables, KPIs).
@@ -110,7 +130,8 @@ ThemeData hubTheme() {
     brightness: HubColors.dark ? Brightness.dark : Brightness.light,
     fontFamily: font,
     textTheme: text,
-    scaffoldBackgroundColor: HubColors.bg,
+    // Every page stands on its own HubBackdrop (SlidePages).
+    scaffoldBackgroundColor: Colors.transparent,
     canvasColor: HubColors.bg,
     dividerColor: HubColors.edge,
     visualDensity: VisualDensity.compact,
@@ -126,7 +147,8 @@ ThemeData hubTheme() {
       outline: HubColors.outline,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: HubColors.bg,
+      backgroundColor: Colors.transparent,
+      systemOverlayStyle: hubBars(),
       foregroundColor: HubColors.text,
       elevation: 0,
       scrolledUnderElevation: 0,

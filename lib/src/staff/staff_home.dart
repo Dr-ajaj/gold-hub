@@ -415,7 +415,7 @@ class _StaffHomeState extends State<StaffHome> {
               MaterialPage<void>(
                 key: const ValueKey('staffRoot'),
                 child: Material(
-                  color: HubColors.bg,
+                  color: Colors.transparent,
                   child: SafeArea(
                     bottom: false,
                     child: _pages[at].$2(wide),

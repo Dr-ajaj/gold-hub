@@ -27,6 +27,8 @@ import 'src/push_open.dart';
 import 'src/tool_screens.dart';
 import 'src/tool_screens_2.dart';
 import 'src/look_button.dart' show lookStepDuration;
+import 'src/page_color.dart';
+import 'src/snow.dart';
 
 /// Preview screen name (build flag, or ?p= in the «gallery» preview build).
 String _pv = '';
@@ -42,6 +44,7 @@ Future<void> main() async {
   if (_pv.startsWith('dark')) HubPrefs.dark = true;
   if (_pv.startsWith('light')) HubPrefs.dark = false;
   HubColors.at(HubPrefs.shown.index.toDouble());
+  showPageColor(HubColors.bg, dark: HubColors.dark);
   HubAuth? auth;
   if (previewScreen.isEmpty) {
     await Supabase.initialize(url: hubUrl, publishableKey: hubPublishableKey);
@@ -118,6 +121,7 @@ class _HubAppState extends State<HubApp>
   void _paint() {
     if (!mounted) return;
     HubColors.at(_look.value);
+    showPageColor(HubColors.bg, dark: HubColors.dark);
     void again(Element e) {
       e.markNeedsBuild();
       e.visitChildren(again);
@@ -144,9 +148,18 @@ class _HubAppState extends State<HubApp>
       title: 'قاعدة البيانات',
       debugShowCheckedModeBanner: false,
       theme: hubTheme(),
+      color: HubColors.bg,
       themeAnimationDuration: Duration.zero,
-      builder: (context, child) =>
-          AutoLock(auth: widget.auth, child: child ?? const SizedBox()),
+      builder: (context, child) => AnnotatedRegion(
+        value: hubBars(),
+        child: AutoLock(
+          auth: widget.auth,
+          child: SnowLayer(
+            allowed: () => _signedIn && HubPrefs.admin,
+            child: child ?? const SizedBox(),
+          ),
+        ),
+      ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

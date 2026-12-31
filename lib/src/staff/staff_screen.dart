@@ -318,7 +318,6 @@ class _StaffScreenState extends State<StaffScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: HubColors.bg,
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, box) {
@@ -452,7 +451,6 @@ Widget _page(
   bool pane,
   List<Widget> children,
 ) => Scaffold(
-  backgroundColor: HubColors.bg,
   body: SafeArea(
     child: Align(
       alignment: AlignmentDirectional.topStart,

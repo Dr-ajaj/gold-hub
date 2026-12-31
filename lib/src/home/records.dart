@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shell/ui.dart';
-import '../theme.dart';
 import '../tool_screens_2.dart' show askForm;
 import '../widgets.dart';
 
@@ -161,7 +160,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: HubColors.bg,
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),

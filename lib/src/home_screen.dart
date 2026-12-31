@@ -37,6 +37,7 @@ import 'shop_devices.dart' show deviceLabel;
 import 'shop_link.dart';
 import 'shop_lists.dart' show ShowAllRow;
 import 'shop_screen.dart';
+import 'snow.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
 import 'support_pulse.dart';
@@ -1861,6 +1862,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: _syncLook,
             end: [LookButton(look: HubPrefs.shown, onTap: _stepLook)],
           ),
+          const SnowRow(),
         ],
       ),
       Sec(

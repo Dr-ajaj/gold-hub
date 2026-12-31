@@ -903,7 +903,6 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HubColors.bg,
       body: SafeArea(
         child: !_ready
             ? Center(child: CircularProgressIndicator())

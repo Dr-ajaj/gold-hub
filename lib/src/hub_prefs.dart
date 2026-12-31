@@ -12,6 +12,11 @@ enum AppLook {
   final String labelAr;
 }
 
+/// A bare «something changed».
+class Ping extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
 /// App-wide switches (tools «وضع القراءة فقط»، «قفل تلقائي»، «وضع ليلي»،
 /// «موظفي الدعم»). Device settings live in SharedPreferences; read-only mode
 /// and the role come from the hub server (hub_whoami, migration v004).
@@ -34,6 +39,27 @@ class HubPrefs {
   static set dark(bool v) {
     followSystem = false;
     look = v ? AppLook.night : AppLook.light;
+  }
+
+  /// «الثلج»: light snow over the app, on this device. On until switched off;
+  /// a device that asks for less motion starts without it.
+  static final snow = ValueNotifier<bool>(true);
+
+  /// «الميل» on iPad / iPhone needs a tap of permission: false once refused or
+  /// closed, and it is then offered only beside the switch.
+  static bool offerTilt = true;
+
+  /// Tells the switch's row that the tilt was allowed or refused.
+  static final tiltAnswered = Ping();
+
+  static Future<void> setSnow(bool v) async {
+    snow.value = v;
+    await (await SharedPreferences.getInstance()).setBool('snow', v);
+  }
+
+  static Future<void> setOfferTilt(bool v) async {
+    offerTilt = v;
+    await (await SharedPreferences.getInstance()).setBool('snow_tilt', v);
   }
 
   static bool autoLock = true;
@@ -83,6 +109,14 @@ class HubPrefs {
     currency = p.getString('currency') ?? 'USD';
     monthGoal = p.getDouble('month_goal') ?? 0;
     autoLock = p.getBool('auto_lock') ?? true;
+    snow.value =
+        p.getBool('snow') ??
+        !WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
+    offerTilt = p.getBool('snow_tilt') ?? true;
   }
 
   static Future<void> setDark(bool v) =>

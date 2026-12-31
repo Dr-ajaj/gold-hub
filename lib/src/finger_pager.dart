@@ -5,6 +5,8 @@ import 'package:flutter/physics.dart';
 // (the same file is in gold-shop-app: lib/core/layout/finger_pager.dart)
 import 'package:material_ui/material_ui.dart';
 
+import 'backdrop.dart';
+
 /// Pages side by side that move with the finger, slow or fast, like Instagram
 /// (asked for on 2026-12-26). Let go past the middle, or with a flick, and the
 /// next page stays; otherwise the page comes back.
@@ -477,6 +479,8 @@ class SlidePages extends PageTransitionsBuilder {
         : const Cubic(0.2, 0.8, 0.2, 1);
     Animatable<Offset> move(Offset a, Offset b) =>
         Tween(begin: a, end: b).chain(CurveTween(curve: curve));
+    // The page's own ground, so that a page covers the one under it.
+    final page = HubBackdrop(child: child);
     return SlideTransition(
       position: move(
         Offset.zero,
@@ -486,8 +490,8 @@ class SlidePages extends PageTransitionsBuilder {
       child: SlideTransition(
         position: move(Offset(from, 0), Offset.zero).animate(animation),
         child: route == null || route.fullscreenDialog
-            ? child
-            : BackDrag(route: route, child: child),
+            ? page
+            : BackDrag(route: route, child: page),
       ),
     );
   }
