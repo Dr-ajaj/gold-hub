@@ -16,6 +16,7 @@ import 'export/save_file.dart';
 import 'hub_prefs.dart';
 import 'shell/ui.dart' show MiniSwitch, SegBar;
 import 'shop_link.dart';
+import 'shop_lists.dart' show ChoicePill;
 import 'theme.dart';
 import 'tool_screens_2.dart';
 import 'tool_screens_3.dart' show LiveShop, loadLive;
@@ -346,6 +347,197 @@ class _ShopServerState extends State<ShopServerScreen> {
     return _link.serverVersion();
   }();
   late Map<String, dynamic>? _storage = widget.shop.storage;
+
+  /// «تنظيف تلقائي يومي» (admin_auto_clean, shop v204).
+  Map<String, dynamic>? _auto;
+  bool _autoOld = false, _autoFailed = false;
+
+  /// What the last «تنظيف» found, said on the page too.
+  String? _cleanNote;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAuto();
+  }
+
+  Future<void> _loadAuto() async {
+    if (!HubPrefs.admin) return;
+    if (_link == null) {
+      _auto = {
+        'on': true,
+        'keep_days': 30,
+        'what': ['prices', 'logins', 'jobs'],
+        'last_run': DateTime.now()
+            .subtract(const Duration(hours: 9))
+            .toIso8601String(),
+        'last_rows': 412,
+      };
+      return;
+    }
+    try {
+      await _link.restore();
+      final a = await _link.autoClean(_uuid);
+      if (mounted) {
+        setState(() {
+          _auto = a;
+          _autoOld = a == null;
+          _autoFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _autoFailed = true);
+    }
+  }
+
+  Future<void> _setAuto({bool? on, int? keep, List<String>? what}) async {
+    if (_busy || blockedByReadOnly(context)) return;
+    final next = {
+      ..._auto!,
+      'on': on ?? _auto!['on'] == true,
+      'keep_days': keep ?? (_auto!['keep_days'] as num?)?.toInt() ?? 30,
+      'what': what ?? [for (final w in _auto!['what'] as List? ?? const []) '$w'],
+    };
+    if ((next['what'] as List).isEmpty) return;
+    if (_link == null) {
+      setState(() => _auto = next);
+      return;
+    }
+    setState(() => _busy = true);
+    await _run(context, () async {
+      final r = await _link.setAutoClean(
+        _uuid,
+        on: next['on'] as bool,
+        keepDays: next['keep_days'] as int,
+        what: (next['what'] as List).cast<String>(),
+      );
+      if (mounted) setState(() => _auto = r);
+      return next['on'] == true
+          ? 'يعمل التنظيف كل يوم'
+          : 'أُوقف التنظيف التلقائي';
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _autoCard() {
+    final a = _auto;
+    if (_autoOld || _autoFailed || a == null) {
+      return Panel(
+        child: _line(
+          'تنظيف تلقائي يومي',
+          _autoFailed
+              ? OutlinePill(
+                  'إعادة المحاولة',
+                  small: true,
+                  onPressed: _loadAuto,
+                )
+              : Flexible(
+                  child: muted(_autoOld ? 'يلزم تحديث خادم المحل (v204)' : '…'),
+                ),
+        ),
+      );
+    }
+    final on = a['on'] == true;
+    final what = {for (final w in a['what'] as List? ?? const []) '$w'};
+    final keep = '${a['keep_days'] ?? 30}';
+    final ran = DateTime.tryParse('${a['last_run'] ?? ''}');
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _line(
+            'تنظيف تلقائي يومي',
+            MiniSwitch(
+              key: const ValueKey('autoClean'),
+              label: 'تنظيف تلقائي يومي',
+              value: on,
+              onChanged: _busy ? null : (v) => _setAuto(on: v),
+            ),
+          ),
+          muted(
+            on
+                ? 'يمسح سيرفر المحل كل يوم السجلات الأقدم من $keep يوماً، حتى والتطبيق مغلق.'
+                : 'متوقف: لا تُمسح السجلات إلا إذا ضغطت «تنظيف».',
+          ),
+          if (on) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: SegBar(
+                  keyPrefix: 'autoKeep',
+                  height: 30,
+                  enabled: !_busy,
+                  selected: keep,
+                  options: [
+                    for (final d in {'30', '60', '90', keep}) (d, '$d يوماً'),
+                  ],
+                  onTap: (v) => _setAuto(keep: int.parse(v)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (k, title) in _records)
+                  ChoicePill(
+                    title,
+                    key: ValueKey('auto_$k'),
+                    selected: what.contains(k),
+                    onTap: _busy
+                        ? null
+                        : () => _setAuto(
+                            what: [
+                              for (final (x, _) in _records)
+                                if (x == k ? !what.contains(k) : what.contains(x))
+                                  x,
+                            ],
+                          ),
+                  ),
+              ],
+            ),
+          ],
+          if (ran != null) ...[
+            const SizedBox(height: 10),
+            muted(
+              'آخر تنظيف تلقائي: ${fmtDate(ran.toIso8601String())}'
+              '${a['last_rows'] == null ? '' : '، مُسح ${a['last_rows']} سطراً'}',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The server's own estimate factor (2 unless it says otherwise).
+  static String _times(Map<String, dynamic> s) {
+    final db = s['db_bytes'], used = s['used_bytes'];
+    final x = db is num && used is num && db > 0 ? used / db : 2.0;
+    return (x * 10).round() % 10 == 0
+        ? '${x.round()}'
+        : x.toStringAsFixed(1);
+  }
+
+  static const _records = [
+    ('prices', 'تاريخ أسعار الذهب والدولار'),
+    ('logins', 'سجل الدخول والجلسات'),
+    ('jobs', 'سجل المهام التلقائية'),
+  ];
+
+  /// Why «تنظيف» found nothing.
+  String _nothing(Map<String, dynamic>? s) {
+    final old = DateTime.tryParse('${s?['oldest_log_at'] ?? ''}');
+    return [
+      _keep == '0'
+          ? 'لا توجد سجلات لتُمسح.'
+          : 'لا توجد سجلات أقدم من $_keep يوماً، لذلك لم يُمسح شيء.',
+      if (old != null)
+        'أقدم سجل أسعار محفوظ بتاريخ ${fmtDate(old.toIso8601String()).split(' ').first}.',
+    ].join(' ');
+  }
   final _picked = {'prices', 'logins', 'jobs'};
   String _keep = '30';
   bool _busy = false;
@@ -370,8 +562,14 @@ class _ShopServerState extends State<ShopServerScreen> {
         _picked.toList(),
       );
       final s = await _link.storage(_uuid);
-      if (mounted) setState(() => _storage = s);
-      return 'مُسح $r سطراً';
+      final note = r == 0 ? _nothing(s ?? _storage) : null;
+      if (mounted) {
+        setState(() {
+          _storage = s ?? _storage;
+          _cleanNote = note;
+        });
+      }
+      return note ?? 'مُسح $r سطراً';
     });
     if (mounted) setState(() => _busy = false);
   }
@@ -408,6 +606,15 @@ class _ShopServerState extends State<ShopServerScreen> {
               ),
             ],
             _line('المخزون والقطع والورشة وسجل التغييرات', muted('لا تُمسّ')),
+            if (s != null)
+              Padding(
+                key: const ValueKey('sizeNote'),
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: muted(
+                  'المساحة تقدير للسيرفر كله: حجم القاعدة مضروب بـ ${_times(s)} (ملفات النظام والفهارس وملفات العمل). '
+                  'ما يمكن تنظيفه هو سطر «السجلات» وحده، وسجل التغييرات الذي بداخله لا يُمسح أبداً.',
+                ),
+              ),
             _line(
               'جلب الأسعار',
               muted(
@@ -433,11 +640,7 @@ class _ShopServerState extends State<ShopServerScreen> {
       muted('تنظيف السجلات'),
       SizedBox(height: 8),
       _picks(
-        const [
-          ('prices', 'تاريخ أسعار الذهب والدولار'),
-          ('logins', 'سجل الدخول والجلسات'),
-          ('jobs', 'سجل المهام التلقائية'),
-        ],
+        _records,
         _picked,
         () => setState(() {}),
       ),
@@ -473,12 +676,24 @@ class _ShopServerState extends State<ShopServerScreen> {
                   padding: EdgeInsets.only(top: 10),
                   child: muted('يلزم تحديث خادم المحل'),
                 ),
+              if (_cleanNote != null)
+                Padding(
+                  key: const ValueKey('cleanNote'),
+                  padding: EdgeInsets.only(top: 10),
+                  child: Text(
+                    _cleanNote!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, height: 1.5),
+                  ),
+                ),
               _wide('تنزيل نسخة كاملة', ready ? _copy : null),
               _wide(
                 'تنظيف',
                 ready && _picked.isNotEmpty ? _clean : null,
                 filled: true,
               ),
+              SizedBox(height: 16),
+              _autoCard(),
             ],
           );
         },

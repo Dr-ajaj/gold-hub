@@ -169,6 +169,7 @@ String staffActionAr(Object? a) => switch (a) {
   'set_feature' || 'set_feature_limits' => 'غيّر أداة في المحل',
   'set_staff_limit' => 'غيّر عدد الموظفين المسموح',
   'set_package' || 'set_plan' => 'غيّر الباقة',
+  'set_karats' => 'غيّر عيارات المحل',
   'upsert_whats_new' ||
   'set_whats_new_show' ||
   'set_shop_whats_new' => 'عدّل «ما الجديد»',

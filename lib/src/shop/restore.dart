@@ -299,7 +299,16 @@ Future<void> applySnapshot(
         await l.setPaused(shopId, b['paused'] == true);
       }
       if (_s(a['owner_message']) != _s(b['owner_message'])) {
-        await l.setOwnerMessage(shopId, _s(b['owner_message']));
+        // With the time it still had; one whose time has passed stays off.
+        final until = DateTime.tryParse(_s(b['owner_message_until']));
+        final left = until?.difference(DateTime.now()).inMinutes;
+        await l.setOwnerMessage(
+          shopId,
+          left != null && left < 1 ? '' : _s(b['owner_message']),
+          minutes: left != null && left >= 1 && _s(b['owner_message']).isNotEmpty
+              ? left
+              : null,
+        );
       }
       if (_s(a['lock_grace_until']) != _s(b['lock_grace_until'])) {
         await l.setLockGrace(
@@ -553,6 +562,8 @@ String actionLabel(String a) => switch (a) {
   'set_license' => 'الترخيص',
   'set_pause' => 'إيقاف المحل',
   'set_owner_message' => 'رسالة لصاحب المحل',
+  'set_karats' => 'عيارات المحل',
+  'set_auto_clean' => 'التنظيف التلقائي',
   'set_lock_grace' => 'مهلة قبل القفل',
   'set_theme' => 'الثيم',
   'activity_delete' => 'حذف سطر من سجل المحل',

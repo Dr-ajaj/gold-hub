@@ -96,7 +96,8 @@ extension _HomeExtras on _HomeScreenState {
         }
       }
 
-      _pings = {for (final r in await read('shop_pings')) '${r['shop_id']}': r};
+      await _readPings();
+      await AlertStore(hub).load();
       _leads = await read('leads');
       _expenses = await read('expenses');
       _reminders = await read('reminders');
@@ -396,12 +397,28 @@ extension _HomeExtras on _HomeScreenState {
       key: const ValueKey('servers'),
       title: 'السيرفرات (تقدير)',
       children: [
+        Padding(
+          key: const ValueKey('serversNote'),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Text(
+            'تُنبَّه السيرفرات تلقائياً كل ساعة لتبقى مستيقظة، حتى والتطبيق مغلق؛ لا يلزم أن تفتحه.',
+            style: mutedStyle.copyWith(height: 1.5),
+          ),
+        ),
         // The hub itself has just answered this page.
         row('hub', 'سيرفر القاعدة', {
           'status': 200,
           'last_ok': now.toIso8601String(),
         }),
-        for (final s in shops) row(s.id, s.name, _pings[s.id]),
+        ..._homeRows(
+          'servers',
+          shops,
+          (s) => row(s.id, s.name, _pings[s.id]),
+          keep: (s) => const {
+            ServerState.nearSleep,
+            ServerState.asleep,
+          }.contains(serverState(_pings[s.id], now)),
+        ),
       ],
     );
   }
@@ -449,8 +466,7 @@ extension _HomeExtras on _HomeScreenState {
       key: ValueKey('health'),
       title: 'صحة المحلات',
       children: [
-        for (final s in shops)
-          () {
+        ..._homeRows('health', shops, (s) {
             final snap = o.snap(s);
             final score = snap == null ? null : healthScore(snap, now);
             final alerts = snap == null
@@ -504,7 +520,10 @@ extension _HomeExtras on _HomeScreenState {
               ),
               _ => row,
             };
-          }(),
+        }, keep: (s) => const {
+          ServerState.nearSleep,
+          ServerState.asleep,
+        }.contains(serverState(_pings[s.id], now))),
       ],
     );
   }

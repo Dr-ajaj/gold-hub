@@ -20,8 +20,12 @@ class HubShop {
     this.city = '',
     this.pilot = false,
     this.maintenance = false,
+    this.createdAt,
   });
   final String id, name, country, url, key, city;
+
+  /// The day it was added to the hub (`shops.created_at`).
+  final DateTime? createdAt;
 
   /// «تجربة ميزة على محل»: pilot shops get changes first.
   final bool pilot;
@@ -37,6 +41,7 @@ class HubShop {
     city: (r['city'] ?? '') as String,
     pilot: r['pilot'] == true,
     maintenance: r['maintenance'] == true,
+    createdAt: DateTime.tryParse('${r['created_at'] ?? ''}'),
   );
 }
 
@@ -467,18 +472,99 @@ class ShopLink {
     );
   }
 
-  Future<void> setOwnerMessage(String shopId, String message) async {
+  /// [minutes] null = until it is cleared. A shop server without the time
+  /// limit (before v204) throws [MessageTimeUnsupported] and keeps what it
+  /// has: the time is never dropped quietly.
+  Future<void> setOwnerMessage(
+    String shopId,
+    String message, {
+    int? minutes,
+  }) async {
     await _tracked(
       'license',
       () async {
-        await _rpc(
-          'admin_set_owner_message',
-          params: {'p_shop': shopId, 'p_message': message.trim()},
-        );
+        try {
+          await _rpc(
+            'admin_set_owner_message',
+            params: {
+              'p_shop': shopId,
+              'p_message': message.trim(),
+              'p_minutes': ?minutes,
+            },
+          );
+        } on PostgrestException catch (e) {
+          // `staff_call` says «bad request» to a parameter it does not know.
+          final old = isMissingRpc(e) ||
+              (!HubPrefs.admin && e.code == '22023' && e.message == 'bad request');
+          if (minutes != null && old) throw MessageTimeUnsupported();
+          rethrow;
+        }
       },
       'set_owner_message',
-      {'message': message.trim()},
+      {'message': message.trim(), 'minutes': ?minutes},
     );
+  }
+
+  // ---------- karats and daily cleaning (shop v204) ----------
+  /// {mode: auto|manual, enabled, plan_count, all}; null = an older server.
+  Future<Map<String, dynamic>?> karats(String shopId) async {
+    try {
+      return ((await _rpc('admin_karats', params: {'p_shop': shopId})) as Map)
+          .cast();
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  /// [karats] null = by the package.
+  Future<Map<String, dynamic>> setKarats(
+    String shopId,
+    List<int>? karats,
+  ) async {
+    _guard();
+    final r = await _rpc(
+      'admin_set_karats',
+      params: {'p_shop': shopId, 'p_karats': karats},
+    );
+    await _log('set_karats', {'karats': karats ?? 'auto'});
+    return (r as Map).cast();
+  }
+
+  /// {on, keep_days, what, last_run, last_rows}; null = an older server.
+  Future<Map<String, dynamic>?> autoClean(String shopId) async {
+    try {
+      return ((await _rpc('admin_auto_clean', params: {'p_shop': shopId}))
+              as Map)
+          .cast();
+    } catch (e) {
+      if (isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> setAutoClean(
+    String shopId, {
+    required bool on,
+    required int keepDays,
+    required List<String> what,
+  }) async {
+    _guard();
+    final r = await _rpc(
+      'admin_set_auto_clean',
+      params: {
+        'p_shop': shopId,
+        'p_on': on,
+        'p_keep_days': keepDays,
+        'p_what': what,
+      },
+    );
+    await _log('set_auto_clean', {
+      'on': on,
+      'keep_days': keepDays,
+      'what': what,
+    });
+    return (r as Map).cast();
   }
 
   Future<void> setLockGrace(String shopId, DateTime? until) async {
@@ -980,6 +1066,14 @@ extension ShopLinkFeatures on ShopLink {
   }
 }
 
+/// The shop's server is older than the message's time limit (shop v204):
+/// nothing was sent.
+class MessageTimeUnsupported implements Exception {
+  @override
+  String toString() =>
+      'سيرفر هذا المحل لا يدعم مدة الرسالة بعد، ولم يُرسل شيء';
+}
+
 /// True when the shop server lacks an RPC (older app server): PostgREST
 /// PGRST202 (function not in the schema cache) or Postgres 42883.
 bool isMissingRpc(Object e) =>
@@ -1273,7 +1367,7 @@ Object createAccountError(Object e) {
 
 /// Arabic message for a failed call to a shop server.
 String shopError(Object e) {
-  if (e is ReadOnlyError) return e.toString();
+  if (e is ReadOnlyError || e is MessageTimeUnsupported) return '$e';
   if (e is ShopRefusal) return e.message;
   if (e is PostgrestException) {
     // v202 «حذف الحساب»: the server says why it refused.

@@ -108,6 +108,49 @@ Future<PushSetupResult> connectShopPush(
   return PushSetupResult(PushSetupStatus.done, name);
 }
 
+/// Tried once in this run: a shop that cannot link is not asked every time.
+final _autoTried = <String>{};
+
+/// Links [link]'s notifications without being asked, when the shop is
+/// connected and the hub holds no key of it yet (a key that is there is left:
+/// a new secret for a working shop would only be a risk). Returns the result
+/// only when something was linked now; never throws.
+Future<PushSetupResult?> autoConnectPush(SupabaseClient hub, ShopLink link) async {
+  if (!HubPrefs.admin || HubPrefs.readOnly || !link.connected) return null;
+  if (!_autoTried.add(link.shop.id)) return null;
+  try {
+    final has = await hub
+        .from('push_shop_keys')
+        .select('shop_id')
+        .eq('shop_id', link.shop.id);
+    if (has.isNotEmpty) return null;
+  } catch (_) {
+    _autoTried.remove(link.shop.id);
+    return null;
+  }
+  final r = await connectShopPush(hub, link);
+  return r.ok ? r : null;
+}
+
+/// «UNREGISTERED×19, TIMEOUT×1» (push_log.error) in words.
+String pushReasonsAr(String error) => [
+  for (final part in error.split(','))
+    () {
+      final x = part.trim().split('×');
+      final n = x.length > 1 ? ' (${x[1]})' : '';
+      return switch (x[0]) {
+            'UNREGISTERED' => 'أجهزة حُذف منها التطبيق أو تجدّد رمزها',
+            'SENDER_ID_MISMATCH' => 'رموز قديمة من مشروع إشعارات آخر',
+            'INVALID_ARGUMENT' => 'رموز غير صالحة',
+            'TIMEOUT' || 'UNAVAILABLE' => 'خدمة الإشعارات لم تردّ في الوقت',
+            'QUOTA_EXCEEDED' => 'تجاوز الحد المسموح من الإشعارات',
+            'THIRD_PARTY_AUTH_ERROR' => 'مفتاح إشعارات الآيفون أو الويب غير صحيح',
+            _ => x[0],
+          } +
+          n;
+    }(),
+].join('، ');
+
 /// Right after «محل جديد بضغطة» saves a shop. Never throws.
 Future<PushSetupResult> connectNewShopPush(
   SupabaseClient hub, {

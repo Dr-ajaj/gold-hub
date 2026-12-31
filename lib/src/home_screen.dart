@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'finger_pager.dart';
+import 'alert_store.dart';
 import 'alerts.dart';
 import 'export/save_file.dart';
 import 'github_usage.dart';
@@ -34,6 +35,7 @@ import 'server_care.dart';
 import 'shop/shop_ui.dart' show ovalInput;
 import 'shop_devices.dart' show deviceLabel;
 import 'shop_link.dart';
+import 'shop_lists.dart' show ShowAllRow;
 import 'shop_screen.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
@@ -142,11 +144,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     hubOpen.addListener(_onOpen);
+    paymentsChanged.addListener(_paymentDeleted);
     if (widget.hub != null) {
       _armAuto();
       _life = AppLifecycleListener(
         onResume: () {
           _armAuto();
+          unawaited(_readPings());
           final at = _overview?.loadedAt;
           if (at != null && DateTime.now().difference(at) >= _autoEvery) unawaited(_autoRefresh());
         },
@@ -160,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     hubOpen.removeListener(_onOpen);
+    paymentsChanged.removeListener(_paymentDeleted);
     _auto?.cancel();
     _life?.dispose();
     _pulse?.stop();
@@ -171,7 +176,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _armAuto() {
     _auto?.cancel();
-    _auto = Timer.periodic(_autoEvery, (_) => unawaited(_autoRefresh()));
+    _auto = Timer.periodic(_autoEvery, (_) {
+      unawaited(_readPings());
+      unawaited(_autoRefresh());
+    });
+  }
+
+  void _paymentDeleted() {
+    if (widget.hub != null) unawaited(_readExtras());
+  }
+
+  /// «السيرفرات»: one small read of its own, so the times are of now as soon
+  /// as the app is opened again, however slow the shops' servers are. The
+  /// page is drawn again even when nothing new came: «قبل ساعة» moves on.
+  Future<void> _readPings() async {
+    final hub = widget.hub;
+    if (hub == null) return;
+    try {
+      final rows = await hub.from('shop_pings').select();
+      _pings = {for (final r in rows) '${r['shop_id']}': r};
+    } catch (_) {
+      // Offline: the rows from before stay.
+    }
+    _redraw();
   }
 
   /// Quiet: no spinner, the page stays where it is; a failed read keeps the
@@ -470,6 +497,11 @@ class _HomeScreenState extends State<HomeScreen> {
     'edit_plan' => 'تعديل باقة',
     'add_plan' => 'باقة جديدة',
     'delete_plan' => 'حذف باقة',
+    'payment' => 'دفعة',
+    'payment_delete' => 'حذف دفعة',
+    'set_karats' => 'عيارات المحل',
+    'set_auto_clean' => 'التنظيف التلقائي',
+    'move_country' => 'نقل إلى قسم آخر',
     'activity_delete' => 'حذف سطر من سجل المحل',
     'activity_clear' => 'حذف من سجل المحل',
     'set_block' => 'حظر موظف',
@@ -607,7 +639,10 @@ class _HomeScreenState extends State<HomeScreen> {
         shops: shops,
         preview: prev ? previewDevices() : null,
       ),
-      'إشعارات الموبايل' => PushScreen(hub: hub),
+      'إشعارات الموبايل' => PushScreen(
+        hub: hub,
+        preview: prev ? previewPush(shops) : null,
+      ),
       'أسعار الدهب' => GoldPricesScreen(
         hub: hub,
         preview: prev ? previewPrices() : null,
@@ -722,6 +757,64 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// The shops table (المحل، الخطة، ينتهي، متصل); [compact] drops «ينتهي».
+  /// A long country shows its first shops; the rest open with one press.
+  static const _tableShort = 10;
+  final _wholeTables = <String>{};
+
+  /// A list of shops on the home page: at most [_homeShort] rows, those that
+  /// need a look ([keep]) always among them.
+  static const _homeShort = 6;
+  List<Widget> _homeRows(
+    String code,
+    List<HubShop> shops,
+    Widget Function(HubShop s) row, {
+    required bool Function(HubShop s) keep,
+  }) {
+    final long = shops.length > _homeShort + 1;
+    final whole = !long || _wholeTables.contains(code);
+    return [
+      for (final (i, s) in shops.indexed)
+        if (whole || i < _homeShort || keep(s)) row(s),
+      if (long)
+        ShowAllRow(
+          key: ValueKey('all_$code'),
+          open: whole,
+          count: shops.length,
+          onTap: () => setState(
+            () => whole ? _wholeTables.remove(code) : _wholeTables.add(code),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _shopRows(
+    List<HubShop> shops, {
+    bool compact = false,
+    HubShop? selected,
+    String? name,
+  }) {
+    if (shops.isEmpty) return [_shopTable(shops)];
+    final code = name ?? shops.first.country;
+    final long = shops.length > _tableShort + 1;
+    final whole = !long || _wholeTables.contains(code);
+    final some = [
+      for (final (i, s) in shops.indexed)
+        if (whole || i < _tableShort || s == selected) s,
+    ];
+    return [
+      _shopTable(some, compact: compact, selected: selected),
+      if (long)
+        ShowAllRow(
+          key: ValueKey('allShops_$code'),
+          open: whole,
+          count: shops.length,
+          onTap: () => setState(
+            () => whole ? _wholeTables.remove(code) : _wholeTables.add(code),
+          ),
+        ),
+    ];
+  }
+
   Widget _shopTable(
     List<HubShop> shops, {
     bool compact = false,
@@ -1038,6 +1131,8 @@ class _HomeScreenState extends State<HomeScreen> {
         t.endsWith('.') ? t.substring(0, t.length - 1) : t;
     final out = <(AlertLevel, String, String, String, VoidCallback)>[];
     for (final a in o.alerts) {
+      // Deleted or put off in «التنبيهات»: not here either.
+      if (!alertShown(AlertStore.items[a.id], now)) continue;
       final s = byName(a.shopName);
       final (label, VoidCallback act) = switch (a.title) {
         final t when t.startsWith('دفعة') => ('سجّل دفعة', () => _payFor(s)),
@@ -1178,7 +1273,7 @@ class _HomeScreenState extends State<HomeScreen> {
     key: ValueKey('homeShops'),
     title: 'المحلات',
     end: ActText('الكل', onTap: () => _go(pageShops)),
-    children: [_shopTable(shops)],
+    children: _shopRows(shops, name: 'home'),
   );
 
   Widget _recent(List<HubShop> shops) => Sec(
@@ -1533,13 +1628,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Sec(
             key: ValueKey('section_$c'),
             title: '${names[c] ?? c} · ${group.length}',
-            children: [
-              _shopTable(
-                group,
-                compact: compact,
-                selected: group.contains(selected) ? selected : null,
-              ),
-            ],
+            children: _shopRows(
+              group,
+              compact: compact,
+              selected: group.contains(selected) ? selected : null,
+            ),
           ),
     ];
   }

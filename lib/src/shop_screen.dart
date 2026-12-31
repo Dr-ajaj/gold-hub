@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'finger_pager.dart';
 import 'activity_log_screen.dart';
 import 'mfa_screens.dart';
@@ -8,10 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart' show latestShopBuild;
 import 'plans.dart';
+import 'message_time.dart';
 import 'preview_data.dart';
+import 'push_setup.dart';
 import 'shell/ui.dart';
 import 'shop/screen_theme_row.dart';
 import 'shop/extra_tabs.dart';
+import 'shop/karats_card.dart';
 import 'shop/members_tab.dart';
 import 'shop/reset_dialogs.dart';
 import 'shop/restore.dart';
@@ -20,7 +25,7 @@ import 'security.dart';
 import 'shop_link.dart';
 import 'shop_tools_tab.dart';
 import 'theme.dart';
-import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, recordPayment;
+import 'tool_screens_2.dart' show askForm, dayOf, editPaymentDue, paymentsChanged, recordPayment;
 import 'shop/records_tabs.dart';
 import 'whats_new.dart';
 import 'hub_prefs.dart';
@@ -173,6 +178,9 @@ class _ShopScreenState extends State<ShopScreen> {
   // Packages (v012): the catalog, this shop's package and its data.
   List<Plan> _plans = const [];
   ShopPlan? _pkg;
+
+  /// The packages of this shop's market.
+  List<Plan> get _market => plansFor(_plans, _country);
   Map<String, dynamic> _data = const {};
 
   String get _priceTitle => switch (_bill?['kind']) {
@@ -187,11 +195,24 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   void initState() {
     super.initState();
+    paymentsChanged.addListener(_paymentDeleted);
     _init();
+  }
+
+  void _paymentDeleted() {
+    if (!_preview) _loadBill();
+  }
+
+  /// This shop's notifications link themselves (2026-12-31): once per run,
+  /// and only when the hub has no key of the shop yet.
+  Future<void> _linkPush() async {
+    final r = await autoConnectPush(widget.hub!, _link!);
+    if (r != null) _toast(r.message);
   }
 
   @override
   void dispose() {
+    paymentsChanged.removeListener(_paymentDeleted);
     _pass.dispose();
     super.dispose();
   }
@@ -218,8 +239,8 @@ class _ShopScreenState extends State<ShopScreen> {
         'owner_phone': '0900 000 000',
         'shop_info': 'سوق الصاغة، محل رقم 12 (مثال)',
       };
-      _plans = previewPlans;
-      _pkg = ShopPlan.of(previewPlans[1]).customized(month: 220);
+      _plans = [...previewPlans, ...previewSyrianPlans];
+      _pkg = ShopPlan.of(_market[1]).customized(month: 220);
       _data = previewShopData;
       _payments = [
         for (final p in previewBilling.$2)
@@ -240,6 +261,7 @@ class _ShopScreenState extends State<ShopScreen> {
     }
     if (ok && !await _link!.mfa.check()) await _reload();
     if (mounted) setState(() => _ready = true);
+    if (_connected) unawaited(_linkPush());
     await package;
     await _syncPackage();
   }
@@ -329,7 +351,7 @@ class _ShopScreenState extends State<ShopScreen> {
         PlanStore(hub).load(),
         hub.from('shop_plans').select().eq('shop_id', id).maybeSingle(),
         hub.from('shop_profiles').select().eq('shop_id', id).maybeSingle(),
-        hub.from('shops').select('name, city').eq('id', id).maybeSingle(),
+        hub.from('shops').select('name, city, created_at').eq('id', id).maybeSingle(),
         if (!HubPrefs.admin && HubPrefs.can('shop.info'))
           hub.rpc('shop_owner_info', params: {'p_shop': id}),
       ]);
@@ -472,7 +494,7 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Future<void> _customPackage() async {
-    if (_plans.isEmpty || _pkg?.custom == true) return;
+    if (_market.isEmpty || _pkg?.custom == true) return;
     if (_pkg != null) return _savePackage(_pkg!.customized(), 'أصبحت مخصصة');
     // No package yet: what is open now stays open.
     final open = {
@@ -484,7 +506,7 @@ class _ShopScreenState extends State<ShopScreen> {
         (f as Map)['key'],
     };
     final now = serverPlanLimits(_features);
-    final start = ShopPlan.of(_plans.last);
+    final start = ShopPlan.of(_market.last);
     await _savePackage(
       start.customized(
         limits: {...start.limits}
@@ -555,7 +577,10 @@ class _ShopScreenState extends State<ShopScreen> {
   /// `shops.country` as saved now (a move changes it before the list reloads).
   late String _country = widget.shop.country;
 
-  /// «نقل للقسم»: changes `shops.country` only (its section in «المحلات»).
+  /// «نقل للقسم»: `shops.country`, and what the hub decides by it (its
+  /// section, its packages and tools). A package of the other market is taken
+  /// off the shop's row here, then he picks one of the new market. No folder
+  /// on GitHub moves, and nothing is sent to the shop's own server.
   Future<void> _moveCountry() async {
     final to = await pickSheet(
       context,
@@ -567,20 +592,28 @@ class _ShopScreenState extends State<ShopScreen> {
       ],
     );
     if (to == null || !mounted) return;
+    final old = _pkg;
+    final drop = old != null && !old.plan.fits(to);
     if (!await confirmDialog(
       context,
       'نقل إلى ${countryName(to)}؟',
-      'يتغيّر قسم المحل في القاعدة فقط (البلد وأدواته). مجلد كود التطبيق على '
-          'GitHub منفصل ولا ينتقل وحده، وسيرفر المحل وبياناته كما هي.',
+      'ينتقل: قسم المحل في القاعدة، والباقات والأدوات التي تُعرض له، وعملة السعر مع الباقة الجديدة.\n'
+          '${drop ? '\nتُزال عنه الباقة «${old.plan.name}» لأنها من السوق الآخر، ثم تختار له باقة من سوق ${countryName(to)}. وحتى تختارها تبقى أدوات تطبيقه كما هي.\n' : ''}'
+          '\nلا ينتقل: مجلد كود التطبيق على GitHub، وسيرفر المحل وبياناته ومبيعاته، ودفعاته المسجّلة، ولغة تطبيقه وأسعاره.',
     )) {
       return;
     }
     if (_preview) {
-      setState(() => _country = to);
+      setState(() {
+        _country = to;
+        if (drop) _pkg = null;
+      });
       return _previewToast();
     }
     if (!mounted || blockedByReadOnly(context)) return;
+    final from = _country;
     setState(() => _busy = true);
+    var moved = false;
     try {
       await widget.hub!
           .from('shops')
@@ -589,13 +622,55 @@ class _ShopScreenState extends State<ShopScreen> {
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', widget.shop.id);
+      moved = true;
       if (mounted) setState(() => _country = to);
-      widget.onChanged?.call();
+      if (drop) {
+        await widget.hub!
+            .from('shop_plans')
+            .delete()
+            .eq('shop_id', widget.shop.id);
+        if (mounted) setState(() => _pkg = null);
+      }
+      try {
+        await widget.hub!.from('audit_log').insert({
+          'action': 'move_country',
+          'shop_id': widget.shop.id,
+          // The package as it was, with its own prices and limits.
+          'detail': {
+            'from': from,
+            'to': to,
+            if (drop) 'package': old.toRow(widget.shop.id),
+          },
+        });
+      } catch (_) {}
       _toast('انتقل المحل إلى ${countryName(to)}');
     } catch (e) {
-      _toast('تعذّر: $e');
+      _toast(moved ? 'انتقل القسم، ولم تُزل الباقة: $e' : 'تعذّر: $e');
     }
     if (mounted) setState(() => _busy = false);
+    if (moved && mounted && _pkg == null) await _askPackage(to);
+    if (moved) widget.onChanged?.call();
+  }
+
+  /// After a move: one of the new market's packages.
+  Future<void> _askPackage(String country) async {
+    if (_plans.isEmpty) return;
+    if (_market.isEmpty) {
+      return _toast(
+        'لا توجد باقات لسوق ${countryName(country)} بعد: أضفها من الإعدادات ← الباقات',
+      );
+    }
+    final id = await pickSheet(
+      context,
+      title: 'اختر باقة من سوق ${countryName(country)}',
+      sub: 'أو أغلق القائمة واخترها لاحقاً من بطاقة «الباقة»',
+      options: [
+        for (final p in _market)
+          (p.id, p.name, '${planNumber(p.month)} ${currencyAr(p.currency)} شهرياً'),
+      ],
+    );
+    final p = _market.where((p) => p.id == id).firstOrNull;
+    if (p != null && mounted) await _pickPackage(p);
   }
 
   /// The shop's name is the admin's (it reaches the shop's app too).
@@ -782,6 +857,7 @@ class _ShopScreenState extends State<ShopScreen> {
       return;
     }
     await _reload();
+    if (_connected) unawaited(_linkPush());
     await _syncPackage();
   }
 
@@ -789,6 +865,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final e = await _link!.enterCode(code);
     if (e == null) {
       await _reload();
+      if (_connected) unawaited(_linkPush());
       await _syncPackage();
     }
     return e;
@@ -1549,8 +1626,9 @@ class _ShopScreenState extends State<ShopScreen> {
         if (admin) _tools({ShopToolsPart.plan}),
       ] else if (admin || _live('tools.package'))
         ShopPlanCard(
-          plans: _plans,
+          plans: _market,
           current: _pkg,
+          country: _country,
           serverPlan: ShopToolsTab.planName(_features?['plan'] as String?),
           busy: _busy,
           pending:
@@ -1566,6 +1644,17 @@ class _ShopScreenState extends State<ShopScreen> {
           onPrice: can('money.edit') ? _packagePrice : null,
           onLimit: _packageLimit,
         ),
+      if ((_preview || _connected) && _mayTools)
+        KaratsCard(
+          link: _preview ? null : _link,
+          shopId: _shopId,
+          preview: const KaratRules(
+            manual: true,
+            enabled: {21, 18, 12},
+            planCount: 5,
+            all: [24, 22, 21, 18, 14, 12],
+          ),
+        ),
       if (licence.isNotEmpty)
         Sec(
           key: ValueKey('licenseCard'),
@@ -1577,6 +1666,14 @@ class _ShopScreenState extends State<ShopScreen> {
         data: _shopData,
         country: _country,
         onMoveCountry: admin && !_busy ? _moveCountry : null,
+        dates: [
+          if (DateTime.tryParse('${_lic?['created_at'] ?? ''}') case final d?)
+            ('تاريخ إنشاء المحل', d),
+          if (DateTime.tryParse('${_data['created_at'] ?? ''}') ??
+                  widget.shop.createdAt
+              case final d?)
+            ('تاريخ الانضمام إلى القاعدة', d),
+        ],
         onEdit: _busy ? null : _editData,
         onOpenMap: (u) =>
             launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication),
@@ -1733,6 +1830,41 @@ class _ShopScreenState extends State<ShopScreen> {
     );
   }
 
+  Future<void> _ownerMessage(String now) async {
+    final r = await ownerMessageDialog(context, now);
+    if (r == null || !mounted) return;
+    if (_preview) return _previewToast();
+    final l = _link;
+    if (l == null) return;
+    setState(() => _busy = true);
+    var old = false;
+    try {
+      await l.setOwnerMessage(_shopId, r.text, minutes: r.minutes);
+      await _reload();
+      _toast(
+        r.minutes == null
+            ? 'حُفظت الرسالة'
+            : 'حُفظت الرسالة لمدة ${minutesAr(r.minutes!)}',
+      );
+    } on MessageTimeUnsupported {
+      old = true;
+    } catch (e) {
+      _toast(shopError(e));
+    }
+    if (mounted) setState(() => _busy = false);
+    // An older server: he decides, the time is never dropped quietly.
+    if (old &&
+        mounted &&
+        await confirmDialog(
+          context,
+          'الإرسال بلا مدة؟',
+          'سيرفر هذا المحل لا يدعم مدة الرسالة بعد، ولم يُحفظ شيء. '
+              'هل تُرسل الرسالة بلا مدة، فتبقى ظاهرة حتى تمسحها؟',
+        )) {
+      await _write((k) => k.setOwnerMessage(_shopId, r.text), 'حُفظت الرسالة');
+    }
+  }
+
   Future<void> _editText(
     String title,
     String initial,
@@ -1778,6 +1910,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final paused = (l['paused'] as bool?) ?? false;
     final note = (l['note'] as String?) ?? '';
     final msg = (l['owner_message'] as String?) ?? '';
+    final msgUntil = DateTime.tryParse('${l['owner_message_until'] ?? ''}');
     final theme = l['active_theme'];
     final online = _presence.where((p) => p['online'] == true).length;
 
@@ -1850,21 +1983,19 @@ class _ShopScreenState extends State<ShopScreen> {
           fold(
             4,
             DRow(
+              key: ValueKey('ownerMessageRow'),
               title: msg.isEmpty ? 'لا توجد رسالة' : msg,
-              sub: msg.isEmpty ? 'تظهر لصاحب المحل في التطبيق' : 'ظاهرة الآن',
+              sub: msg.isEmpty
+                  ? 'تظهر لصاحب المحل في التطبيق'
+                  : msgUntil == null
+                  ? 'ظاهرة الآن، بلا نهاية'
+                  : 'ظاهرة حتى ${untilAr(msgUntil, DateTime.now())}',
               end: [
                 ActText(
                   'عدّل',
                   onTap: _busy
                       ? null
-                      : () => _editText(
-                          'رسالة لصاحب المحل',
-                          msg,
-                          (t) => _write(
-                            (k) => k.setOwnerMessage(_shopId, t),
-                            'حُفظت الرسالة',
-                          ),
-                        ),
+                      : () => _ownerMessage(msg),
                 ),
               ],
             ),

@@ -113,6 +113,7 @@ List<HubAlert> contractAlerts(
             d < 0
                 ? 'انتهى منذ ${-d} يوم، جدّده.'
                 : 'باقي $d يوم، جهّز التجديد.',
+            mark: '${c['ends_on']}'.split('T').first,
           ),
 ];
 

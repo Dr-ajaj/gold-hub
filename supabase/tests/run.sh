@@ -12,3 +12,6 @@ $D -f supabase/tests/ext_stub.sql -f supabase/tests/ext_stub_vault.sql >/dev/nul
 for f in supabase/migrations/*.sql; do echo ". $(basename $f)"; sed -E 's/^create extension.*(pg_net|pg_cron|supabase_vault|http).*;/-- &/I' "$f" | $D >/dev/null; done
 $D -f supabase/migrations/20270118000000_v023_staff_permissions.sql >/dev/null # safe to run twice
 $D -f supabase/tests/v023_staff_permissions_test.sql
+
+$D -f supabase/migrations/20270121000000_v026_markets_pings.sql >/dev/null # safe to run twice
+$D -f supabase/tests/v026_markets_pings_test.sql

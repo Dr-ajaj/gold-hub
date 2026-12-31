@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'alerts.dart';
+import 'message_time.dart';
 import 'push.dart';
-import 'insights.dart';
 import 'tool_screens_2.dart';
 import 'shop_link.dart';
+import 'shop_lists.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+export 'alerts_screen.dart' show AlertsScreen;
 
 /// Links to every shop registered in the hub (saved developer sessions).
 Future<List<ShopLink>> _links(SupabaseClient hub, List<HubShop> shops) async =>
@@ -43,123 +46,6 @@ class _ToolFrame extends StatelessWidget {
 Widget _empty(String t) => Panel(
   child: Text(t, style: TextStyle(color: HubColors.label)),
 );
-
-// ---------------------------------------------------------------- alerts
-
-class AlertsScreen extends StatefulWidget {
-  AlertsScreen({super.key, this.hub, this.shops = const [], this.preview});
-  final SupabaseClient? hub;
-  final List<HubShop> shops;
-  final List<ShopSnapshot>? preview;
-  @override
-  State<AlertsScreen> createState() => _AlertsScreenState();
-}
-
-class _AlertsScreenState extends State<AlertsScreen> {
-  late Future<List<HubAlert>> _f = _load();
-
-  Future<List<HubAlert>> _load() async {
-    final snaps =
-        widget.preview ??
-        await Future.wait([
-          for (final l in await _links(widget.hub!, widget.shops))
-            snapshotOf(l),
-        ]);
-    final now = DateTime.now();
-    var bills = <Map<String, dynamic>>[];
-    var contracts = <Map<String, dynamic>>[];
-    if (widget.hub != null) {
-      try {
-        bills = List<Map<String, dynamic>>.from(
-          await widget.hub!.from('billing').select(),
-        );
-      } catch (_) {}
-      try {
-        contracts = List<Map<String, dynamic>>.from(
-          await widget.hub!.from('contracts').select(),
-        );
-      } catch (_) {}
-    }
-    return [
-      ...billingAlerts(bills, {
-        for (final s in widget.shops) s.id: s.name,
-      }, now),
-      ...contractAlerts(contracts, {
-        for (final s in widget.shops) s.id: s.name,
-      }, now),
-      for (final s in snaps) ...alertsFor(s, now),
-    ]..sort((a, b) => a.level.index.compareTo(b.level.index));
-  }
-
-  Color _color(AlertLevel l) => switch (l) {
-    AlertLevel.danger => HubColors.danger,
-    AlertLevel.warning => HubColors.line,
-    AlertLevel.info => HubColors.sage,
-  };
-
-  String _levelAr(AlertLevel l) => switch (l) {
-    AlertLevel.danger => 'خطير',
-    AlertLevel.warning => 'انتباه',
-    AlertLevel.info => 'للعلم',
-  };
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<HubAlert>>(
-    future: _f,
-    builder: (context, snap) => _ToolFrame(
-      title: 'التنبيهات',
-      onRefresh: () async => setState(() => _f = _load()),
-      children: [
-        if (snap.hasError)
-          _empty('تعذّر التحميل، اسحب إلى الأسفل لإعادة المحاولة')
-        else if (!snap.hasData)
-          Center(child: CircularProgressIndicator())
-        else if (snap.data!.isEmpty)
-          _empty('كل شيء سليم، لا توجد تنبيهات ✓')
-        else
-          for (final a in snap.data!)
-            Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: Panel(
-                padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: _color(a.level),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            a.title,
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            '${a.shopName} · ${a.detail}',
-                            style: TextStyle(
-                              color: HubColors.label,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PillTag(_levelAr(a.level), color: _color(a.level)),
-                  ],
-                ),
-              ),
-            ),
-      ],
-    ),
-  );
-}
 
 // ---------------------------------------------------------------- versions
 
@@ -427,27 +313,29 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   bool _busy = false;
   String? _result;
 
-  /// 0 = all shops, 1 = pilot shops, 2+ = one shop (widget.shops[i - 2]).
-  int _scope = 0;
+  /// 'all', 'pilot', or the id of one shop.
+  String _scope = 'all';
+
+  /// How long the message stays, in minutes (null = until it is cleared).
+  int? _minutes;
 
   /// «إشعار للموبايل»: off = the change shows inside the apps only.
   bool _notify = false;
   List<Map<String, dynamic>> _templates = const [];
   List<HubShop> get _targets => [
     for (final s in widget.shops)
-      if (_scope == 0 ||
-          (_scope == 1 && s.pilot) ||
-          (_scope >= 2 && widget.shops[_scope - 2].id == s.id))
+      if (_scope == 'all' || (_scope == 'pilot' && s.pilot) || _scope == s.id)
         s,
   ];
+  bool get _one => _scope != 'all' && _scope != 'pilot';
 
   /// Who the buttons act on, for labels and confirmations.
-  String get _who => _scope >= 2
-      ? widget.shops[_scope - 2].name
-      : _scope == 1
+  String get _who => _one
+      ? _targets.firstOrNull?.name ?? ''
+      : _scope == 'pilot'
       ? 'محلات التجربة'
       : 'كل المحلات';
-  String get _forAll => _scope >= 2 ? '' : ' للكل';
+  String get _forAll => _one ? '' : ' للكل';
 
   @override
   void initState() {
@@ -475,13 +363,38 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
     if (blockedByReadOnly(context)) return;
     if (widget.hub == null) return;
     if (!await confirmDialog(context, title, body)) return;
+    final left = await _run(_targets, act, push);
+    if (left.isEmpty || !mounted) return;
+    // Their servers know no time limit yet: nothing went to them so far.
+    final done = _result;
+    if (!await confirmDialog(
+      context,
+      'الإرسال بلا مدة؟',
+      '${left.map((s) => s.name).join('، ')}: سيرفر المحل لا يدعم مدة الرسالة '
+          'بعد، فلم يصل إليه شيء. هل تُرسل الرسالة إليه بلا مدة، فتبقى حتى تمسحها؟',
+    )) {
+      return;
+    }
+    await _run(left, (l, id) => l.setOwnerMessage(id, _msg.text), push);
+    if (mounted) {
+      setState(() => _result = '$done\nبلا مدة: ${_result ?? ''}');
+    }
+  }
+
+  /// Runs [act] on [shops]; returns those whose server refused the time limit.
+  Future<List<HubShop>> _run(
+    List<HubShop> shops,
+    Future<void> Function(ShopLink l, String shopId) act,
+    (String, String)? push,
+  ) async {
+    final left = <HubShop>[];
     setState(() {
       _busy = true;
       _result = null;
     });
     var ok = 0, skipped = 0, phones = 0;
     final noDevices = <String>[];
-    for (final l in await _links(widget.hub!, _targets)) {
+    for (final l in await _links(widget.hub!, shops)) {
       try {
         if (!await l.restore()) {
           skipped++;
@@ -510,6 +423,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
             } catch (_) {}
           }
         }
+      } on MessageTimeUnsupported {
+        left.add(l.shop);
       } catch (_) {
         skipped++;
       }
@@ -520,9 +435,11 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
         _result =
             'نُفّذ على $ok محل${skipped > 0 ? '، ولم يُنفَّذ على $skipped (غير متصل)' : ''}'
             '${_notify && push != null ? ' · وصل إشعار لـ $phones جهاز' : ''}'
+            '${left.isEmpty ? '' : '\nلم تُرسل إلى ${left.map((s) => s.name).join('، ')}: سيرفر المحل لا يدعم مدة الرسالة بعد'}'
             '${noDevices.isEmpty ? '' : '\n${noDevices.join('، ')}: لا يوجد أي جهاز مفعّل للإشعارات'}';
       });
     }
+    return left;
   }
 
   Widget _section(String title, String note, List<Widget> actions) => Padding(
@@ -565,14 +482,14 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       ),
       Padding(
         padding: EdgeInsets.only(bottom: 14),
-        child: PillTabs(
-          labels: [
-            'كل المحلات',
-            'محلات التجربة فقط',
-            for (final s in widget.shops) s.name,
+        child: ShopChips(
+          shops: widget.shops,
+          lead: const [
+            ('all', 'كل المحلات'),
+            ('pilot', 'محلات التجربة فقط'),
           ],
-          index: _scope,
-          onTap: (i) => setState(() => _scope = i),
+          selected: _scope,
+          onPick: (id) => setState(() => _scope = id),
         ),
       ),
       Padding(
@@ -617,15 +534,22 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
             ),
           ),
         ),
-        SizedBox(height: 10),
+        SizedBox(height: 14),
+        MessageTimePicker(
+          minutes: _minutes,
+          enabled: !_busy,
+          onChanged: (v) => setState(() => _minutes = v),
+        ),
+        SizedBox(height: 14),
         _pair(
           FilledButton(
             onPressed: _busy
                 ? null
                 : () => _all(
                     'ابعت ل$_who؟',
-                    'ستصل الرسالة إلى $_who.',
-                    (l, id) => l.setOwnerMessage(id, _msg.text),
+                    'ستصل الرسالة إلى $_who${_minutes == null ? '' : '، وتظهر حتى ${untilAr(DateTime.now().add(Duration(minutes: _minutes!)), DateTime.now())}'}.',
+                    (l, id) =>
+                        l.setOwnerMessage(id, _msg.text, minutes: _minutes),
                     push: ('رسالة جديدة', _msg.text),
                   ),
             child: Text('ابعت$_forAll'),
@@ -670,7 +594,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
       _section('إقفال طوارئ', 'يوقف جميع المحلات مؤقتاً حتى تعيد تشغيلها.', [
         _pair(
           OutlinePill(
-            _scope >= 2 ? 'وقّف المحل' : 'وقّف الكل',
+            _one ? 'وقّف المحل' : 'وقّف الكل',
             danger: true,
             onPressed: _busy
                 ? null
@@ -690,7 +614,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
                     (l, id) => l.setPaused(id, false),
                     push: ('رجع التطبيق يشتغل', 'يمكنك متابعة عملك بشكل عادي'),
                   ),
-            child: Text(_scope >= 2 ? 'شغّل المحل' : 'شغّل الكل'),
+            child: Text(_one ? 'شغّل المحل' : 'شغّل الكل'),
           ),
         ),
       ]),

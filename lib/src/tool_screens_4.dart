@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'shop_devices.dart';
 import 'hub_prefs.dart';
 import 'shop_link.dart';
+import 'shop_lists.dart';
 import 'tool_screens_2.dart';
 import 'widgets.dart';
 
@@ -312,19 +313,34 @@ class _DevicesState extends State<DevicesScreen> {
             for (final s in snap.data!)
               if (s.requests.isNotEmpty)
                 DeviceRequestsCard(name: s.shop.name, requests: s.requests, busy: _busy, onDecide: (r, ok) => _decideRequest(s, r, ok)),
-            for (final s in snap.data!)
-              if (!(s.rules == null && s.plain.isEmpty && s.note == null && s.requests.isNotEmpty))
-              ShopDevicesCard(
-                name: s.shop.name,
-                note: s.note,
-                rules: s.rules,
-                plain: s.plain,
-                busy: _busy,
-                onRules: (r) => _rules(s, r),
-                onDecide: (d, ok) => _decide(s, d, ok),
-                onBlock: (d) => _toggle(s, d),
-                onDelete: (d) => _delete(s, d),
-              ),
+            () {
+              final cards = {
+                for (final s in snap.data!)
+                  if (!(s.rules == null &&
+                      s.plain.isEmpty &&
+                      s.note == null &&
+                      s.requests.isNotEmpty))
+                    s.shop.id: s,
+              };
+              return ShopGroups(
+                cards: true,
+                shops: [for (final s in cards.values) s.shop],
+                builder: (shop) {
+                  final s = cards[shop.id]!;
+                  return ShopDevicesCard(
+                    name: s.shop.name,
+                    note: s.note,
+                    rules: s.rules,
+                    plain: s.plain,
+                    busy: _busy,
+                    onRules: (r) => _rules(s, r),
+                    onDecide: (d, ok) => _decide(s, d, ok),
+                    onBlock: (d) => _toggle(s, d),
+                    onDelete: (d) => _delete(s, d),
+                  );
+                },
+              );
+            }(),
           ],
         );
       },

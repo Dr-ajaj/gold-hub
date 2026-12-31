@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'hub_prefs.dart';
 import 'shop_link.dart';
+import 'shop_lists.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -192,6 +193,85 @@ Future<bool> editPaymentDue(
   return true;
 }
 
+/// Bumps when a payment is deleted: the totals elsewhere read again.
+final paymentsChanged = ValueNotifier<int>(0);
+
+/// «حذف دفعة» (the admin's alone): asks, deletes the hub's `payments` row and
+/// writes it down with what it was. True when it is gone.
+Future<bool> deletePayment(
+  BuildContext context,
+  SupabaseClient? hub,
+  HubShop s,
+  Map<String, dynamic> p, {
+  bool invoice = false,
+}) async {
+  if (blockedByReadOnly(context)) return false;
+  void say(String t) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+    }
+  }
+
+  final note = '${p['period_note'] ?? ''}'.trim();
+  final ok = await confirmDialog(
+    context,
+    invoice ? 'حذف الفاتورة؟' : 'حذف الدفعة؟',
+    '${s.name}: ${p['amount']} ${p['currency'] ?? 'USD'} بتاريخ ${dayOf(p['paid_on'])}'
+        '${note.isEmpty ? '' : ' ($note)'}.\n\n'
+        'الدفعة وفاتورتها سطر واحد: تُحذفان معاً من السجل ومن المجاميع، ولا يمكن '
+        'التراجع. موعد الدفعة القادمة وترخيص المحل لا يتغيّران.',
+  );
+  if (!ok || !context.mounted) return false;
+  if (hub == null) {
+    say('هذه معاينة، لا يوجد خادم');
+    return false;
+  }
+  try {
+    final gone = await hub
+        .from('payments')
+        .delete()
+        .eq('id', p['id'] as Object)
+        .select('id');
+    if (gone.isEmpty) {
+      say('لم تُحذف: السطر غير موجود أو لا تملك الصلاحية');
+      return false;
+    }
+  } catch (e) {
+    say('تعذّر الحذف: $e');
+    return false;
+  }
+  try {
+    await hub.from('audit_log').insert({
+      'action': 'payment_delete',
+      'shop_id': s.id,
+      'detail': {
+        'id': p['id'],
+        'amount': p['amount'],
+        'currency': p['currency'],
+        'paid_on': p['paid_on'],
+        'note': note,
+      },
+    });
+  } catch (_) {}
+  paymentsChanged.value++;
+  say('حُذفت');
+  return true;
+}
+
+/// The small × of a payment.
+Widget deletePaymentButton(Object? id, VoidCallback onTap) => Tooltip(
+  message: 'حذف',
+  child: InkWell(
+    key: ValueKey('deletePayment_$id'),
+    customBorder: const CircleBorder(),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(7),
+      child: Icon(Icons.delete_outline, size: 18, color: HubColors.danger),
+    ),
+  ),
+);
+
 // ---------------------------------------------------------------- payments
 
 class PaymentsScreen extends StatefulWidget {
@@ -219,7 +299,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           .from('payments')
           .select()
           .order('paid_on', ascending: false)
-          .limit(200),
+          .limit(1000),
     );
     return (b, p);
   }
@@ -250,111 +330,170 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       final (bills, pays) = snap.data!;
       final today = DateTime.now();
       return ToolFrame2('الدفعات والتذكير', [
-        for (final s in widget.shops)
-          ...() {
-            final bill = bills.where((b) => b['shop_id'] == s.id).firstOrNull;
-            final due = DateTime.tryParse('${bill?['next_due']}');
-            final days = due == null
-                ? null
-                : due
-                      .difference(DateTime(today.year, today.month, today.day))
-                      .inDays;
-            final mine = pays
-                .where((p) => p['shop_id'] == s.id)
-                .take(5)
-                .toList();
-            return [
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          s.name,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Spacer(),
-                        if (days != null)
-                          PillTag(
-                            days < 0
-                                ? 'متأخر ${-days} يوم'
-                                : days == 0
-                                ? 'مستحق اليوم'
-                                : 'باقي $days يوم',
-                            color: days <= 0
-                                ? HubColors.danger
-                                : days <= 7
-                                ? HubColors.line
-                                : HubColors.sage,
-                          ),
-                      ],
-                    ),
-                    SizedBox(height: 4),
-                    muted(
-                      due == null
-                          ? 'لا يوجد موعد دفعة محدد'
-                          : 'الدفعة الجاية: ${dayOf(bill?['next_due'])} · ${bill?['amount'] ?? '—'} ${bill?['currency'] ?? ''}',
-                    ),
-                    SizedBox(height: 10),
-                    for (final p in mine)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline,
-                              size: 18,
-                              color: HubColors.sage,
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${p['amount']} ${p['currency']}${(p['period_note'] ?? '').toString().isEmpty ? '' : ' · ${p['period_note']}'}',
-                              ),
-                            ),
-                            muted(dayOf(p['paid_on'])),
-                          ],
-                        ),
-                      ),
-                    if (mine.isEmpty) muted('لا توجد دفعات مسجّلة بعد'),
-                    if (HubPrefs.can('money.pay')) SizedBox(height: 12),
-                    if (HubPrefs.can('money.pay'))
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: FilledButton(
-                              onPressed: () => _addPayment(s, bill),
-                              child: Text('سجّل دفعة'),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: OutlinePill(
-                              'موعد الدفعة',
-                              onPressed: () => _editDue(s, bill),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 14),
-            ];
-          }(),
+        ShopGroups(
+          shops: widget.shops,
+          cards: true,
+          builder: (s) => _card(
+            s,
+            bills.where((b) => b['shop_id'] == s.id).firstOrNull,
+            [
+              for (final p in pays)
+                if (p['shop_id'] == s.id) p,
+            ],
+            DateTime(today.year, today.month, today.day),
+          ),
+        ),
       ]);
     },
   );
+
+  /// With many shops each card is one line until it is pressed.
+  bool get _short => widget.shops.length > 4;
+  final _open = <String>{}, _allOf = <String>{};
+
+  Future<void> _delete(HubShop s, Map<String, dynamic> p) async {
+    if (await deletePayment(context, widget.hub, s, p) && mounted) {
+      setState(() => _f = _load());
+    }
+  }
+
+  Widget _card(
+    HubShop s,
+    Map<String, dynamic>? bill,
+    List<Map<String, dynamic>> pays,
+    DateTime today,
+  ) {
+    final due = DateTime.tryParse('${bill?['next_due']}');
+    final days = due?.difference(today).inDays;
+    final open = !_short || _open.contains(s.id);
+    final mine = _allOf.contains(s.id) ? pays : pays.take(5).toList();
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                s.name,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (days != null)
+              PillTag(
+                days < 0
+                    ? 'متأخر ${-days} يوم'
+                    : days == 0
+                    ? 'مستحق اليوم'
+                    : 'باقي $days يوم',
+                color: days <= 0
+                    ? HubColors.danger
+                    : days <= 7
+                    ? HubColors.line
+                    : HubColors.sage,
+              ),
+            if (_short) ...[
+              SizedBox(width: 8),
+              Icon(
+                open ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: HubColors.label,
+              ),
+            ],
+          ],
+        ),
+        SizedBox(height: 4),
+        muted(
+          due == null
+              ? 'لا يوجد موعد دفعة محدد'
+              : 'الدفعة الجاية: ${dayOf(bill?['next_due'])} · ${bill?['amount'] ?? '—'} ${bill?['currency'] ?? ''}',
+        ),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: 14),
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_short)
+              InkWell(
+                key: ValueKey('payCard_${s.id}'),
+                onTap: () => setState(
+                  () => open ? _open.remove(s.id) : _open.add(s.id),
+                ),
+                child: head,
+              )
+            else
+              head,
+            if (open) ...[
+              SizedBox(height: 10),
+              for (final p in mine)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: HubColors.sage,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${p['amount']} ${p['currency']}${(p['period_note'] ?? '').toString().isEmpty ? '' : ' · ${p['period_note']}'}',
+                        ),
+                      ),
+                      muted(dayOf(p['paid_on'])),
+                      if (HubPrefs.admin) ...[
+                        SizedBox(width: 4),
+                        deletePaymentButton(p['id'], () => _delete(s, p)),
+                      ],
+                    ],
+                  ),
+                ),
+              if (pays.isEmpty) muted('لا توجد دفعات مسجّلة بعد'),
+              if (pays.length > 5)
+                ShowAllRow(
+                  open: _allOf.contains(s.id),
+                  count: pays.length,
+                  onTap: () => setState(
+                    () => _allOf.contains(s.id)
+                        ? _allOf.remove(s.id)
+                        : _allOf.add(s.id),
+                  ),
+                ),
+              if (HubPrefs.can('money.pay')) ...[
+                SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 50,
+                        child: FilledButton(
+                          onPressed: () => _addPayment(s, bill),
+                          child: Text('سجّل دفعة'),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 50,
+                        child: OutlinePill(
+                          'موعد الدفعة',
+                          onPressed: () => _editDue(s, bill),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- notes
@@ -408,11 +547,11 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) => ToolFrame2('ملاحظات وتواصل', [
-    PillTabs(
-      labels: [for (final s in widget.shops) s.name],
-      index: _i,
-      onTap: (i) => setState(() {
-        _i = i;
+    ShopChips(
+      shops: widget.shops,
+      selected: _shop?.id ?? '',
+      onPick: (id) => setState(() {
+        _i = widget.shops.indexWhere((s) => s.id == id);
         _f = _load();
       }),
     ),
@@ -590,6 +729,10 @@ String auditActionAr(Object? a) => switch (a) {
   'activity_clear' => 'حذف من سجل المحل',
   'set_block' => 'حظر موظف',
   'payment' => 'دفعة',
+  'payment_delete' => 'حذف دفعة',
+  'set_karats' => 'عيارات المحل',
+  'set_auto_clean' => 'التنظيف التلقائي',
+  'move_country' => 'نقل المحل إلى قسم آخر',
   'support_reply' => 'رد على رسالة دعم',
   'support_accept' => 'قبول طلب محادثة',
   'support_open' => 'فتح جلسة دعم',
@@ -635,10 +778,13 @@ class _AuditScreenState extends State<AuditScreen> {
           if (_i == 0 || r['shop_id'] == widget.shops[_i - 1].id) r,
       ];
       return ToolFrame2('السجل والتصدير', [
-        PillTabs(
-          labels: ['الكل', for (final s in widget.shops) s.name],
-          index: _i,
-          onTap: (i) => setState(() => _i = i),
+        ShopChips(
+          shops: widget.shops,
+          lead: const [('', 'الكل')],
+          selected: _i == 0 ? '' : widget.shops[_i - 1].id,
+          onPick: (id) => setState(
+            () => _i = widget.shops.indexWhere((s) => s.id == id) + 1,
+          ),
         ),
         SizedBox(height: 12),
         SizedBox(

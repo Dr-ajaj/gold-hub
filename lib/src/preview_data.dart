@@ -17,6 +17,7 @@ final previewLicense = <String, dynamic>{
   'members_used': 3,
   'note': 'اشتراك سنوي',
   'owner_message': '',
+  'created_at': '2026-11-02T09:00:00Z',
   'lock_grace_until': null,
   'active_theme': null,
 };
@@ -783,6 +784,26 @@ List<ShopDevicesData> previewDevices() => [
     ),
   ),
   ShopDevicesData(
+    HubShop('sample_long', 'محل بأجهزة كثيرة', 'SA', '', ''),
+    shopId: 'u3',
+    rules: const DeviceRules(),
+    plain: [
+      for (var i = 0; i < 14; i++)
+        {
+          'device_id': 'b$i',
+          'label': '',
+          'platform': const ['web', 'ios', 'android', 'windows'][i % 4],
+          'email': const [
+            'owner@example.com',
+            'staff1@example.com',
+            'staff2@example.com',
+          ][i % 3],
+          'last_seen': _ago(Duration(days: 1 + i)),
+          'blocked': false,
+        },
+    ],
+  ),
+  ShopDevicesData(
     _pvDar,
     shopId: 'u1',
     rules: const DeviceRules(),
@@ -1054,6 +1075,7 @@ List<Map<String, dynamic>> previewActivity() => [
 
 /// Sample «بيانات المحل».
 const previewShopData = <String, dynamic>{
+  'created_at': '2026-12-09T17:33:23Z',
   'email': 'shop@example.com',
   'cr_number': '1010000000',
   'vat_number': '300000000000003',
@@ -1089,3 +1111,21 @@ Map<String, List<Map<String, dynamic>>> previewMesh(DateTime now) {
     ],
   };
 }
+
+/// «إشعارات الموبايل»: (shops, the linked ones, last sends).
+(List<HubShop>, Set<String>, List<Map<String, dynamic>>) previewPush(
+  List<HubShop> shops,
+) => (
+  shops,
+  {for (final s in shops.skip(1)) s.id},
+  [
+    {
+      'direction': 'to_shop',
+      'shop_id': shops.firstOrNull?.id,
+      'sent': 3,
+      'failed': 19,
+      'error': 'UNREGISTERED×17, SENDER_ID_MISMATCH×2',
+    },
+    {'direction': 'to_developer', 'shop_id': shops.lastOrNull?.id, 'sent': 2, 'failed': 0},
+  ],
+);

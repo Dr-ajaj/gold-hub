@@ -8,8 +8,23 @@ import 'shop_link.dart';
 enum AlertLevel { danger, warning, info }
 
 class HubAlert {
-  const HubAlert(this.shopName, this.level, this.title, this.detail);
+  const HubAlert(
+    this.shopName,
+    this.level,
+    this.title,
+    this.detail, {
+    this.mark = '',
+  });
   final String shopName;
+
+  /// What this alert is about (a due date, a build, the last contact): the
+  /// same problem keeps it, the next one brings a new mark. So «حذف» hides
+  /// this one only. '' = nothing to tell two of them apart.
+  final String mark;
+
+  /// The alert's name in `alert_store.dart`; the counting text («باقي 3
+  /// يوم») is not part of it.
+  String get id => '$shopName|$title|$mark';
   final AlertLevel level;
   final String title;
   final String detail;
@@ -47,11 +62,15 @@ DateTime? _date(Object? v) => DateTime.tryParse('${v ?? ''}');
 int _int(Object? v) =>
     v is num ? v.toInt() : int.tryParse('${v ?? ''}'.trim()) ?? 0;
 
+String _day(DateTime d) => d.toIso8601String().split('T').first;
+String _latest(List<Object?> v) =>
+    ([for (final x in v) '${x ?? ''}']..sort()).last;
+
 /// Pure: the alerts of one shop at [now], most serious first.
 List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
   final out = <HubAlert>[];
-  void add(AlertLevel l, String t, String d) =>
-      out.add(HubAlert(s.shopName, l, t, d));
+  void add(AlertLevel l, String t, String d, [Object? mark]) =>
+      out.add(HubAlert(s.shopName, l, t, d, mark: '${mark ?? ''}'));
 
   if (!s.connected) {
     add(
@@ -73,12 +92,18 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
             .difference(DateTime(now.year, now.month, now.day))
             .inDays;
         if (days < 0) {
-          add(AlertLevel.danger, 'انتهى الترخيص', 'انتهى منذ ${-days} يوم.');
+          add(
+            AlertLevel.danger,
+            'انتهى الترخيص',
+            'انتهى منذ ${-days} يوم.',
+            _day(until),
+          );
         } else if (days <= 14) {
           add(
             AlertLevel.warning,
             'الترخيص يقترب من الانتهاء',
             'المتبقي $days يوم.',
+            _day(until),
           );
         }
       }
@@ -96,7 +121,12 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
     final last = seen.reduce((a, b) => a.isAfter(b) ? a : b);
     final days = now.difference(last).inDays;
     if (days >= 3) {
-      add(AlertLevel.warning, 'المحل ما اتصل', 'آخر اتصال من $days أيام.');
+      add(
+        AlertLevel.warning,
+        'المحل ما اتصل',
+        'آخر اتصال من $days أيام.',
+        last.toIso8601String(),
+      );
     }
   }
 
@@ -105,7 +135,12 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
         .where((p) => _int(p['build']) > 0 && _int(p['build']) < s.latestBuild)
         .length;
     if (old > 0) {
-      add(AlertLevel.info, 'نسخة قديمة', '$old جهاز ما زال على إصدار أقدم.');
+      add(
+        AlertLevel.info,
+        'نسخة قديمة',
+        '$old جهاز ما زال على إصدار أقدم.',
+        s.latestBuild,
+      );
     }
   }
 
@@ -114,28 +149,37 @@ List<HubAlert> alertsFor(ShopSnapshot s, DateTime now) {
       AlertLevel.info,
       'تسجيلات جديدة',
       '${s.pending.length} بانتظار الموافقة.',
+      _latest([for (final p in s.pending) p['created_at'] ?? p['email']]),
     );
   }
 
-  final refused = s.authEvents.where((e) {
-    final at = _date(e['at']);
-    return e['outcome'] != 'success' &&
-        at != null &&
-        now.difference(at).inHours < 24;
-  }).length;
+  final refusedAt = [
+    for (final e in s.authEvents)
+      if (_date(e['at']) case final at?
+          when e['outcome'] != 'success' && now.difference(at).inHours < 24)
+        at,
+  ];
+  final refused = refusedAt.length;
   if (refused >= 5) {
     add(
       AlertLevel.warning,
       'محاولات دخول مرفوضة كثيرة',
       '$refused محاولة بآخر 24 ساعة.',
+      _day(refusedAt.reduce((a, b) => a.isAfter(b) ? a : b)),
     );
   }
 
-  if (s.priceHealth.any((h) => h['alert'] == true)) {
+  final stopped = s.priceHealth.where((h) => h['alert'] == true).firstOrNull;
+  if (stopped != null) {
     add(
       AlertLevel.warning,
       'جلب الأسعار متوقف',
       'لم تُجلب أسعار ناجحة منذ أكثر من ساعة.',
+      // The older of the two: the one that stopped.
+      ([
+        for (final k in const ['last_ok_gold_at', 'last_ok_fx_at'])
+          '${stopped[k] ?? ''}',
+      ]..sort()).first,
     );
   }
 
@@ -215,6 +259,7 @@ List<HubAlert> billingAlerts(
                 : d == 0
                 ? 'مستحقة اليوم.'
                 : 'باقي $d يوم.',
+            mark: _day(due),
           ),
   ];
 }

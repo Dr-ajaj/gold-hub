@@ -67,6 +67,36 @@ String deviceLabel(Map<String, dynamic> d) {
   };
 }
 
+/// Pure: the devices to show at once (every waiting one, then the
+/// [newest] last seen) and the others by account, the longest list first. A
+/// list only a little longer than that is shown whole.
+({
+  List<Map<String, dynamic>> shown,
+  Map<String, List<Map<String, dynamic>>> rest,
+})
+foldDevices(List<Map<String, dynamic>> all, {int newest = 3}) {
+  final waiting = [for (final d in all) if (d['status'] == 'pending') d];
+  final others = [for (final d in all) if (d['status'] != 'pending') d];
+  if (others.length <= newest + 2) return (shown: all, rest: const {});
+  final idx = {for (final (i, d) in others.indexed) d: i};
+  others.sort((a, b) {
+    final c = '${b['last_seen'] ?? ''}'.compareTo('${a['last_seen'] ?? ''}');
+    return c != 0 ? c : idx[a]!.compareTo(idx[b]!);
+  });
+  final by = <String, List<Map<String, dynamic>>>{};
+  for (final d in others.skip(newest)) {
+    final e = '${d['email'] ?? ''}'.trim();
+    by.putIfAbsent(e.isEmpty ? 'بلا حساب' : e, () => []).add(d);
+  }
+  return (
+    shown: [...waiting, ...others.take(newest)],
+    rest: Map.fromEntries(
+      by.entries.toList()
+        ..sort((a, b) => b.value.length.compareTo(a.value.length)),
+    ),
+  );
+}
+
 String deviceLimitText(int? n) => n == null ? 'بلا حد' : '$n';
 
 /// One shop's block: the switch, the limits and its devices.
@@ -144,11 +174,57 @@ class ShopDevicesCard extends StatelessWidget {
           _limit(context, 'أجهزة المالك', r.owner, (v) => r.copyWith(owner: v)),
           _limit(context, 'أجهزة الموظف', r.staff, (v) => r.copyWith(staff: v)),
           ],
-          for (final d in r.devices) _known(d),
+          ..._folded(r.devices, _known),
         ] else
-          for (final d in plain) _seen(d),
+          ..._folded(plain, _seen),
       ],
     );
+  }
+
+  /// A long list folds (2026-12-31): what waits on a decision and the newest
+  /// devices stay in view, the rest open by account with their number.
+  List<Widget> _folded(
+    List<Map<String, dynamic>> all,
+    Widget Function(Map<String, dynamic> d) row,
+  ) {
+    final (:shown, :rest) = foldDevices(all);
+    if (rest.isEmpty) return [for (final d in shown) row(d)];
+    final count = rest.values.fold(0, (n, l) => n + l.length);
+    return [
+      for (final d in shown) row(d),
+      Fold(
+        key: ValueKey('moreDevices_$name'),
+        title: 'باقي الأجهزة حسب الحساب',
+        note: '$count',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, MapEntry(key: email, value: list))
+                in rest.entries.indexed)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: HubColors.bg,
+                  border: i == 0
+                      ? null
+                      : Border(top: BorderSide(color: HubColors.edge)),
+                ),
+                child: Fold(
+                  key: ValueKey('account_${name}_$email'),
+                  title: email,
+                  note: '${list.length}',
+                  child: ColoredBox(
+                    color: HubColors.card,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [for (final d in list) row(d)],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget _limit(

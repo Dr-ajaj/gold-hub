@@ -154,7 +154,12 @@ String planNumber(num? v) {
   return s.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 }
 
-String currencyAr(String c) => c == 'SAR' ? 'ر.س' : c;
+String currencyAr(String c) => switch (c) {
+  'SAR' => 'ر.س',
+  'SYP' => 'ل.س',
+  'USD' => r'$',
+  _ => c,
+};
 
 String limitText(String key, int? n) => switch ((key, n)) {
   ('karats', null) => 'الجميع',
@@ -184,8 +189,13 @@ class Plan {
     this.life,
     this.limits = const {},
     this.features = const {},
+    this.market,
   });
   final String id, name, desc, currency;
+
+  /// Whose shops choose it: 'SA' or 'SY' (hub v026). Null = the hub's server
+  /// does not know markets yet, so every shop sees it, as before.
+  final String? market;
   final double? monthBase, month, lifeBase, life;
   final Map<String, int> limits;
   final Set<String> features;
@@ -201,8 +211,27 @@ class Plan {
     life: _num(r['life_price']),
     limits: _limits(r['limits']),
     features: {...?(r['features'] as List?)?.cast<String>()},
+    market: r['market'] as String?,
   );
+
+  /// Pure: is it for shops of [country]?
+  bool fits(String country) => market == null || market == planMarket(country);
 }
+
+/// The market of a shop: Syria's packages for Syria, the Saudi ones otherwise.
+String planMarket(String country) => country == 'SY' ? 'SY' : 'SA';
+
+/// Pure: the packages a shop of [country] chooses from.
+List<Plan> plansFor(List<Plan> plans, String country) => [
+  for (final p in plans)
+    if (p.fits(country)) p,
+];
+
+/// «باقات السوق …», in the order of the page.
+const planMarkets = [
+  ('SA', 'باقات السوق السعودي'),
+  ('SY', 'باقات السوق السوري'),
+];
 
 /// The package of one shop: the catalog's values, or its own when [custom].
 class ShopPlan {
@@ -380,7 +409,7 @@ class PlanStore {
   final SupabaseClient? db;
 
   Future<List<Plan>> load() async {
-    if (db == null) return previewPlans;
+    if (db == null) return [...previewPlans, ...previewSyrianPlans];
     final r = await db!
         .from('plans')
         .select()
@@ -401,10 +430,27 @@ class PlanStore {
     await _log('edit_plan', {'plan': id, 'fields': values.keys.toList()});
   }
 
-  Future<void> add(String name) async {
+  /// False: the hub's server is older than v026 (no markets).
+  Future<bool> hasMarkets() async {
+    if (db == null) return true;
+    try {
+      await db!.from('plans').select('market').limit(1);
+      return true;
+    } on PostgrestException catch (e) {
+      if (e.code == '42703') return false;
+      rethrow;
+    }
+  }
+
+  /// [market] null: a server without markets.
+  Future<void> add(String name, [String? market]) async {
     if (db == null) return;
-    await db!.from('plans').insert({'name': name});
-    await _log('add_plan', {'name': name});
+    await db!.from('plans').insert({
+      'name': name,
+      'market': ?market,
+      if (market == 'SY') 'currency': 'USD',
+    });
+    await _log('add_plan', {'name': name, 'market': ?market});
   }
 
   Future<void> remove(Plan p) async {
@@ -447,6 +493,7 @@ final previewPlans = () {
         if (l[i] != null) planLimits[i].$1: l[i]!,
     },
     features: upTo(n),
+    market: 'SA',
   );
   return [
     p(
@@ -483,6 +530,25 @@ final previewPlans = () {
     ),
   ];
 }();
+
+/// Two sample Syrian packages (previews and tests only; not real prices).
+final previewSyrianPlans = [
+  for (final (i, id, name, month, life) in [
+    (0, 'sy_basic', 'الأساسية', 15.0, 500.0),
+    (1, 'sy_pro', 'الاحترافية', 25.0, 900.0),
+  ])
+    Plan(
+      id: id,
+      name: name,
+      desc: 'مثال للمعاينة',
+      currency: 'USD',
+      market: 'SY',
+      month: month,
+      life: life,
+      limits: previewPlans[i].limits,
+      features: previewPlans[i].features,
+    ),
+];
 
 // ------------------------------------------------------------------ widgets
 
@@ -552,7 +618,7 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   late final _store = PlanStore(widget.hub);
   List<Plan>? _plans;
-  bool _failed = false;
+  bool _failed = false, _markets = true;
 
   @override
   void initState() {
@@ -563,9 +629,13 @@ class _PlansScreenState extends State<PlansScreen> {
   Future<void> _load() async {
     try {
       final p = await _store.load();
+      final m = p.isEmpty
+          ? await _store.hasMarkets()
+          : p.any((x) => x.market != null);
       if (mounted)
         setState(() {
           _plans = p;
+          _markets = m;
           _failed = false;
         });
     } catch (_) {
@@ -573,12 +643,16 @@ class _PlansScreenState extends State<PlansScreen> {
     }
   }
 
-  Future<void> _add() async {
+  Future<void> _add(String market) async {
     if (blockedByReadOnly(context)) return;
-    final v = await askForm(context, 'باقة جديدة', ['الاسم']);
+    final v = await askForm(
+      context,
+      market == 'SY' ? 'باقة جديدة للسوق السوري' : 'باقة جديدة',
+      ['الاسم'],
+    );
     if (v == null || v[0].isEmpty) return;
     try {
-      await _store.add(v[0]);
+      await _store.add(v[0], _markets ? market : null);
       await _load();
     } catch (e) {
       if (mounted) _say(context, 'تعذّر: $e');
@@ -592,40 +666,89 @@ class _PlansScreenState extends State<PlansScreen> {
     else if (_plans == null)
       Center(child: CircularProgressIndicator())
     else
-      Sec(
-        title: 'باقات السوق السعودي',
-        end: ActText('+ باقة', key: ValueKey('addPlan'), onTap: _add),
-        children: [
-          for (final p in _plans!)
-            DRow(
-              key: ValueKey('plan_${p.id}'),
-              title: p.name,
-              sub: p.desc.isEmpty ? null : p.desc,
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PlanEditScreen(hub: widget.hub, plan: p),
-                  ),
-                );
-                _load();
-              },
-              end: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+      LayoutBuilder(
+        builder: (context, box) {
+          final cards = [for (final (m, title) in planMarkets) _market(m, title)];
+          // Side by side on a tablet, one under the other on a phone.
+          return box.maxWidth < 760
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: cards,
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _value(
-                      '${planNumber(p.month)} ${currencyAr(p.currency)} شهرياً',
-                    ),
-                    EndNote(
-                      '${planNumber(p.life)} ${currencyAr(p.currency)} دائم',
-                    ),
+                    Expanded(child: cards[0]),
+                    SizedBox(width: 14),
+                    Expanded(child: cards[1]),
                   ],
-                ),
-              ],
-            ),
-        ],
+                );
+        },
       ),
   ]);
+
+  Widget _market(String market, String title) {
+    // Without the server file every package is a Saudi one, as before.
+    final ready = _markets || market == 'SA';
+    final list = [
+      for (final p in _plans!)
+        if ((p.market ?? 'SA') == market) p,
+    ];
+    return Sec(
+      key: ValueKey('plans_$market'),
+      title: title,
+      end: !ready
+          ? null
+          : ActText(
+              '+ باقة',
+              key: ValueKey(market == 'SA' ? 'addPlan' : 'addPlan_$market'),
+              onTap: () => _add(market),
+            ),
+      children: [
+        if (!ready)
+          DRow(
+            title: 'هذا القسم يحتاج إلى ملف السيرفر',
+            sub: 'طبّق ملف v026 على سيرفر القاعدة، ثم أضف باقات السوق السوري هنا. '
+                'حتى ذلك الحين تبقى الباقات كما هي لكل المحلات.',
+          )
+        else if (list.isEmpty)
+          DRow(
+            title: 'لا توجد باقات بعد',
+            titleStyle: mutedStyle.copyWith(fontSize: 13),
+            sub: market == 'SY'
+                ? 'أضف باقة لتظهر في صفحات محلات سوريا (بالدولار، ويمكن تغيير العملة)'
+                : null,
+          ),
+        for (final p in list)
+          DRow(
+            key: ValueKey('plan_${p.id}'),
+            title: p.name,
+            sub: p.desc.isEmpty ? null : p.desc,
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlanEditScreen(hub: widget.hub, plan: p),
+                ),
+              );
+              _load();
+            },
+            end: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _value(
+                    '${planNumber(p.month)} ${currencyAr(p.currency)} شهرياً',
+                  ),
+                  EndNote(
+                    '${planNumber(p.life)} ${currencyAr(p.currency)} دائم',
+                  ),
+                ],
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 /// One package: every value opens its own small form.
@@ -683,6 +806,18 @@ class _PlanEditScreenState extends State<PlanEditScreen> {
     await _save({column: n});
   }
 
+  /// Syrian packages only: dollars or pounds. The numbers stay as written.
+  Future<void> _currency() async {
+    final c = await pickSheet(
+      context,
+      title: 'عملة الباقة',
+      sub: 'تتغيّر العملة فقط، والأرقام تبقى كما هي',
+      options: const [('USD', 'دولار أمريكي', r'$'), ('SYP', 'ليرة سورية', 'ل.س')],
+    );
+    if (c == null || c == _p.currency || !mounted) return;
+    await _save({'currency': c});
+  }
+
   Future<void> _limit(String key, String title) async {
     final r = await askLimit(
       context,
@@ -737,6 +872,13 @@ class _PlanEditScreenState extends State<PlanEditScreen> {
       Sec(
         title: 'السعر (${currencyAr(_p.currency)})',
         children: [
+          if (_p.market == 'SY')
+            editRow(
+              'planCurrency',
+              'العملة',
+              _p.currency == 'SYP' ? 'ليرة سورية' : 'دولار أمريكي',
+              on(_currency),
+            ),
           for (final (col, title, v) in [
             ('month_base', 'شهري: السعر الأساسي', _p.monthBase),
             ('month_price', 'شهري: بعد الخصم', _p.month),
@@ -832,9 +974,15 @@ class ShopPlanCard extends StatelessWidget {
     required this.onPrice,
     required this.onLimit,
     this.serverPlan,
+    this.country = '',
   });
+
+  /// The packages of this shop's market.
   final List<Plan> plans;
   final ShopPlan? current;
+
+  /// The shop's country: a package of the other market is pointed out.
+  final String country;
   final bool busy;
 
   /// Name of the older plan on the shop's server, shown without a package.
@@ -882,6 +1030,21 @@ class ShopPlanCard extends StatelessWidget {
             : ActText('تجربة', key: ValueKey('planTrial'), onTap: on(onTrial!)),
       ),
       children: [
+        if (plans.isEmpty)
+          DRow(
+            key: ValueKey('noMarketPlans'),
+            title: 'لا توجد باقات لهذا السوق بعد',
+            sub: 'أضفها من الإعدادات ← الباقات ← '
+                '${planMarkets.firstWhere((m) => m.$1 == planMarket(country)).$2}',
+          ),
+        if (c != null && !c.plan.fits(country))
+          DRow(
+            key: ValueKey('otherMarket'),
+            title: 'الباقة الحالية (${c.plan.name}) من السوق الآخر',
+            titleStyle: TextStyle(fontSize: 13.5, color: HubColors.warn),
+            sub: 'اختر باقة من باقات سوق هذا المحل',
+          ),
+        if (plans.isNotEmpty)
         Padding(
           padding: EdgeInsets.all(10),
           child: SegBar(
@@ -985,8 +1148,12 @@ class ShopDataCard extends StatelessWidget {
     required this.onOpenMap,
     this.country,
     this.onMoveCountry,
+    this.dates = const [],
   });
   final Map<String, dynamic> data;
+
+  /// (title, day) read only: when the shop was made and when it joined.
+  final List<(String, DateTime)> dates;
 
   /// The shop's section in «المحلات» (`shops.country`); null hides the row.
   final String? country;
@@ -1061,6 +1228,12 @@ class ShopDataCard extends StatelessWidget {
           onTap: onEdit == null
               ? null
               : () => onEdit!('shop_info', 'معلومات إضافية'),
+        ),
+      for (final (i, (title, day)) in dates.indexed)
+        DRow(
+          key: ValueKey('shopDate_$i'),
+          title: title,
+          end: [_value(dmy(day.toLocal().toIso8601String()))],
         ),
     ],
   );

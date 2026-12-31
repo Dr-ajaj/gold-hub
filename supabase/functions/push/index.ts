@@ -88,7 +88,23 @@ async function accessToken(): Promise<string> {
   return _tok.v;
 }
 
-/** Sends to each token; returns counts and the tokens FCM says are gone.
+/** FCM's own word for a refusal: UNREGISTERED, SENDER_ID_MISMATCH, … */
+function fcmCode(status: number, body: string): string {
+  try {
+    const e = JSON.parse(body).error ?? {};
+    const d = (e.details ?? []).find((x: Record<string, unknown>) => typeof x.errorCode === "string");
+    return String(d?.errorCode ?? e.status ?? `HTTP_${status}`).slice(0, 40);
+  } catch {
+    return `HTTP_${status}`;
+  }
+}
+/** «UNREGISTERED×19, TIMEOUT×1» for push_log.error; null = nothing failed. */
+const summary = (codes: Record<string, number>): string | null =>
+  Object.entries(codes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}×${n}`).join(", ").slice(0, 200) || null;
+
+/** Sends to each token; returns counts, the tokens that will never work again
+ *  (the app is gone from that phone, or the token belongs to another Firebase
+ *  project) and how many failed for each reason.
  *  [data] goes with the ring (strings only), so a tap opens the right place
  *  in the hub (2026-12-30: open / shop / shop_uuid / member). */
 async function send(tokens: string[], title: string, body: string, link?: string, data?: Record<string, string>) {
@@ -96,6 +112,8 @@ async function send(tokens: string[], title: string, body: string, link?: string
   const pid = sa().project_id;
   let sent = 0, failed = 0;
   const dead: string[] = [];
+  const codes: Record<string, number> = {};
+  const fail = (code: string) => { failed++; codes[code] = (codes[code] ?? 0) + 1; };
   await Promise.all([...new Set(tokens)].slice(0, 500).map(async (token) => {
     // One phone that does not answer in time counts as failed; the rest go on.
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${pid}/messages:send`, {
@@ -110,15 +128,15 @@ async function send(tokens: string[], title: string, body: string, link?: string
         android: { priority: "high" },
       } }),
     }).catch(() => null);
-    if (!r) failed++;
+    if (!r) fail("TIMEOUT");
     else if (r.ok) sent++;
     else {
-      failed++;
-      const e = await r.text();
-      if (r.status === 404 || e.includes("UNREGISTERED")) dead.push(token);
+      const code = fcmCode(r.status, await r.text().catch(() => ""));
+      fail(code);
+      if (r.status === 404 || code === "UNREGISTERED" || code === "SENDER_ID_MISMATCH") dead.push(token);
     }
   }));
-  return { sent, failed, dead };
+  return { sent, failed, dead, codes };
 }
 
 Deno.serve(async (req) => {
@@ -138,8 +156,8 @@ Deno.serve(async (req) => {
       const tokens = (await targets("hub", null)).map((r) => r.token);
       const r = await send(tokens, clip(b.title, 80) || "عطل جديد", clip(b.text, 180));
       if (r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
-      await sql`insert into public.push_log (shop_id, direction, sent, failed)
-        values (${clip(b.shop, 64) || null}, ${"crash_push"}, ${r.sent}, ${r.failed})`;
+      await sql`insert into public.push_log (shop_id, direction, sent, failed, error)
+        values (${clip(b.shop, 64) || null}, ${"crash_push"}, ${r.sent}, ${r.failed}, ${summary(r.codes)})`;
       return json({ sent: r.sent, failed: r.failed });
     }
 
@@ -172,11 +190,14 @@ Deno.serve(async (req) => {
       if (staff.length) {
         const s = await send(staff, title, b.kind === "device" ? "ينتظر الموافقة" : "وصلت رسالة جديدة", undefined, data);
         r.sent += s.sent, r.failed += s.failed, r.dead.push(...s.dead);
+        for (const [c, n] of Object.entries(s.codes)) r.codes[c] = (r.codes[c] ?? 0) + n;
       }
       if (toDev && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
-      await sql`insert into public.push_log (shop_id, direction, sent, failed)
-        values (${shop}, ${toDev ? "to_developer" : "to_shop"}, ${r.sent}, ${r.failed})`;
-      return json({ sent: r.sent, failed: r.failed });
+      await sql`insert into public.push_log (shop_id, direction, sent, failed, error)
+        values (${shop}, ${toDev ? "to_developer" : "to_shop"}, ${r.sent}, ${r.failed}, ${summary(r.codes)})`;
+      // The shop's own dead tokens go back to it: its server deletes them. The
+      // hub's phones are never named to a shop.
+      return json({ sent: r.sent, failed: r.failed, dead: toDev ? [] : r.dead });
     }
 
     const who = await sender(req);
@@ -188,8 +209,8 @@ Deno.serve(async (req) => {
       : (Array.isArray(b.tokens) ? b.tokens.map((x) => clip(x, 4096)) : []);
     const r = await send(tokens, clip(b.title, 80) || "قاعدة البيانات", clip(b.text, 300));
     if (b.toDeveloper === true && r.dead.length) await sql`delete from public.push_devices where token = any(${r.dead})`;
-    await sql`insert into public.push_log (shop_id, direction, sent, failed)
-      values (${clip(b.shop, 64) || null}, ${b.toDeveloper === true ? "test" : "broadcast"}, ${r.sent}, ${r.failed})`;
+    await sql`insert into public.push_log (shop_id, direction, sent, failed, error)
+      values (${clip(b.shop, 64) || null}, ${b.toDeveloper === true ? "test" : "broadcast"}, ${r.sent}, ${r.failed}, ${summary(r.codes)})`;
     return json({ sent: r.sent, failed: r.failed });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "error";

@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../export/save_file.dart';
+import '../hub_prefs.dart';
 import '../home/renew.dart';
 import '../preview_data.dart';
 import '../shell/ui.dart';
 import '../shop_link.dart';
 import '../theme.dart';
-import '../tool_screens_2.dart' show askForm;
+import '../tool_screens_2.dart' show askForm, deletePayment, deletePaymentButton;
 import '../widgets.dart';
 
 void _say(BuildContext context, String text) =>
@@ -32,7 +33,7 @@ class ShopReceiptsTab extends StatefulWidget {
 }
 
 class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
-  late final Future<List<Map<String, dynamic>>> _f = _load();
+  late Future<List<Map<String, dynamic>>> _f = _load();
 
   Future<List<Map<String, dynamic>>> _load() async {
     final hub = widget.hub;
@@ -49,6 +50,16 @@ class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
           .eq('shop_id', widget.shop.id)
           .order('id', ascending: false),
     );
+  }
+
+  /// The admin's alone; the shop's totals follow (`paymentsChanged`).
+  Future<void> _delete(Map<String, dynamic> p) async {
+    if (await deletePayment(context, widget.hub, widget.shop, p, invoice: true) &&
+        mounted) {
+      setState(() {
+        _f = _load();
+      });
+    }
   }
 
   Future<void> _issue(Map<String, dynamic> p) async {
@@ -83,7 +94,11 @@ class _ShopReceiptsTabState extends State<ShopReceiptsTab> {
                 if ('${p['period_note'] ?? ''}'.isNotEmpty)
                   '${p['period_note']}',
               ].join(' · '),
-              end: [ActText('فاتورة PDF', onTap: () => _issue(p))],
+              end: [
+                ActText('فاتورة PDF', onTap: () => _issue(p)),
+                if (HubPrefs.admin)
+                  deletePaymentButton(p['id'], () => _delete(p)),
+              ],
             ),
         ],
       );
