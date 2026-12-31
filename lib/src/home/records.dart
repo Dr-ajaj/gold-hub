@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../shell/ui.dart';
 import '../theme.dart';
@@ -41,6 +42,7 @@ final leadsKind = RecordKind(
       '${r['phone'] ?? ''}',
       '${r['note'] ?? ''}',
       if (r['follow_on'] != null) 'متابعة ${dmy(r['follow_on'])}',
+      if (r['started_on'] != null) 'بدأت التجربة ${dmy(r['started_on'])}',
     ].where((x) => x.isNotEmpty).join(' · '),
   ),
   (v) => v[0].trim().isEmpty
@@ -85,6 +87,20 @@ final remindersKind = RecordKind(
       : {'title': v[0].trim(), 'due_on': _date(v[1])},
 );
 
+/// A request from the public trial page (v025) that nobody has started yet.
+bool waitingTrial(Map<String, dynamic> r) =>
+    r['source'] == 'trial' && r['started_on'] == null && r['done'] != true;
+
+/// WhatsApp to the person who asked, with the message ready; he sends it.
+Uri trialMessage(Map<String, dynamic> r) => Uri.https(
+  'wa.me',
+  '/${'${r['phone']}'.replaceAll(RegExp(r'[^0-9]'), '')}',
+  {
+    'text':
+        'مرحباً، وصلنا طلبكم لتجربة البرنامج في «${r['name']}» لمدة ٧ أيام. سنرسل لكم رابط التجربة هنا.',
+  },
+);
+
 class RecordsScreen extends StatefulWidget {
   const RecordsScreen({super.key, required this.hub, required this.kind});
   final SupabaseClient? hub;
@@ -120,6 +136,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
         _f = _load();
       });
     }
+  }
+
+  Future<void> _startTrial(Map<String, dynamic> r) async {
+    if (widget.hub == null || blockedByReadOnly(context, 'office.leads')) return;
+    await launchUrl(trialMessage(r), mode: LaunchMode.externalApplication);
+    await _write(
+      (hub) => hub
+          .from(widget.kind.table)
+          .update({
+            'started_on': DateTime.now().toIso8601String().substring(0, 10),
+          })
+          .eq('id', r['id']),
+    );
   }
 
   Future<void> _add() async {
@@ -170,6 +199,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
                               )
                             : null,
                         end: [
+                          if (waitingTrial(r))
+                            OutlinePill(
+                              'ابدأ التجربة',
+                              key: ValueKey('startTrial_${r['id']}'),
+                              small: true,
+                              onPressed: () => _startTrial(r),
+                            ),
                           if (r.containsKey('done'))
                             ActText(
                               r['done'] == true ? 'إرجاع' : 'تم',

@@ -671,7 +671,14 @@ extension _HomeExtras on _HomeScreenState {
       title: 'أعمالي',
       children: [
         for (final (kind, note) in [
-          (leadsKind, open > 0 ? '$open' : ''),
+          (
+            leadsKind,
+            _leads.any(waitingTrial)
+                ? 'طلب تجربة جديد'
+                : open > 0
+                ? '$open'
+                : '',
+          ),
           (expensesKind, ''),
           (remindersKind, ''),
         ])

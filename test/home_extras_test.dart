@@ -105,6 +105,17 @@ void main() {
     expect(remindersKind.parse(['دومين', 'x']), isNull);
   });
 
+  test('a trial request waits until it is started, and messages its number', () {
+    final r = {'source': 'trial', 'name': 'محل تجريبي', 'phone': '+963933111222'};
+    expect(waitingTrial(r), isTrue);
+    expect(waitingTrial({...r, 'started_on': '2027-01-01'}), isFalse);
+    expect(waitingTrial({'name': 'x'}), isFalse);
+    final u = trialMessage(r);
+    expect(u.host, 'wa.me');
+    expect(u.path, '/963933111222');
+    expect(u.queryParameters['text'], contains('محل تجريبي'));
+  });
+
   testWidgets('receipt is a PDF', (t) async {
     final bytes = await t.runAsync(() => receiptPdf([('المحل', 'تجريبي')]));
     expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
