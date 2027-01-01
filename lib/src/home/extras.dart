@@ -342,7 +342,8 @@ extension _HomeExtras on _HomeScreenState {
     );
   }
 
-  /// One folded line of the home: open, [body] is part of the same box.
+  /// One folded line of the home: open, [body] slides out from under its box,
+  /// a lower and narrower layer (asked on 2027-01-01).
   /// [live] runs a thin light around it.
   Widget _fold(
     String id, {
@@ -397,38 +398,40 @@ extension _HomeExtras on _HomeScreenState {
     Widget box = Container(
       clipBehavior: Clip.antiAlias,
       decoration: RaisedBox(),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            head,
-            if (open)
-              FlatSec(
-                title: title,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final part in body)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: HubColors.edge),
-                          ),
-                        ),
-                        child: part,
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: Material(type: MaterialType.transparency, child: head),
     );
     if (live != null) box = LiveBorder(color: live, child: box);
     return Padding(
       padding: EdgeInsets.only(bottom: 14),
-      child: Lifted(child: box),
+      // Bottom up, so that the box is painted over what comes from under it.
+      child: Column(
+        verticalDirection: VerticalDirection.up,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UnderDrawer(
+            key: ValueKey('drawer_$id'),
+            open: open,
+            child: FlatSec(
+              title: title,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, part) in body.indexed)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: i == 0
+                            ? null
+                            : Border(top: BorderSide(color: HubColors.edge)),
+                      ),
+                      child: part,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Lifted(child: box),
+        ],
+      ),
     );
   }
 
