@@ -18,13 +18,13 @@ class HubColors {
   static Color bg = Color(0xFF000000);
 
   /// Panel (sections, tables, cards).
-  static Color card = Color(0xFF0C0D0F);
+  static Color card = Color(0xFF08090A);
 
   /// Raised surface (floating bar, selected segment, hover).
-  static Color card2 = Color(0xFF16181B);
+  static Color card2 = Color(0xFF131518);
 
   /// Thin separators and panel edges.
-  static Color edge = Color(0xFF25282D);
+  static Color edge = Color(0xFF1F2226);
 
   /// Accent (selected / highlighted). Same as [sand].
   static Color line = Color(0xFFD4C4A8);
@@ -57,15 +57,15 @@ class HubColors {
         ? Color.lerp(Color(light), Color(dusk), t.clamp(0, 1))!
         : Color.lerp(Color(dusk), Color(night), (t - 1).clamp(0, 1))!;
     bg = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF000000);
-    card = c(0xFFEDE6D3, 0xFF36151E, 0xFF0C0D0F);
-    card2 = c(0xFFE3DAC4, 0xFF431C26, 0xFF16181B);
-    edge = c(0xFFD6CBB3, 0xFF592A34, 0xFF25282D);
+    card = c(0xFFEDE6D3, 0xFF2B0F16, 0xFF08090A);
+    card2 = c(0xFFE3DAC4, 0xFF431C26, 0xFF131518);
+    edge = c(0xFFD6CBB3, 0xFF4E2530, 0xFF1F2226);
     line = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
     outline = c(0xFFB9AE96, 0xFF6A3642, 0xFF383D44);
     sage = c(0xFF4F7556, 0xFF8FC79A, 0xFF7FB38A);
     sand = c(0xFF415A77, 0xFFD4C4A8, 0xFFD4C4A8);
     text = c(0xFF0D1B2A, 0xFFF4E7E2, 0xFFE9ECEF);
-    label = c(0xFF5B6B80, 0xFFC9A8A6, 0xFF8C939C);
+    label = c(0xFF5B6B80, 0xFFD9BEBB, 0xFF8C939C);
     onSand = c(0xFFF4F1DE, 0xFF2A0F16, 0xFF0D1B2A);
     danger = c(0xFFA23B2A, 0xFFF0907A, 0xFFE07A5F);
     warn = c(0xFF8A6418, 0xFFD6AE6B, 0xFFD6AE6B);

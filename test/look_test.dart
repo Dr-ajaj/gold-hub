@@ -46,7 +46,8 @@ void main() {
     expect(HubColors.card, const Color(0xFFEDE6D3));
     HubColors.at(1);
     expect(HubColors.bg, const Color(0xFF2A0F16));
-    expect(HubColors.card, const Color(0xFF36151E));
+    // Deeper since the velvet (2027-01-01).
+    expect(HubColors.card, const Color(0xFF2B0F16));
     HubColors.at(2);
     expect(HubColors.bg, const Color(0xFF000000));
     expect(HubColors.card.computeLuminance(), inExclusiveRange(0, .006));

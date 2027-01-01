@@ -12,6 +12,7 @@ import 'hub_prefs.dart';
 import 'shell/ui.dart';
 import 'theme.dart';
 import 'tilt.dart';
+import 'velvet.dart';
 
 /// One flake. [depth] 0 = far (small, slow, faint), 1 = near.
 class Flake {
@@ -276,6 +277,7 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
     _last = now;
     _field.step(dt, Tilt.side ?? 0);
     _moved.ping();
+    Velvet.instance.ride(now); // one picture for both
     _wait();
   }
 

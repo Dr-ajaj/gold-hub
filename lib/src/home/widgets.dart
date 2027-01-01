@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../raised.dart';
 import '../theme.dart';
 
 /// Off in tests, so `pumpAndSettle` is not kept busy by the looping line.
@@ -59,38 +60,42 @@ class _ServerLineState extends State<ServerLine>
     final color = widget.ok ? HubColors.sage : HubColors.danger;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: HubColors.card,
-        shape: StadiumBorder(side: BorderSide(color: HubColors.edge)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: widget.onTap,
-          child: SizedBox(
-            height: 44,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  const Text(
-                    'سيرفر القاعدة',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+      child: Lifted(
+        child: DecoratedBox(
+          decoration: RaisedBox(radius: 999),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: widget.onTap,
+              child: SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'سيرفر القاعدة',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: SizedBox(
+                          height: 14,
+                          child: CustomPaint(painter: _Dots(_c, color)),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Text(
+                        widget.ok ? 'متصل' : 'غير متصل',
+                        style: TextStyle(fontSize: 11.5, color: color),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: SizedBox(
-                      height: 14,
-                      child: CustomPaint(painter: _Dots(_c, color)),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Text(
-                    widget.ok ? 'متصل' : 'غير متصل',
-                    style: TextStyle(fontSize: 11.5, color: color),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

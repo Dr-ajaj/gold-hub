@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'mfa.dart';
 import 'shell/ui.dart';
+import 'raised.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -25,11 +26,9 @@ class MfaCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(26, 36, 26, 30),
-          decoration: BoxDecoration(
-            color: HubColors.card,
-            borderRadius: BorderRadius.circular(34),
-          ),
+          // One less than the sides want: the frame takes it.
+          padding: const EdgeInsets.fromLTRB(25, 35, 25, 29),
+          decoration: RaisedBox(radius: 34),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

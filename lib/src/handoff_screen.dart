@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'handoff.dart';
 import 'handoff_checks.dart';
 import 'shop_link.dart';
+import 'raised.dart';
 import 'theme.dart';
 import 'tool_screens_2.dart';
 import 'tools_section.dart';
@@ -271,89 +272,96 @@ class _HandoffScreenState extends State<HandoffScreen> {
     final canRun = handoffActions.containsKey(w.id) && !s.done && !_checking;
     return Padding(
       padding: EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: HubColors.card,
-        borderRadius: BorderRadius.circular(28),
-        child: InkWell(
-          key: ValueKey('wire_${w.id}'),
-          borderRadius: BorderRadius.circular(28),
-          onTap: w.auto ? _check : () => _set(_f!.toggle(w.id, DateTime.now())),
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
-            child: Row(
-              children: [
-                IconCapsule(
-                  s.done ? Icons.check : _icon(w.id),
-                  filled: s.done,
-                  size: 44,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          text: w.title,
-                          children: [
-                            if (w.auto)
-                              TextSpan(
-                                text: '  تلقائي',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w400,
-                                  color: HubColors.line,
-                                ),
-                              ),
-                          ],
-                        ),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      muted(found ?? w.hint),
-                      if (s.note.isNotEmpty) ...[
-                        SizedBox(height: 4),
-                        Text(
-                          '📝 ${s.note}',
-                          style: TextStyle(fontSize: 13, color: HubColors.text),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8),
-                if (_running == w.id)
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (canRun)
-                  InkWell(
-                    key: ValueKey('run_${w.id}'),
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => _run(w),
-                    child: PillTag(
-                      'تنفيذ',
-                      color: HubColors.line,
-                      filled: true,
-                    ),
-                  )
-                else
-                  PillTag(
-                    s.done ? 'تم' : 'ناقص',
-                    color: s.done ? HubColors.line : HubColors.outline,
+      child: DecoratedBox(
+        decoration: RaisedBox(radius: 28),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: ValueKey('wire_${w.id}'),
+            borderRadius: BorderRadius.circular(28),
+            onTap: w.auto
+                ? _check
+                : () => _set(_f!.toggle(w.id, DateTime.now())),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
+              child: Row(
+                children: [
+                  IconCapsule(
+                    s.done ? Icons.check : _icon(w.id),
                     filled: s.done,
+                    size: 44,
                   ),
-                IconButton(
-                  tooltip: 'ملاحظة',
-                  icon: Icon(Icons.edit_outlined, color: HubColors.line),
-                  onPressed: () => _note(w),
-                ),
-              ],
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            text: w.title,
+                            children: [
+                              if (w.auto)
+                                TextSpan(
+                                  text: '  تلقائي',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w400,
+                                    color: HubColors.line,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        muted(found ?? w.hint),
+                        if (s.note.isNotEmpty) ...[
+                          SizedBox(height: 4),
+                          Text(
+                            '📝 ${s.note}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: HubColors.text,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  if (_running == w.id)
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else if (canRun)
+                    InkWell(
+                      key: ValueKey('run_${w.id}'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _run(w),
+                      child: PillTag(
+                        'تنفيذ',
+                        color: HubColors.line,
+                        filled: true,
+                      ),
+                    )
+                  else
+                    PillTag(
+                      s.done ? 'تم' : 'ناقص',
+                      color: s.done ? HubColors.line : HubColors.outline,
+                      filled: s.done,
+                    ),
+                  IconButton(
+                    tooltip: 'ملاحظة',
+                    icon: Icon(Icons.edit_outlined, color: HubColors.line),
+                    onPressed: () => _note(w),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

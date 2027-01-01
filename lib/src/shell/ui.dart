@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../raised.dart';
 import '../theme.dart';
 
 /// Building blocks of the dense admin look (approved preview «hub-simple»,
 /// 2026-12-15): flat panels with thin edges, compact rows and tables, small
-/// text actions. No gradients, no shadows. Sizes follow the preview.
+/// text actions. The boxes stand out a little (RaisedBox, 2027-01-01). Sizes
+/// follow the preview.
 
 TextStyle get mutedStyle =>
     TextStyle(color: HubColors.label, fontSize: 12, fontFeatures: tabular);
@@ -92,59 +94,57 @@ class Sec extends StatelessWidget {
   final EdgeInsets margin;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: margin,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      color: HubColors.card,
-      border: Border.all(color: HubColors.edge),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Container(
-            constraints: BoxConstraints(minHeight: 42),
-            padding: EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-            decoration: children.isEmpty
-                ? null
-                : BoxDecoration(
-                    border: Border(bottom: BorderSide(color: HubColors.edge)),
-                  ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title!,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Lifted(
+    child: Container(
+      margin: margin,
+      clipBehavior: Clip.antiAlias,
+      decoration: RaisedBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Container(
+              constraints: BoxConstraints(minHeight: 42),
+              padding: EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+              decoration: children.isEmpty
+                  ? null
+                  : BoxDecoration(
+                      border: Border(bottom: BorderSide(color: HubColors.edge)),
                     ),
-                  ),
-                ),
-                if (note != null)
-                  Flexible(
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      note!,
-                      style: mutedStyle,
-                      textAlign: TextAlign.end,
+                      title!,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ?end,
-              ],
+                  if (note != null)
+                    Flexible(
+                      child: Text(
+                        note!,
+                        style: mutedStyle,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ?end,
+                ],
+              ),
             ),
-          ),
-        for (var i = 0; i < children.length; i++)
-          i == 0
-              ? children[i]
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: HubColors.edge)),
+          for (var i = 0; i < children.length; i++)
+            i == 0
+                ? children[i]
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: HubColors.edge)),
+                    ),
+                    child: children[i],
                   ),
-                  child: children[i],
-                ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -316,17 +316,15 @@ class KpiGrid extends StatelessWidget {
         ),
       );
     }
-    return Container(
-      margin: EdgeInsets.only(bottom: 14),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: HubColors.card,
-        border: Border.all(color: HubColors.edge),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(children: rows),
+    return Lifted(
+      child: Container(
+        margin: EdgeInsets.only(bottom: 14),
+        clipBehavior: Clip.antiAlias,
+        decoration: RaisedBox(),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(children: rows),
+        ),
       ),
     );
   }

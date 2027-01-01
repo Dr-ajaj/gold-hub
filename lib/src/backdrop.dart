@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'home/widgets.dart' show homeMotion;
 import 'theme.dart';
+import 'velvet.dart';
 
-/// The ground of a page: the look's colour with a very faint drawing on it,
-/// a star lattice (فاتح and ليلي) or the folds of a cloth (غروب). Drawn once
-/// into a small picture and then only laid down, so scrolling costs nothing.
+/// The ground of a page: the look's colour with a very faint star lattice on
+/// it (فاتح and ليلي; drawn once into a small picture and then only laid down,
+/// so scrolling costs nothing), or the living velvet of «العصر» ([Velvet]).
 class HubBackdrop extends StatelessWidget {
   const HubBackdrop({super.key, required this.child});
   final Widget child;
@@ -18,14 +20,30 @@ class HubBackdrop extends StatelessWidget {
       HubColors.bg,
       HubColors.look,
       MediaQuery.maybeDevicePixelRatioOf(context) ?? 2,
+      live:
+          homeMotion &&
+          !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
     ),
     child: RepaintBoundary(child: child),
   );
 }
 
+/// How much of «العصر» is in the colours now.
+double _dusk(double look) => 1 - (look - 1).abs().clamp(0.0, 1.0);
+
 class _GroundPainter extends CustomPainter {
-  _GroundPainter(this.bg, this.look, this.dpr);
+  _GroundPainter(this.bg, this.look, this.dpr, {required this.live})
+    : super(
+        repaint: _dusk(look) == 0
+            ? null
+            : live
+            ? Listenable.merge([Velvet.instance, Velvet.instance.ready])
+            : Velvet.instance.ready,
+      );
   final Color bg;
+
+  /// False: the cloth hangs still (the device asks for less motion).
+  final bool live;
 
   /// 0 = فاتح, 1 = غروب, 2 = ليلي, between while the colours blend.
   final double look, dpr;
@@ -38,8 +56,17 @@ class _GroundPainter extends CustomPainter {
     if (size.isEmpty) return;
     final box = Offset.zero & size;
     canvas.drawRect(box, Paint()..color = bg);
-    final dusk = 1 - (look - 1).abs().clamp(0.0, 1.0);
-    if (dusk > 0) {
+    final dusk = _dusk(look);
+    if (dusk > 0 &&
+        !Velvet.instance.paint(
+          canvas,
+          size,
+          ground: bg,
+          show: dusk,
+          dpr: dpr,
+          live: live,
+        ) &&
+        Velvet.instance.failed) {
       final cloth = _cloth(size.width > size.height);
       canvas.drawImageRect(
         cloth,
@@ -79,7 +106,7 @@ class _GroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GroundPainter old) =>
-      old.bg != bg || old.look != look || old.dpr != dpr;
+      old.bg != bg || old.look != look || old.dpr != dpr || old.live != live;
 }
 
 // ---------------------------------------------------------------- lattice
@@ -148,6 +175,7 @@ void _drawLattice(Canvas canvas, Color c) {
 }
 
 // ---------------------------------------------------------------- cloth
+// Only where the velvet can't be drawn (see [Velvet.failed]).
 
 final _cloths = <bool, ui.Image>{};
 

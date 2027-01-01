@@ -41,6 +41,7 @@ import 'snow.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
 import 'support_pulse.dart';
+import 'raised.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
 import 'tool_screens_2.dart';
@@ -463,11 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
     key: ValueKey('readOnlyBanner'),
     margin: EdgeInsets.only(bottom: 14),
     padding: EdgeInsetsDirectional.only(start: 13, end: 9),
-    decoration: BoxDecoration(
-      color: HubColors.card,
-      border: Border.all(color: HubColors.edge),
-      borderRadius: BorderRadius.circular(999),
-    ),
+    decoration: RaisedBox(radius: 999),
     child: Row(
       children: [
         Dot(HubColors.warn),

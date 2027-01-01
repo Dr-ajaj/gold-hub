@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'hub_prefs.dart';
+import 'raised.dart';
 import 'security.dart';
 import 'theme.dart';
 
@@ -18,14 +19,12 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FlatPanels.of(context)
       ? Padding(padding: padding, child: child)
-      : Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: HubColors.card,
-            border: Border.all(color: HubColors.edge),
-            borderRadius: BorderRadius.circular(14),
+      : Lifted(
+          child: Container(
+            padding: padding,
+            decoration: RaisedBox(),
+            child: child,
           ),
-          child: child,
         );
 }
 

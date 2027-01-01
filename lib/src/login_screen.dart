@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart';
 import 'mfa_screens.dart';
+import 'raised.dart';
 import 'theme.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -118,18 +119,9 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 460),
               child: Container(
-                padding: EdgeInsets.fromLTRB(26, 36, 26, 30),
-                decoration: BoxDecoration(
-                  color: HubColors.card,
-                  borderRadius: BorderRadius.circular(34),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x14000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
+                // One less than the sides want: the frame takes it.
+                padding: EdgeInsets.fromLTRB(25, 35, 25, 29),
+                decoration: RaisedBox(radius: 34),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

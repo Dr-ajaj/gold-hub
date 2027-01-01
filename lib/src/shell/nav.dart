@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../raised.dart';
 import '../theme.dart';
 import 'sections.dart';
 
@@ -96,11 +97,7 @@ class FloatingNav extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     key: ValueKey('floatingNav'),
     padding: EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: HubColors.card2,
-      border: Border.all(color: HubColors.edge),
-      borderRadius: BorderRadius.circular(999),
-    ),
+    decoration: RaisedBox(radius: 999, high: true),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
