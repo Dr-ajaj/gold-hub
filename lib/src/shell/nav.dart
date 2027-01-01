@@ -97,7 +97,7 @@ class FloatingNav extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     key: ValueKey('floatingNav'),
     padding: EdgeInsets.all(4),
-    decoration: RaisedBox(radius: 999, high: true),
+    decoration: RaisedBox(radius: 999, high: true, glass: true),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

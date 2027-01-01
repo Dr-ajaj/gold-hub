@@ -85,7 +85,10 @@ class _ServerLineState extends State<ServerLine>
                       Expanded(
                         child: SizedBox(
                           height: 14,
-                          child: CustomPaint(painter: _Dots(_c, color)),
+                          // The dots move on their own: only they are drawn again.
+                          child: RepaintBoundary(
+                            child: CustomPaint(painter: _Dots(_c, color)),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),

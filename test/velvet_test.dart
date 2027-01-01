@@ -123,6 +123,22 @@ void main() {
     expect(velvet.seconds - from, closeTo(2, .15));
     expect(pictures, inInclusiveRange(28, 42), reason: 'about 20 a second');
 
+    // A frame with nothing new lays the kept picture down: no shader pass.
+    await t.pump();
+    final draws = velvet.draws;
+    t.renderObject(find.byType(CustomPaint).first).markNeedsPaint();
+    await t.pump();
+    expect(velvet.draws, draws);
+
+    // Under a finger the cloth holds still.
+    final finger = await t.startGesture(const Offset(400, 300));
+    final held = velvet.seconds;
+    for (var i = 0; i < 60; i++) {
+      await t.pump(const Duration(microseconds: 16667));
+    }
+    expect(velvet.seconds, held);
+    await finger.up();
+
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     expect(velvet.running, isTrue);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);

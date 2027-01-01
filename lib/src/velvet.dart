@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -12,7 +13,10 @@ import 'package:flutter/widgets.dart';
 ///
 /// A page that shows it live listens to it, and only then does the clock run:
 /// about 20 pictures a second, together with the snow's own when it falls.
-/// Nothing runs in the other looks, or while the app is hidden.
+/// Nothing runs in the other looks, or while the app is hidden. The shader
+/// draws each of those pictures once and keeps it: every frame in between (a
+/// scroll at 120 a second) only lays that picture down. While a finger is on
+/// the screen the cloth holds still, so the whole chip is the finger's.
 class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   Velvet._();
   static final instance = Velvet._();
@@ -56,6 +60,42 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
       _failed = true;
       ready.value = true;
     }
+  }
+
+  /// The cloth as last drawn, for each size of page: when, and the picture.
+  final _drawn = <(int, int, int), (double, ui.Image)>{};
+
+  /// How often the shader has drawn (for the tests).
+  @visibleForTesting
+  int draws = 0;
+
+  ui.Image _picture(
+    ui.FragmentShader shader,
+    Size small,
+    double time,
+    Color ground,
+    double dpr,
+  ) {
+    final w = (small.width * dpr).ceil(), h = (small.height * dpr).ceil();
+    final key = (w, h, ground.toARGB32());
+    final had = _drawn[key];
+    if (had != null && had.$1 == time) return had.$2;
+    _set(shader, small, time, ground, dpr);
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..scale(w / small.width, h / small.height)
+      ..drawRect((Offset.zero & small).inflate(2), Paint()..shader = shader);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(w, h);
+    picture.dispose();
+    draws++;
+    _drawn.remove(key)?.$2.dispose();
+    // A page and the shorter one opened above the bar: a few sizes are enough.
+    while (_drawn.length >= 3) {
+      _drawn.remove(_drawn.keys.first)?.$2.dispose();
+    }
+    _drawn[key] = (time, image);
+    return image;
   }
 
   /// A tiny trial in this very browser. Without a graphics chip one page would
@@ -136,26 +176,22 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     }
     final seen = show * (live ? Curves.easeOut.transform(_shown) : 1);
     if (seen <= 0) return true;
-    final s = stretch(dpr);
-    final small = size / s;
-    _set(shader, small, live ? _seconds : startAt, ground, dpr);
-    final box = Offset.zero & size;
-    final cloth = Paint()..shader = shader;
-    // Drawn small into a layer that the graphics chip stretches over the page.
-    final layer = Paint()..color = Color.fromRGBO(0, 0, 0, seen);
-    if (s > 1) {
-      layer.imageFilter = ui.ImageFilter.matrix(
-        Matrix4.diagonal3Values(s, s, 1).storage,
-        filterQuality: FilterQuality.low,
-      );
-    }
-    canvas
-      ..save()
-      ..clipRect(box)
-      ..saveLayer(box, layer)
-      ..drawRect((Offset.zero & small).inflate(2), cloth)
-      ..restore()
-      ..restore();
+    final small = size / stretch(dpr);
+    final image = _picture(
+      shader,
+      small,
+      live ? _seconds : startAt,
+      ground,
+      dpr,
+    );
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(0, 0, 0, seen),
+    );
     return true;
   }
 
@@ -169,9 +205,34 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   @visibleForTesting
   bool get running => _rest != null || _frame != null;
 
+  /// Fingers on the screen, and the time since the last one left it.
+  final _fingers = <int>{};
+  final _since = Stopwatch();
+
+  /// A fling goes on a moment after the finger has left.
+  static const _after = Duration(milliseconds: 600);
+
+  bool get _busy =>
+      _fingers.isNotEmpty || (_since.isRunning && _since.elapsed < _after);
+
+  void _touch(PointerEvent e) {
+    if (e is PointerDownEvent) {
+      _fingers.add(e.pointer);
+    } else if (e is PointerUpEvent || e is PointerCancelEvent) {
+      if (_fingers.remove(e.pointer)) {
+        _since
+          ..reset()
+          ..start();
+      }
+    }
+  }
+
   @override
   void addListener(VoidCallback listener) {
-    if (!hasListeners) WidgetsBinding.instance.addObserver(this);
+    if (!hasListeners) {
+      WidgetsBinding.instance.addObserver(this);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_touch);
+    }
     super.addListener(listener);
     _check();
   }
@@ -181,6 +242,8 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     super.removeListener(listener);
     if (hasListeners) return;
     WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_touch);
+    _fingers.clear();
     _check();
   }
 
@@ -234,6 +297,11 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _step(Duration now) {
+    // Held while a finger works; the first coming up of the cloth is let be.
+    if (_busy && _shown >= 1) {
+      _last = null;
+      return;
+    }
     final dt = _last == null
         ? 0.0
         : ((now - _last!).inMicroseconds / 1e6).clamp(0.0, .15);

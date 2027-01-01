@@ -8,11 +8,19 @@ import 'theme.dart';
 /// soft shadow. Each look has its own. It takes the same room as the thin edge
 /// it replaced (1 point), so nothing inside moves.
 class RaisedBox extends Decoration {
-  RaisedBox({this.radius = 14, this.high = false}) : look = HubColors.look;
+  RaisedBox({this.radius = 14, this.high = false, this.glass = false})
+    : look = HubColors.look;
   final double radius;
 
   /// Floats over the boxes (the phone's bar): a shade lighter than they are.
   final bool high;
+
+  /// Lets a little of the page behind show through. No blur: that would cost
+  /// a pass of the graphics chip on every frame of a scroll.
+  final bool glass;
+
+  /// How solid the face of a [glass] box is.
+  static const glassFace = .74;
 
   /// Where the colours are (0 = صباح, 1 = العصر, 2 = ليلي).
   final double look;
@@ -58,10 +66,11 @@ class RaisedBox extends Decoration {
       other is RaisedBox &&
       other.radius == radius &&
       other.high == high &&
+      other.glass == glass &&
       other.look == look;
 
   @override
-  int get hashCode => Object.hash(radius, high, look);
+  int get hashCode => Object.hash(radius, high, glass, look);
 }
 
 class _RaisedPainter extends BoxPainter {
@@ -78,19 +87,42 @@ class _RaisedPainter extends BoxPainter {
       colors: [a, b],
     ).createShader(rect);
 
+    final face = shape.deflate(1);
+    final shadow = Paint()
+      ..color = box.shadow
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+    final under = shape.shift(const Offset(0, 7)).deflate(3);
+    final frame = Paint()..shader = down(box.frameTop, box.frameBottom);
+    if (box.glass) {
+      // Only around the box, so that nothing darkens what shows through.
+      canvas
+        ..save()
+        ..clipPath(
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect(rect.inflate(32))
+            ..addRRect(shape),
+        )
+        ..drawRRect(under, shadow)
+        ..restore()
+        ..drawDRRect(shape, face, frame);
+    } else {
+      canvas
+        ..drawRRect(under, shadow)
+        // Its own thickness, seen a little from above.
+        ..drawRRect(shape.shift(const Offset(0, 2)), Paint()..color = box.side)
+        ..drawRRect(shape, frame);
+    }
+    final solid = box.glass ? RaisedBox.glassFace : 1.0;
     canvas
       ..drawRRect(
-        shape.shift(const Offset(0, 7)).deflate(3),
+        face,
         Paint()
-          ..color = box.shadow
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+          ..shader = down(
+            box.faceTop.withValues(alpha: solid),
+            box.faceBottom.withValues(alpha: solid),
+          ),
       )
-      // Its own thickness, seen a little from above.
-      ..drawRRect(shape.shift(const Offset(0, 2)), Paint()..color = box.side)
-      ..drawRRect(shape, Paint()..shader = down(box.frameTop, box.frameBottom));
-    final face = shape.deflate(1);
-    canvas
-      ..drawRRect(face, Paint()..shader = down(box.faceTop, box.faceBottom))
       // The light along the upper edge, gone a few points further down.
       ..drawRRect(
         face.deflate(.5),
