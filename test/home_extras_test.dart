@@ -39,6 +39,16 @@ void main() {
 
   testWidgets('home shows the server line, health, income and stop', (t) async {
     await open(t, 0);
+    // A phone: the servers and the money start folded.
+    for (final k in ['serverLine', 'health', 'income']) {
+      expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
+    }
+    // The preview has a server near sleep and one asleep (two shops: one).
+    expect(find.textContaining('يحتاج انتباهك'), findsOneWidget);
+    for (final k in ['fold_servers', 'fold_money']) {
+      await t.tap(find.byKey(ValueKey(k)));
+      await t.pumpAndSettle();
+    }
     for (final k in ['serverLine', 'health', 'income', 'emergency']) {
       expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
     }

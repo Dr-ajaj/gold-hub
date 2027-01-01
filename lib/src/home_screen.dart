@@ -100,6 +100,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late Future<List<HubShop>> _shops = _load();
   List<Map<String, dynamic>> _audit = const [];
+
+  /// Folded lines of the phone's home that are open now.
+  final _openFolds = <String>{};
+
+  void _toggleFold(String id) => setState(
+    () => _openFolds.contains(id) ? _openFolds.remove(id) : _openFolds.add(id),
+  );
   HubOverview? _overview;
 
   late int _page = (widget.initialSection ?? _lastPage).clamp(0, 3);
@@ -1226,17 +1233,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _attention(List<HubShop> shops) {
+  /// [top]: the phone shows the most urgent few, with «عرض الكل» under them.
+  Widget _attention(List<HubShop> shops, {int? top}) {
     final list = _actions(shops);
-    final shown = list.take(6).toList();
+    final shown = list.take(top ?? 6).toList();
     return Sec(
       key: ValueKey('attention'),
       title: 'تحتاج إلى إجراء',
-      note: _overview == null ? null : '${list.length}',
-      end: Padding(
-        padding: EdgeInsetsDirectional.only(start: 10),
-        child: ActText('الكل', onTap: () => _openTool('التنبيهات', shops)),
-      ),
+      note: _overview == null
+          ? null
+          : top != null && list.length > top
+          ? 'أهم $top من ${list.length}'
+          : '${list.length}',
+      end: top != null
+          ? null
+          : Padding(
+              padding: EdgeInsetsDirectional.only(start: 10),
+              child: ActText(
+                'الكل',
+                onTap: () => _openTool('التنبيهات', shops),
+              ),
+            ),
       children: [
         if (_overview == null)
           DRow(title: 'جارٍ قراءة المحلات…', titleStyle: mutedStyle)
@@ -1262,6 +1279,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ActText(a.$4, onTap: a.$5),
             ],
+          ),
+        if (top != null)
+          InkWell(
+            key: ValueKey('attentionAll'),
+            onTap: () => _openTool('التنبيهات', shops),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'عرض الكل',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: HubColors.sand,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -1362,7 +1396,7 @@ class _HomeScreenState extends State<HomeScreen> {
         UpdateBanner(),
         if (HubPrefs.readOnly && HubPrefs.admin) _readOnlyBanner(),
         head,
-        server,
+        if (wide) server,
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1394,16 +1428,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           )
+        // A phone: what matters now on one screen, the rest folded away.
         else ...[
+          _serversLine(shops, [
+            server,
+            _servers(shops),
+            _mesh(shops),
+            _health(shops),
+          ]),
           kpis,
-          _attention(shops),
-          _servers(shops),
-          _mesh(shops),
-          _health(shops),
-          if (HubPrefs.admin) _income(),
-          if (HubPrefs.admin) _work(),
-          _shopsSec(shops),
-          _recent(shops),
+          _attention(shops, top: 3),
+          if (HubPrefs.admin) _moneyFold(),
+          if (HubPrefs.admin) _workFold(),
+          _shopsFold(shops),
+          _recentFold(shops),
           stop,
         ],
       ],

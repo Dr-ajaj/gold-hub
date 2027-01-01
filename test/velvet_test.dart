@@ -130,13 +130,13 @@ void main() {
     await t.pump();
     expect(velvet.draws, draws);
 
-    // Under a finger the cloth holds still.
+    // It goes on moving under a finger.
     final finger = await t.startGesture(const Offset(400, 300));
     final held = velvet.seconds;
     for (var i = 0; i < 60; i++) {
       await t.pump(const Duration(microseconds: 16667));
     }
-    expect(velvet.seconds, held);
+    expect(velvet.seconds, greaterThan(held));
     await finger.up();
 
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

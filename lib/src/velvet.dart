@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,8 +14,7 @@ import 'package:flutter/widgets.dart';
 /// about 20 pictures a second, together with the snow's own when it falls.
 /// Nothing runs in the other looks, or while the app is hidden. The shader
 /// draws each of those pictures once and keeps it: every frame in between (a
-/// scroll at 120 a second) only lays that picture down. While a finger is on
-/// the screen the cloth holds still, so the whole chip is the finger's.
+/// scroll at 120 a second) only lays that picture down.
 class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   Velvet._();
   static final instance = Velvet._();
@@ -205,34 +203,9 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   @visibleForTesting
   bool get running => _rest != null || _frame != null;
 
-  /// Fingers on the screen, and the time since the last one left it.
-  final _fingers = <int>{};
-  final _since = Stopwatch();
-
-  /// A fling goes on a moment after the finger has left.
-  static const _after = Duration(milliseconds: 600);
-
-  bool get _busy =>
-      _fingers.isNotEmpty || (_since.isRunning && _since.elapsed < _after);
-
-  void _touch(PointerEvent e) {
-    if (e is PointerDownEvent) {
-      _fingers.add(e.pointer);
-    } else if (e is PointerUpEvent || e is PointerCancelEvent) {
-      if (_fingers.remove(e.pointer)) {
-        _since
-          ..reset()
-          ..start();
-      }
-    }
-  }
-
   @override
   void addListener(VoidCallback listener) {
-    if (!hasListeners) {
-      WidgetsBinding.instance.addObserver(this);
-      GestureBinding.instance.pointerRouter.addGlobalRoute(_touch);
-    }
+    if (!hasListeners) WidgetsBinding.instance.addObserver(this);
     super.addListener(listener);
     _check();
   }
@@ -242,8 +215,6 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     super.removeListener(listener);
     if (hasListeners) return;
     WidgetsBinding.instance.removeObserver(this);
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_touch);
-    _fingers.clear();
     _check();
   }
 
@@ -297,11 +268,6 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _step(Duration now) {
-    // Held while a finger works; the first coming up of the cloth is let be.
-    if (_busy && _shown >= 1) {
-      _last = null;
-      return;
-    }
     final dt = _last == null
         ? 0.0
         : ((now - _last!).inMicroseconds / 1e6).clamp(0.0, .15);
