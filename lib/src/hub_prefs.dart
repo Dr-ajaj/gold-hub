@@ -97,8 +97,22 @@ class HubPrefs {
     await (await SharedPreferences.getInstance()).setString('currency', c);
   }
 
+  /// Folded lines of the phone's home that stay open on this device, as they
+  /// were left (asked on 2027-01-01).
+  static final openFolds = <String>{};
+  static Future<void> toggleFold(String id) async {
+    openFolds.contains(id) ? openFolds.remove(id) : openFolds.add(id);
+    await (await SharedPreferences.getInstance()).setStringList(
+      'home_open',
+      [...openFolds],
+    );
+  }
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
+    openFolds
+      ..clear()
+      ..addAll(p.getStringList('home_open') ?? const []);
     final saved = p.getString('look');
     followSystem = saved == 'system';
     look =

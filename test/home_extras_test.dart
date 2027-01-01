@@ -4,6 +4,7 @@ import 'package:gold_hub/src/home/records.dart';
 import 'package:gold_hub/src/home/server_state.dart';
 import 'package:gold_hub/src/shop/records_tabs.dart';
 import 'package:gold_hub/src/home_screen.dart';
+import 'package:gold_hub/src/hub_prefs.dart';
 import 'package:gold_hub/src/shop_link.dart';
 import 'package:gold_hub/src/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +41,9 @@ void main() {
   testWidgets('home shows the server line, health, income and stop', (t) async {
     await open(t, 0);
     // A phone: the servers and the money start folded.
-    for (final k in ['serverLine', 'health', 'income']) {
+    // The server line stays outside them.
+    expect(find.byKey(const ValueKey('serverLine')), findsOneWidget);
+    for (final k in ['health', 'income']) {
       expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
     }
     // The preview has a server near sleep and one asleep (two shops: one).
@@ -52,6 +55,10 @@ void main() {
     for (final k in ['serverLine', 'health', 'income', 'emergency']) {
       expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
     }
+    // What was opened stays open after the app is started again.
+    HubPrefs.openFolds.clear();
+    await HubPrefs.load();
+    expect(HubPrefs.openFolds, {'servers', 'money'});
     await t.tap(find.byKey(const ValueKey('calendar')));
     await t.pumpAndSettle();
     expect(find.text('تعديلات اليوم'), findsOneWidget);

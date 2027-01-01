@@ -101,12 +101,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<HubShop>> _shops = _load();
   List<Map<String, dynamic>> _audit = const [];
 
-  /// Folded lines of the phone's home that are open now.
-  final _openFolds = <String>{};
-
-  void _toggleFold(String id) => setState(
-    () => _openFolds.contains(id) ? _openFolds.remove(id) : _openFolds.add(id),
-  );
+  void _toggleFold(String id) =>
+      setState(() => unawaited(HubPrefs.toggleFold(id)));
   HubOverview? _overview;
 
   late int _page = (widget.initialSection ?? _lastPage).clamp(0, 3);
@@ -1396,7 +1392,7 @@ class _HomeScreenState extends State<HomeScreen> {
         UpdateBanner(),
         if (HubPrefs.readOnly && HubPrefs.admin) _readOnlyBanner(),
         head,
-        if (wide) server,
+        server,
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1431,7 +1427,6 @@ class _HomeScreenState extends State<HomeScreen> {
         // A phone: what matters now on one screen, the rest folded away.
         else ...[
           _serversLine(shops, [
-            server,
             _servers(shops),
             _mesh(shops),
             _health(shops),

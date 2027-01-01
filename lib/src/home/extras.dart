@@ -352,7 +352,7 @@ extension _HomeExtras on _HomeScreenState {
     Color? noteColor,
     required List<Widget> body,
   }) {
-    final open = _openFolds.contains(id);
+    final open = HubPrefs.openFolds.contains(id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
