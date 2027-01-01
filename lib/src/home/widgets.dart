@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../raised.dart';
+import '../shell/ui.dart' show FlatSec;
 import '../theme.dart';
 
 /// Off in tests, so `pumpAndSettle` is not kept busy by the looping line.
@@ -58,11 +59,15 @@ class _ServerLineState extends State<ServerLine>
   @override
   Widget build(BuildContext context) {
     final color = widget.ok ? HubColors.sage : HubColors.danger;
+    // Inside an opened box the line is a plain row of it.
+    final inside = FlatSec.of(context) != null;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: EdgeInsets.only(bottom: inside ? 0 : 14),
       child: Lifted(
         child: DecoratedBox(
-          decoration: RaisedBox(radius: 999),
+          decoration: inside
+              ? const BoxDecoration()
+              : RaisedBox(radius: 999),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'home/widgets.dart' show homeMotion;
+import 'hub_prefs.dart';
 import 'theme.dart';
 
 /// The surface of a section box: its panel colour, a hair lighter at the top,
@@ -9,7 +10,11 @@ import 'theme.dart';
 /// it replaced (1 point), so nothing inside moves.
 class RaisedBox extends Decoration {
   RaisedBox({this.radius = 14, this.high = false, this.glass = false})
-    : look = HubColors.look;
+    : look = HubColors.look,
+      flat = !HubPrefs.depth;
+
+  /// «العمق» is off: the plain panel with its thin edge.
+  final bool flat;
   final double radius;
 
   /// Floats over the boxes (the phone's bar): a shade lighter than they are.
@@ -67,10 +72,11 @@ class RaisedBox extends Decoration {
       other.radius == radius &&
       other.high == high &&
       other.glass == glass &&
+      other.flat == flat &&
       other.look == look;
 
   @override
-  int get hashCode => Object.hash(radius, high, glass, look);
+  int get hashCode => Object.hash(radius, high, glass, look, flat);
 }
 
 class _RaisedPainter extends BoxPainter {
@@ -88,6 +94,19 @@ class _RaisedPainter extends BoxPainter {
     ).createShader(rect);
 
     final face = shape.deflate(1);
+    if (box.flat) {
+      final solid = box.glass ? RaisedBox.glassFace : 1.0;
+      canvas
+        ..drawDRRect(shape, face, Paint()..color = HubColors.edge)
+        ..drawRRect(
+          face,
+          Paint()
+            ..color = (box.high ? HubColors.card2 : HubColors.card).withValues(
+              alpha: solid,
+            ),
+        );
+      return;
+    }
     final shadow = Paint()
       ..color = box.shadow
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
@@ -179,6 +198,7 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
     super.didChangeDependencies();
     _still =
         !homeMotion ||
+        !HubPrefs.depth ||
         MediaQuery.disableAnimationsOf(context) ||
         context.getInheritedWidgetOfExactType<_Inside>() != null;
     if (_still) {
@@ -203,7 +223,9 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
 
   void _touch(PointerDownEvent e) {
     final box = context.findRenderObject();
-    if (_still || box is! RenderBox || box.size.isEmpty) return;
+    if (_still || !HubPrefs.depth || box is! RenderBox || box.size.isEmpty) {
+      return;
+    }
     final half = box.size.center(Offset.zero), at = e.localPosition - half;
     _down = e.position;
     _finger = Offset(

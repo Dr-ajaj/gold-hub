@@ -76,6 +76,19 @@ class BackCircle extends StatelessWidget {
   );
 }
 
+/// Inside a folded line that is open: the sections below are part of its one
+/// box, as the old list was. [title] is the line's own, not said again.
+class FlatSec extends InheritedWidget {
+  const FlatSec({super.key, required this.title, required super.child});
+  final String title;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FlatSec>()?.title;
+
+  @override
+  bool updateShouldNotify(FlatSec old) => old.title != title;
+}
+
 /// A panel section (the preview's `.sec`): optional head row with a title
 /// and a muted note or an action on the end, then rows separated by lines.
 class Sec extends StatelessWidget {
@@ -94,15 +107,13 @@ class Sec extends StatelessWidget {
   final EdgeInsets margin;
 
   @override
-  Widget build(BuildContext context) => Lifted(
-    child: Container(
-      margin: margin,
-      clipBehavior: Clip.antiAlias,
-      decoration: RaisedBox(),
-      child: Column(
+  Widget build(BuildContext context) {
+    final inside = FlatSec.of(context);
+    final repeats = inside != null && title == inside;
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title != null)
+          if (title != null && !repeats)
             Container(
               constraints: BoxConstraints(minHeight: 42),
               padding: EdgeInsets.symmetric(horizontal: 13, vertical: 6),
@@ -143,10 +154,26 @@ class Sec extends StatelessWidget {
                     ),
                     child: children[i],
                   ),
+          // The title was not said again: its action stands under the rows.
+          if (repeats && end != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: HubColors.edge)),
+              ),
+              child: Center(child: end),
+            ),
         ],
+    );
+    if (inside != null) return body;
+    return Lifted(
+      child: Container(
+        margin: margin,
+        clipBehavior: Clip.antiAlias,
+        decoration: RaisedBox(),
+        child: body,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Small status dot (7 px).

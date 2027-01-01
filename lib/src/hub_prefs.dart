@@ -108,8 +108,16 @@ class HubPrefs {
     );
   }
 
+  /// «العمق»: raised boxes that lean to a finger. Off = the flat look.
+  static bool depth = true;
+  static Future<void> setDepth(bool v) async {
+    depth = v;
+    await (await SharedPreferences.getInstance()).setBool('depth', v);
+  }
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
+    depth = p.getBool('depth') ?? true;
     openFolds
       ..clear()
       ..addAll(p.getStringList('home_open') ?? const []);

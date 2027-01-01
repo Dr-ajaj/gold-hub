@@ -41,6 +41,7 @@ import 'snow.dart';
 import 'staff/staff_home.dart';
 import 'staff/staff_screen.dart';
 import 'support_pulse.dart';
+import 'live_border.dart';
 import 'raised.dart';
 import 'theme.dart';
 import 'tool_screens.dart';
@@ -431,6 +432,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _stepLook() async {
     await HubPrefs.stepLook();
+    widget.onTheme?.call();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setDepth(bool v) async {
+    await HubPrefs.setDepth(v);
     widget.onTheme?.call();
     if (mounted) setState(() {});
   }
@@ -1383,6 +1390,24 @@ class _HomeScreenState extends State<HomeScreen> {
           )
         : SizedBox.shrink();
     final kpis = KpiGrid(_kpis(shops), onTap: (i) => _kpiDetails(i, shops));
+    // What matters now, then the rest.
+    final first = [
+      _serversLine(shops, [
+        server,
+        _servers(shops),
+        _mesh(shops),
+        _health(shops),
+      ]),
+      kpis,
+      _attention(shops, top: 3),
+    ];
+    final rest = [
+      if (HubPrefs.admin) _moneyFold(),
+      if (HubPrefs.admin) _workFold(),
+      _shopsFold(shops),
+      _recentFold(shops),
+      stop,
+    ];
     return _pageList(
       wide,
       key: ValueKey('page_home'),
@@ -1392,7 +1417,8 @@ class _HomeScreenState extends State<HomeScreen> {
         UpdateBanner(),
         if (HubPrefs.readOnly && HubPrefs.admin) _readOnlyBanner(),
         head,
-        if (wide) server,
+        // The same folded home everywhere: one column on a phone, two when
+        // there is room (a phone on its side, a tablet).
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1400,45 +1426,21 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    kpis,
-                    _attention(shops),
-                    if (HubPrefs.admin) _income(),
-                    if (HubPrefs.admin) _work(),
-                    stop,
-                  ],
+                  children: first,
                 ),
               ),
-              SizedBox(width: 16),
+              SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _servers(shops),
-                    _mesh(shops),
-                    _health(shops),
-                    _shopsSec(shops),
-                    _recent(shops),
-                  ],
+                  children: rest,
                 ),
               ),
             ],
           )
-        // A phone: what matters now on one screen, the rest folded away.
         else ...[
-          _serversLine(shops, [
-            server,
-            _servers(shops),
-            _mesh(shops),
-            _health(shops),
-          ]),
-          kpis,
-          _attention(shops, top: 3),
-          if (HubPrefs.admin) _moneyFold(),
-          if (HubPrefs.admin) _workFold(),
-          _shopsFold(shops),
-          _recentFold(shops),
-          stop,
+          ...first,
+          ...rest,
         ],
       ],
     );
@@ -1894,6 +1896,19 @@ class _HomeScreenState extends State<HomeScreen> {
             end: [LookButton(look: HubPrefs.shown, onTap: _stepLook)],
           ),
           const SnowRow(),
+          DRow(
+            key: ValueKey('depthRow'),
+            title: 'العمق (3D)',
+            sub: 'صناديق بارزة تميل مع اللمس',
+            end: [
+              MiniSwitch(
+                key: ValueKey('depth'),
+                label: 'العمق (3D)',
+                value: HubPrefs.depth,
+                onChanged: _setDepth,
+              ),
+            ],
+          ),
         ],
       ),
       Sec(

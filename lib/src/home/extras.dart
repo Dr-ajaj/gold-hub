@@ -342,7 +342,8 @@ extension _HomeExtras on _HomeScreenState {
     );
   }
 
-  /// One folded line of the phone's home; [body] stands under it when open.
+  /// One folded line of the home: open, [body] is part of the same box.
+  /// [live] runs a thin light around it.
   Widget _fold(
     String id, {
     required Widget lead,
@@ -350,69 +351,84 @@ extension _HomeExtras on _HomeScreenState {
     String? sub,
     String note = '',
     Color? noteColor,
+    Color? live,
     required List<Widget> body,
   }) {
     final open = HubPrefs.openFolds.contains(id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: 14),
-          child: Lifted(
-            child: DecoratedBox(
-              decoration: RaisedBox(),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: ValueKey('fold_$id'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _toggleFold(id),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                    child: Row(
-                      children: [
-                        lead,
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (sub != null)
-                                Text(sub, style: mutedStyle, maxLines: 1),
-                            ],
-                          ),
-                        ),
-                        if (note.isNotEmpty) ...[
-                          SizedBox(width: 8),
-                          EndNote(note, color: noteColor),
-                        ],
-                        SizedBox(width: 8),
-                        AnimatedRotation(
-                          turns: open ? .5 : 0,
-                          duration: Duration(milliseconds: 150),
-                          child: Icon(
-                            Icons.expand_more,
-                            size: 18,
-                            color: HubColors.label,
-                          ),
-                        ),
-                      ],
+    final head = InkWell(
+      key: ValueKey('fold_$id'),
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _toggleFold(id),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        child: Row(
+          children: [
+            lead,
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
+                  if (sub != null) Text(sub, style: mutedStyle, maxLines: 1),
+                ],
               ),
             ),
-          ),
+            if (note.isNotEmpty) ...[
+              SizedBox(width: 8),
+              EndNote(note, color: noteColor),
+            ],
+            SizedBox(width: 8),
+            AnimatedRotation(
+              turns: open ? .5 : 0,
+              duration: Duration(milliseconds: 150),
+              child: Icon(Icons.expand_more, size: 18, color: HubColors.label),
+            ),
+          ],
         ),
-        if (open) ...body,
-      ],
+      ),
+    );
+    Widget box = Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: RaisedBox(),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head,
+            if (open)
+              FlatSec(
+                title: title,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final part in body)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: HubColors.edge),
+                          ),
+                        ),
+                        child: part,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (live != null) box = LiveBorder(color: live, child: box);
+    return Padding(
+      padding: EdgeInsets.only(bottom: 14),
+      child: Lifted(child: box),
     );
   }
 
@@ -462,6 +478,7 @@ extension _HomeExtras on _HomeScreenState {
       'servers',
       lead: Dot(color),
       title: title,
+      live: o == null ? null : color,
       sub: [
         'القاعدة و${shopsCountAr(shops.length)}',
         if (last != null) 'آخر رد ${agoAr(last, now)}',
