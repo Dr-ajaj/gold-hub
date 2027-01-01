@@ -93,12 +93,22 @@ class _RaisedPainter extends BoxPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
     final under = shape.shift(const Offset(0, 7)).deflate(3);
     final frame = Paint()..shader = down(box.frameTop, box.frameBottom);
-    canvas.drawRRect(under, shadow);
     if (box.glass) {
-      // A ring only, so that the page shows through the face.
-      canvas.drawDRRect(shape, face, frame);
+      // Only around the box, so that nothing darkens what shows through.
+      canvas
+        ..save()
+        ..clipPath(
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect(rect.inflate(32))
+            ..addRRect(shape),
+        )
+        ..drawRRect(under, shadow)
+        ..restore()
+        ..drawDRRect(shape, face, frame);
     } else {
       canvas
+        ..drawRRect(under, shadow)
         // Its own thickness, seen a little from above.
         ..drawRRect(shape.shift(const Offset(0, 2)), Paint()..color = box.side)
         ..drawRRect(shape, frame);
