@@ -403,34 +403,30 @@ extension _HomeExtras on _HomeScreenState {
     if (live != null) box = LiveBorder(color: live, child: box);
     return Padding(
       padding: EdgeInsets.only(bottom: 14),
-      // Bottom up, so that the box is painted over what comes from under it.
-      child: Column(
-        verticalDirection: VerticalDirection.up,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          UnderDrawer(
-            key: ValueKey('drawer_$id'),
-            open: open,
-            child: FlatSec(
-              title: title,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, part) in body.indexed)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: i == 0
-                            ? null
-                            : Border(top: BorderSide(color: HubColors.edge)),
-                      ),
-                      child: part,
-                    ),
-                ],
-              ),
-            ),
+      child: UnderDrawer(
+        key: ValueKey('drawer_$id'),
+        open: open,
+        onClose: () {
+          if (HubPrefs.openFolds.contains(id)) _toggleFold(id);
+        },
+        box: Lifted(child: box),
+        child: FlatSec(
+          title: title,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, part) in body.indexed)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: i == 0
+                        ? null
+                        : Border(top: BorderSide(color: HubColors.edge)),
+                  ),
+                  child: part,
+                ),
+            ],
           ),
-          Lifted(child: box),
-        ],
+        ),
       ),
     );
   }
