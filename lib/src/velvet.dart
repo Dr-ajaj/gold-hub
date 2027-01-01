@@ -10,11 +10,11 @@ import 'package:flutter/widgets.dart';
 /// and how it is laid on a page. One for the whole app, so every open page
 /// shows the same cloth at the same moment.
 ///
-/// A page that shows it live listens to it, and only then does the clock run:
-/// about 20 pictures a second, together with the snow's own when it falls.
-/// Nothing runs in the other looks, or while the app is hidden. The shader
-/// draws each of those pictures once and keeps it: every frame in between (a
-/// scroll at 120 a second) only lays that picture down.
+/// A page that shows it live listens to it, and only then does the clock run,
+/// on every frame of the screen. Nothing runs in the other looks, or while
+/// the app is hidden. Never keep it as a picture (`toImageSync`): in a browser
+/// that reads it back from the graphics chip every time and stalls the page
+/// (0.0.45).
 class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   Velvet._();
   static final instance = Velvet._();
@@ -58,42 +58,6 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
       _failed = true;
       ready.value = true;
     }
-  }
-
-  /// The cloth as last drawn, for each size of page: when, and the picture.
-  final _drawn = <(int, int, int), (double, ui.Image)>{};
-
-  /// How often the shader has drawn (for the tests).
-  @visibleForTesting
-  int draws = 0;
-
-  ui.Image _picture(
-    ui.FragmentShader shader,
-    Size small,
-    double time,
-    Color ground,
-    double dpr,
-  ) {
-    final w = (small.width * dpr).ceil(), h = (small.height * dpr).ceil();
-    final key = (w, h, ground.toARGB32());
-    final had = _drawn[key];
-    if (had != null && had.$1 == time) return had.$2;
-    _set(shader, small, time, ground, dpr);
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder)
-      ..scale(w / small.width, h / small.height)
-      ..drawRect((Offset.zero & small).inflate(2), Paint()..shader = shader);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(w, h);
-    picture.dispose();
-    draws++;
-    _drawn.remove(key)?.$2.dispose();
-    // A page and the shorter one opened above the bar: a few sizes are enough.
-    while (_drawn.length >= 3) {
-      _drawn.remove(_drawn.keys.first)?.$2.dispose();
-    }
-    _drawn[key] = (time, image);
-    return image;
   }
 
   /// A tiny trial in this very browser. Without a graphics chip one page would
@@ -174,34 +138,37 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     }
     final seen = show * (live ? Curves.easeOut.transform(_shown) : 1);
     if (seen <= 0) return true;
-    final small = size / stretch(dpr);
-    final image = _picture(
-      shader,
-      small,
-      live ? _seconds : startAt,
-      ground,
-      dpr,
-    );
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      Offset.zero & size,
-      Paint()
-        ..filterQuality = FilterQuality.low
-        ..color = Color.fromRGBO(0, 0, 0, seen),
-    );
+    final s = stretch(dpr);
+    final small = size / s;
+    _set(shader, small, live ? _seconds : startAt, ground, dpr);
+    final box = Offset.zero & size;
+    final cloth = Paint()..shader = shader;
+    // Drawn small into a layer that the graphics chip stretches over the page.
+    final layer = Paint()..color = Color.fromRGBO(0, 0, 0, seen);
+    if (s > 1) {
+      layer.imageFilter = ui.ImageFilter.matrix(
+        Matrix4.diagonal3Values(s, s, 1).storage,
+        filterQuality: FilterQuality.low,
+      );
+    }
+    canvas
+      ..save()
+      ..clipRect(box)
+      ..saveLayer(box, layer)
+      ..drawRect((Offset.zero & small).inflate(2), cloth)
+      ..restore()
+      ..restore();
     return true;
   }
 
   // ------------------------------------------------------------------ clock
 
-  Timer? _rest;
   int? _frame;
   Duration? _last;
   bool _hidden = false;
 
   @visibleForTesting
-  bool get running => _rest != null || _frame != null;
+  bool get running => _frame != null;
 
   @override
   void addListener(VoidCallback listener) {
@@ -227,45 +194,26 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     _check();
   }
 
+  bool get _wanted => hasListeners && !_hidden && _program != null;
+
   void _check() {
-    final on = hasListeners && !_hidden && _program != null;
-    if (on == running) return;
-    if (on) {
+    if (_wanted == running) return;
+    if (_wanted) {
       _last = null;
-      _wait(const Duration(milliseconds: 34));
+      _next();
     } else {
-      _rest?.cancel();
-      _rest = null;
-      if (_frame case final f?) {
-        SchedulerBinding.instance.cancelFrameCallbackWithId(f);
-      }
+      SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
       _frame = null;
     }
   }
 
-  void _wait(Duration d) {
-    _rest?.cancel();
-    _rest = Timer(d, () {
-      _rest = null;
+  /// One step for every picture the screen shows (60, 120, whatever it does).
+  void _next() =>
       _frame = SchedulerBinding.instance.scheduleFrameCallback((now) {
         _frame = null;
         _step(now);
-        _wait(const Duration(milliseconds: 34));
+        if (_frame == null && _wanted) _next();
       });
-    });
-  }
-
-  /// The snow draws at [now] anyway: the cloth moves with that same picture
-  /// and keeps its own clock quiet.
-  void ride(Duration now) {
-    if (!running) return;
-    if (_frame case final f?) {
-      SchedulerBinding.instance.cancelFrameCallbackWithId(f);
-      _frame = null;
-    }
-    _step(now);
-    _wait(const Duration(milliseconds: 120));
-  }
 
   void _step(Duration now) {
     final dt = _last == null

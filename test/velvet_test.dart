@@ -121,14 +121,7 @@ void main() {
     }
     velvet.removeListener(count);
     expect(velvet.seconds - from, closeTo(2, .15));
-    expect(pictures, inInclusiveRange(28, 42), reason: 'about 20 a second');
-
-    // A frame with nothing new lays the kept picture down: no shader pass.
-    await t.pump();
-    final draws = velvet.draws;
-    t.renderObject(find.byType(CustomPaint).first).markNeedsPaint();
-    await t.pump();
-    expect(velvet.draws, draws);
+    expect(pictures, inInclusiveRange(115, 121), reason: 'every frame');
 
     // It goes on moving under a finger.
     final finger = await t.startGesture(const Offset(400, 300));

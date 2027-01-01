@@ -244,8 +244,6 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('fold_servers')));
-    await t.pumpAndSettle();
     final toggle = find.byKey(const ValueKey('mesh_toggle'));
     await t.ensureVisible(toggle);
     await t.pumpAndSettle();

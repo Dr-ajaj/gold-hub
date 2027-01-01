@@ -12,7 +12,6 @@ import 'hub_prefs.dart';
 import 'shell/ui.dart';
 import 'theme.dart';
 import 'tilt.dart';
-import 'velvet.dart';
 
 /// One flake. [depth] 0 = far (small, slow, faint), 1 = near.
 class Flake {
@@ -200,9 +199,7 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
   final _field = SnowField();
   final _moved = Ping();
 
-  /// The way from one drawing to the next: a short rest, then the next frame.
-  /// About 30 a second, half the work of a Ticker for flakes this slow.
-  Timer? _rest;
+  /// The way from one drawing to the next: every frame of the screen.
   int? _frame;
   Duration? _last;
 
@@ -211,7 +208,7 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
 
   bool get _on =>
       homeMotion && !_hidden && HubPrefs.snow.value && widget.allowed();
-  bool get _running => _rest != null || _frame != null;
+  bool get _running => _frame != null;
 
   @override
   void initState() {
@@ -250,8 +247,6 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
   }
 
   void _stop() {
-    _rest?.cancel();
-    _rest = null;
     if (_frame case final f?) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(f);
     }
@@ -261,10 +256,8 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
     Tilt.stop();
   }
 
-  void _wait() => _rest = Timer(const Duration(milliseconds: 26), () {
-    _rest = null;
-    _frame = SchedulerBinding.instance.scheduleFrameCallback(_draw);
-  });
+  void _wait() =>
+      _frame = SchedulerBinding.instance.scheduleFrameCallback(_draw);
 
   void _draw(Duration now) {
     _frame = null;
@@ -277,7 +270,6 @@ class _SnowLayerState extends State<SnowLayer> with WidgetsBindingObserver {
     _last = now;
     _field.step(dt, Tilt.side ?? 0);
     _moved.ping();
-    Velvet.instance.ride(now); // one picture for both
     _wait();
   }
 

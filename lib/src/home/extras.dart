@@ -342,188 +342,6 @@ extension _HomeExtras on _HomeScreenState {
     );
   }
 
-  /// One folded line of the phone's home; [body] stands under it when open.
-  Widget _fold(
-    String id, {
-    required Widget lead,
-    required String title,
-    String? sub,
-    String note = '',
-    Color? noteColor,
-    required List<Widget> body,
-  }) {
-    final open = HubPrefs.openFolds.contains(id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: 14),
-          child: Lifted(
-            child: DecoratedBox(
-              decoration: RaisedBox(),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: ValueKey('fold_$id'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _toggleFold(id),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                    child: Row(
-                      children: [
-                        lead,
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (sub != null)
-                                Text(sub, style: mutedStyle, maxLines: 1),
-                            ],
-                          ),
-                        ),
-                        if (note.isNotEmpty) ...[
-                          SizedBox(width: 8),
-                          EndNote(note, color: noteColor),
-                        ],
-                        SizedBox(width: 8),
-                        AnimatedRotation(
-                          turns: open ? .5 : 0,
-                          duration: Duration(milliseconds: 150),
-                          child: Icon(
-                            Icons.expand_more,
-                            size: 18,
-                            color: HubColors.label,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (open) ...body,
-      ],
-    );
-  }
-
-  Widget _foldIcon(IconData icon) => Icon(icon, size: 18, color: HubColors.sand);
-
-  /// All the servers in one line: whether anything needs a look.
-  Widget _serversLine(List<HubShop> shops, List<Widget> body) {
-    final now = DateTime.now();
-    final o = _overview;
-    var bad = 0, worst = false, unknown = 0;
-    DateTime? last;
-    for (final s in shops) {
-      final ping = _pings[s.id];
-      final state = serverState(ping, now);
-      final offline = o?.snap(s)?.connected == false;
-      if (offline || state == ServerState.asleep) {
-        bad++;
-        worst = true;
-      } else if (state == ServerState.nearSleep) {
-        bad++;
-      } else if (state == ServerState.unknown) {
-        unknown++;
-      }
-      final t = DateTime.tryParse('${ping?['last_ok'] ?? ''}')?.toLocal();
-      if (t != null && (last == null || t.isAfter(last))) last = t;
-    }
-    final hubDown = o != null && _today == null;
-    final title = o == null
-        ? 'جارٍ فحص السيرفرات…'
-        : hubDown
-        ? 'سيرفر القاعدة غير متصل'
-        : bad == 1
-        ? 'سيرفر واحد يحتاج انتباهك'
-        : bad > 1
-        ? '$bad سيرفرات تحتاج انتباهك'
-        : unknown > 0
-        ? 'بعض السيرفرات لم يُقَس بعد'
-        : 'السيرفرات كلها تعمل';
-    final color = o == null
-        ? HubColors.outline
-        : hubDown || worst
-        ? HubColors.danger
-        : bad > 0 || unknown > 0
-        ? HubColors.warn
-        : HubColors.sage;
-    return _fold(
-      'servers',
-      lead: Dot(color),
-      title: title,
-      sub: [
-        'القاعدة و${shopsCountAr(shops.length)}',
-        if (last != null) 'آخر رد ${agoAr(last, now)}',
-      ].join(' · '),
-      body: body,
-    );
-  }
-
-  Widget _moneyFold() {
-    final (due, late) = _overview?.dueThisMonth(DateTime.now()) ?? (0, 0);
-    return _fold(
-      'money',
-      lead: _foldIcon(Icons.payments_outlined),
-      title: 'المال',
-      note: _overview == null
-          ? ''
-          : due == 0
-          ? 'لا مستحقات هذا الشهر'
-          : late == 0
-          ? 'مستحق $due'
-          : 'مستحق $due · متأخر $late',
-      noteColor: late > 0 ? HubColors.danger : null,
-      body: [_income()],
-    );
-  }
-
-  Widget _workFold() {
-    final open = _leads.where((l) => l['done'] != true).length;
-    final trial = _leads.any(waitingTrial);
-    return _fold(
-      'work',
-      lead: _foldIcon(Icons.event_note_outlined),
-      title: 'أعمالي',
-      note: trial
-          ? 'طلب تجربة جديد'
-          : open > 0
-          ? 'مفتوح $open'
-          : '',
-      noteColor: trial ? HubColors.warn : null,
-      body: [_work()],
-    );
-  }
-
-  Widget _shopsFold(List<HubShop> shops) {
-    final o = _overview;
-    return _fold(
-      'shops',
-      lead: _foldIcon(Icons.storefront_outlined),
-      title: 'المحلات',
-      note: o == null ? '' : 'متصل ${o.connected.length} من ${shops.length}',
-      body: [_shopsSec(shops)],
-    );
-  }
-
-  Widget _recentFold(List<HubShop> shops) => _fold(
-    'recent',
-    lead: _foldIcon(Icons.history),
-    title: 'آخر الحركات',
-    note: _audit.isEmpty ? '' : _actionAr(_audit.first['action']),
-    body: [_recent(shops)],
-  );
-
   /// Every server: the last automatic call, when the week counted from the
   /// last answer ends, and the days left. An estimate: Supabase does not
   /// publish its own counter.
@@ -592,15 +410,7 @@ extension _HomeExtras on _HomeScreenState {
           'status': 200,
           'last_ok': now.toIso8601String(),
         }),
-        ..._homeRows(
-          'servers',
-          shops,
-          (s) => row(s.id, s.name, _pings[s.id]),
-          keep: (s) => const {
-            ServerState.nearSleep,
-            ServerState.asleep,
-          }.contains(serverState(_pings[s.id], now)),
-        ),
+        for (final s in shops) row(s.id, s.name, _pings[s.id]),
       ],
     );
   }
@@ -648,7 +458,8 @@ extension _HomeExtras on _HomeScreenState {
       key: ValueKey('health'),
       title: 'صحة المحلات',
       children: [
-        ..._homeRows('health', shops, (s) {
+        for (final s in shops)
+          () {
             final snap = o.snap(s);
             final score = snap == null ? null : healthScore(snap, now);
             final alerts = snap == null
@@ -702,10 +513,7 @@ extension _HomeExtras on _HomeScreenState {
               ),
               _ => row,
             };
-        }, keep: (s) => const {
-          ServerState.nearSleep,
-          ServerState.asleep,
-        }.contains(serverState(_pings[s.id], now))),
+          }(),
       ],
     );
   }
