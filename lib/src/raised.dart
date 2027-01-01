@@ -20,7 +20,7 @@ class RaisedBox extends Decoration {
   final bool glass;
 
   /// How solid the face of a [glass] box is.
-  static const glassFace = .74;
+  static const glassFace = .82;
 
   /// Where the colours are (0 = صباح, 1 = العصر, 2 = ليلي).
   final double look;
