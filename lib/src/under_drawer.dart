@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'home/widgets.dart' show homeMotion;
 import 'theme.dart';
 
-/// A box and what it holds. The list slides out from under the box and back
-/// as a narrower tongue joined to it (preview of model 3, 2027-01-01). Its lower edge can be taken by a finger, pushed up and thrown:
+/// A box and what it holds. The list slides out from under the box and back,
+/// and lies lower than it: narrower, darker, flat, with the box's shadow on
+/// its top. Its lower edge can be taken by a finger, pushed up and thrown:
 /// it goes back under the box, and the box shakes softly.
 class UnderDrawer extends StatefulWidget {
   const UnderDrawer({
@@ -132,33 +133,54 @@ class _UnderDrawerState extends State<UnderDrawer>
     }
   }
 
-  /// The tongue stands in from the box by [_inset]; [_curve] rounds its
-  /// shoulders and its lower corners.
-  static const _inset = 22.0, _curve = 16.0;
+  static const _round = Radius.circular(12);
+  static const _bottom = BorderRadius.vertical(bottom: _round);
 
   Widget _layer() {
-    // A hair darker than the boxes, whatever the look.
+    // A little darker than the boxes, whatever the look.
     final face = Color.alphaBlend(
-      Colors.black.withValues(alpha: HubColors.dark ? .24 : .02),
+      Colors.black.withValues(alpha: HubColors.dark ? .30 : .045),
       HubColors.card,
     );
-    return CustomPaint(
+    final shade = Colors.black.withValues(alpha: HubColors.dark ? .55 : .16);
+    return Padding(
       key: _layerKey,
-      painter: _Tongue(face, HubColors.edge),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: _inset + 1),
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      // The thin edge at the sides and below; none at the top, under the box.
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(1, 0, 1, 1),
+        decoration: BoxDecoration(color: HubColors.edge, borderRadius: _bottom),
         child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(
-            bottom: Radius.circular(_curve),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 4, 5, 1),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [widget.child, _grip()],
-              ),
+          borderRadius: _bottom,
+          child: ColoredBox(
+            color: face,
+            child: Stack(
+              children: [
+                Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [widget.child, _grip()],
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 13,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [shade, shade.withValues(alpha: 0)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -245,40 +267,4 @@ class _UnderDrawerState extends State<UnderDrawer>
       children: [list, box],
     );
   }
-}
-
-/// The list joined to its box as one piece: the shoulders curve out of the
-/// box's lower edge and run into straight sides.
-class _Tongue extends CustomPainter {
-  _Tongue(this.face, this.edge);
-  final Color face, edge;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const inset = _UnderDrawerState._inset, r = _UnderDrawerState._curve;
-    final w = size.width, h = size.height;
-    if (h <= 0) return;
-    final bend = math.min(r, h / 2);
-    final path = Path()
-      ..moveTo(inset - bend, 0)
-      ..quadraticBezierTo(inset, 0, inset, bend)
-      ..lineTo(inset, h - bend)
-      ..quadraticBezierTo(inset, h, inset + bend, h)
-      ..lineTo(w - inset - bend, h)
-      ..quadraticBezierTo(w - inset, h, w - inset, h - bend)
-      ..lineTo(w - inset, bend)
-      ..quadraticBezierTo(w - inset, 0, w - inset + bend, 0);
-    canvas
-      ..drawPath(path, Paint()..color = face)
-      ..drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = edge,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_Tongue old) => old.face != face || old.edge != edge;
 }
