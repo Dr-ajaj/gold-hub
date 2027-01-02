@@ -277,7 +277,7 @@ class _IntroPainter extends CustomPainter {
       stone.width,
       head: _part(.22, 2.85),
       time: c.value * _IntroGateState._total,
-      lift: .16,
+      lift: .06,
       wide: .6,
       turn: 2.1,
       colors: const [Color(0xFF2E070F), Color(0xFF7A1B2B), Color(0xFFC25A62)],
@@ -287,7 +287,7 @@ class _IntroPainter extends CustomPainter {
       stone.width,
       head: _part(.08, 2.72),
       time: c.value * _IntroGateState._total,
-      lift: 0,
+      lift: -.1,
       wide: 1,
       turn: 0,
       colors: const [Color(0xFF4A2F22), Color(0xFFB09470), Color(0xFFF3E6CC)],
@@ -518,7 +518,7 @@ _P _cross(_P a, _P b) => (
 );
 
 /// The way one length flies: in from the lower left, one and a half times
-/// round the stone on a tipped ring, and away to the upper right.
+/// round the stone on a tipped ring, then across its front and up away.
 final _way = () {
   _P bezier(_P a, _P b, _P c, _P d, double t) {
     final m = 1 - t;
@@ -548,9 +548,9 @@ final _way = () {
     for (var i = 0; i <= 110; i++)
       bezier(
         ring(1),
-        (x: .72, y: -.12, z: 1.0),
-        (x: 1.3, y: -1.5, z: .7),
-        (x: 3.6, y: -2.1, z: -.1),
+        (x: .72, y: -.2, z: .95),
+        (x: .55, y: -1.45, z: .7),
+        (x: -2.3, y: -2.9, z: .1),
         i / 110,
       ),
   ];
@@ -623,7 +623,7 @@ class _Ribbon {
       final face = _unit(_cross(along, side));
       // It opens out as it leaves, and both ends come to a point.
       final open = Curves.easeInOut.transform(
-        ((s - _way.leaves) / (all - _way.leaves)).clamp(0.0, 1.0),
+        ((s - _way.leaves) / 2.2).clamp(0.0, 1.0),
       );
       final ends = math.min(
         1.0,
