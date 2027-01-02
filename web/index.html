@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/h-7xurd54edw/app/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!--
+    The intro shows on every opening of the page, as in the shops' app: swiped
+    away and opened again included. Not for a page the browser itself dropped
+    behind others and loads again.
+  -->
+  <script>window.hubFreshOpen = !document.wasDiscarded;</script>
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <!-- «default»: the bar over the installed app takes the page's colour. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Database">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Database</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    The colour around the app (status bar, first paint) follows «الشكل».
+    iPadOS 26 reads the page's background and a fixed strip at its top edge,
+    older ones and Android read theme-color. Here with the saved look, before
+    the app loads; then lib/src/page_color_web.dart calls it on every change.
+    The colours are HubColors.bg (lib/src/theme.dart).
+  -->
+  <style>
+    html, body { background-color: var(--hub-bg, #000000); }
+    #hub-top { position: fixed; top: 0; left: 0; right: 0; height: 12px;
+      background-color: var(--hub-bg, #000000); pointer-events: none; }
+  </style>
+  <script>
+    (function () {
+      var shown = '', again = 0;
+      function strip() {
+        if (!document.body) return;
+        var s = document.getElementById('hub-top');
+        if (!s) {
+          s = document.createElement('div');
+          s.id = 'hub-top';
+          document.body.insertBefore(s, document.body.firstChild);
+        }
+        // Taken away and put back: iPadOS then looks at the colour again.
+        s.style.display = 'none';
+        clearTimeout(again);
+        again = setTimeout(function () { s.style.display = 'block'; }, 120);
+      }
+      window.hubPageColor = function (color, dark) {
+        if (color === shown) return;
+        shown = color;
+        var root = document.documentElement;
+        root.style.setProperty('--hub-bg', color);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        // The same tag that Flutter writes to.
+        var m = document.getElementById('flutterweb-theme');
+        if (!m) {
+          m = document.createElement('meta');
+          m.id = 'flutterweb-theme';
+          m.name = 'theme-color';
+          document.head.appendChild(m);
+        }
+        m.content = color;
+        strip();
+      };
+      var look = null, dark = true;
+      try {
+        look = JSON.parse(localStorage.getItem('flutter.look'));
+        dark = localStorage.getItem('flutter.dark') !== 'false';
+      } catch (e) {}
+      if (look === 'system') {
+        look = window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'night' : 'light';
+      }
+      if (!look) look = dark ? 'night' : 'light';
+      window.hubPageColor(
+        { light: '#F4F1DE', dusk: '#2A0F16' }[look] || '#000000',
+        look !== 'light');
+      document.addEventListener('DOMContentLoaded', strip);
+    })();
+  </script>
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="own_session.js"></script>
+  <script src="push.js"></script>
+  <script src="passkey.js"></script>
+  <script src="tilt.js"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
