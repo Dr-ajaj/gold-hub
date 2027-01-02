@@ -474,6 +474,7 @@ class SnowRow extends StatelessWidget {
       return DRow(
         key: const ValueKey('snowRow'),
         title: 'الثلج',
+        icon: Icons.ac_unit,
         sub: 'ثلج خفيف فوق الصفحات يتبع ميل الجهاز',
         end: [
           if (ask) ...[

@@ -191,6 +191,21 @@ class Dot extends StatelessWidget {
   );
 }
 
+/// The roomy form of the rows, for a big screen (tablet, desk): larger
+/// rows with their icon in a ring, and actions as wide ovals of one size.
+class Roomy extends InheritedWidget {
+  const Roomy({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Roomy>() != null;
+
+  /// One size for every oval and for the room the switches stand in.
+  static const actWidth = 108.0, actHeight = 36.0;
+
+  @override
+  bool updateShouldNotify(Roomy old) => false;
+}
+
 /// One compact row (the preview's `.r`): dot, title + muted sub line, and
 /// things on the end. Tapping the row runs [onTap].
 class DRow extends StatelessWidget {
@@ -204,10 +219,14 @@ class DRow extends StatelessWidget {
     this.onTap,
     this.titleStyle,
     this.ltrTitle = false,
+    this.icon,
   });
   final String title;
   final String? sub;
   final Color? subColor;
+
+  /// Shown in the roomy form only.
+  final IconData? icon;
 
   /// Colour of the dot; null = no dot.
   final Color? dot;
@@ -220,13 +239,29 @@ class DRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final roomy = Roomy.of(context);
     final body = Padding(
-      padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+      padding: EdgeInsets.symmetric(
+        horizontal: roomy ? 16 : 13,
+        vertical: roomy ? 11 : 9,
+      ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: 26),
+        constraints: BoxConstraints(minHeight: roomy ? 40 : 26),
         child: Row(
           children: [
             if (dot != null) ...[Dot(dot), SizedBox(width: 10)],
+            if (roomy && icon != null) ...[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: HubColors.edge),
+                ),
+                child: Icon(icon, size: 19, color: HubColors.sand),
+              ),
+              SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,7 +271,8 @@ class DRow extends StatelessWidget {
                     title,
                     textDirection: ltrTitle ? TextDirection.ltr : null,
                     style:
-                        titleStyle ?? TextStyle(fontSize: 13.5, height: 1.35),
+                        titleStyle ??
+                        TextStyle(fontSize: roomy ? 15 : 13.5, height: 1.35),
                   ),
                   if (sub != null && sub!.isNotEmpty)
                     Text(
@@ -244,6 +280,7 @@ class DRow extends StatelessWidget {
                       style: mutedStyle.copyWith(
                         color: subColor ?? HubColors.label,
                         height: 1.35,
+                        fontSize: roomy ? 12.5 : null,
                       ),
                     ),
                 ],
@@ -265,21 +302,47 @@ class ActText extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(8),
-    onTap: onTap,
-    child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
-          color: onTap == null ? HubColors.label : (color ?? HubColors.sand),
-        ),
+  Widget build(BuildContext context) {
+    final roomy = Roomy.of(context);
+    final words = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: roomy ? 13 : 12.5,
+        fontWeight: FontWeight.w500,
+        color: onTap == null ? HubColors.label : (color ?? HubColors.sand),
       ),
-    ),
-  );
+    );
+    if (roomy) {
+      return Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: HubColors.edge)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: Roomy.actWidth,
+            height: Roomy.actHeight,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: words,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: words,
+      ),
+    );
+  }
 }
 
 /// Muted text on the end of a row (times, counts).
@@ -626,7 +689,22 @@ class MiniSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final String label;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    if (!Roomy.of(context)) return _switch();
+    // The same switch, a size up, in the middle of the column of ovals.
+    return SizedBox(
+      width: Roomy.actWidth,
+      child: Center(
+        child: SizedBox(
+          width: 50,
+          height: 44,
+          child: FittedBox(child: _switch()),
+        ),
+      ),
+    );
+  }
+
+  Widget _switch() => Semantics(
     toggled: value,
     label: label,
     child: GestureDetector(

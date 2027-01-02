@@ -1746,11 +1746,8 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     }
-    return _pageList(
-      wide,
-      key: ValueKey('page_messages'),
-      onRefresh: _refresh,
-      [
+    final desk = _desk(wide);
+    final page = <Widget>[
         PageHead(
           'الرسائل',
           meta: o == null
@@ -1758,12 +1755,14 @@ class _HomeScreenState extends State<HomeScreen> {
               : unread == null
               ? ''
               : messagesMeta(o.unreadMessages, o.requests.length),
-          end: FillPill(
-            'رسالة للمحلات',
-            key: ValueKey('broadcast'),
-            small: true,
-            onPressed: () => _openTool('رسائل وثيمات وإقفال', shops),
-          ),
+          end: desk
+              ? null
+              : FillPill(
+                  'رسالة للمحلات',
+                  key: ValueKey('broadcast'),
+                  small: true,
+                  onPressed: () => _openTool('رسائل وثيمات وإقفال', shops),
+                ),
         ),
         if (asks.isNotEmpty) Sec(key: ValueKey('msgRequests'), title: 'طلبات المحادثة', note: '${asks.length}', children: asks),
         if (devices.isNotEmpty) Sec(key: ValueKey('msgDevices'), title: 'طلبات الأجهزة', note: '${devices.length}', children: devices),
@@ -1783,7 +1782,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Sec(
           children: [
             DRow(
-              title: 'إشعارات الموبايل',
+              title: 'إشعارات الموبايل', icon: Icons.notifications_outlined,
               sub: 'إشعار لموبايلات أصحاب المحلات',
               onTap: () => _openTool('إشعارات الموبايل', shops),
               end: [
@@ -1794,7 +1793,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             DRow(
-              title: 'التنبيهات',
+              title: 'التنبيهات', icon: Icons.warning_amber_outlined,
               sub: 'كل تنبيهات المحلات بمكان واحد',
               onTap: () => _openTool('التنبيهات', shops),
               end: [
@@ -1803,9 +1802,91 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+    ];
+    if (!desk) {
+      return _pageList(
+        wide,
+        key: ValueKey('page_messages'),
+        onRefresh: _refresh,
+        page,
+      );
+    }
+    // Big screen: what came in on the start side, what goes out beside it.
+    Widget tile(IconData icon, String title, String sub, String act, Key? key, VoidCallback onTap) => Sec(
+      children: [
+        DRow(key: key, icon: icon, title: title, sub: sub, onTap: onTap, end: [ActText(act, onTap: onTap)]),
+      ],
+    );
+    final tools = page.removeLast() as Sec;
+    final head = page.removeAt(0);
+    if (o != null && rows.isEmpty) {
+      page.removeLast();
+      page.add(
+        Sec(
+          key: ValueKey('conversations'),
+          children: [
+            SizedBox(
+              height: 244,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.forum_outlined, size: 40, color: HubColors.label),
+                  const SizedBox(height: 12),
+                  Text('لا توجد رسائل', style: mutedStyle.copyWith(fontSize: 14)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return _pageList(
+      wide,
+      key: ValueKey('page_messages'),
+      onRefresh: _refresh,
+      max: 1160,
+      [
+        Roomy(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              head,
+              _columns(page, [
+                tile(
+                  Icons.campaign_outlined,
+                  'رسالة للمحلات',
+                  'رسائل وثيمات وإقفال',
+                  'اكتب',
+                  ValueKey('broadcast'),
+                  () => _openTool('رسائل وثيمات وإقفال', shops),
+                ),
+                tools,
+              ], flex: const (3, 2)),
+            ],
+          ),
+        ),
       ],
     );
   }
+
+  /// A screen with room for two columns (tablet turned sideways, desk).
+  bool _desk(bool wide) => wide && MediaQuery.sizeOf(context).width >= 1000;
+
+  Widget _columns(List<Widget> first, List<Widget> second, {(int, int) flex = (1, 1)}) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (i, side) in [first, second].indexed) ...[
+        if (i > 0) const SizedBox(width: 16),
+        Expanded(
+          flex: i == 0 ? flex.$1 : flex.$2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: side,
+          ),
+        ),
+      ],
+    ],
+  );
 
   // ------------------------------------------------------------ settings
 
@@ -1837,12 +1918,13 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
-    return _pageList(wide, key: ValueKey('page_settings'), [
-      PageHead('الإعدادات', meta: _roleLine),
+    final desk = _desk(wide);
+    final head = PageHead('الإعدادات', meta: _roleLine);
+    final boxes = <Widget>[
       Sec(
         children: [
           DRow(
-            title: 'القفل بالبصمة أو PIN',
+            title: 'القفل بالبصمة أو PIN', icon: Icons.fingerprint,
             sub: [
               HubSecurity.hasPin ? 'PIN مفعّل' : 'لا يوجد PIN',
               if (HubSecurity.bioOn) 'البصمة مفعّلة',
@@ -1852,7 +1934,7 @@ class _HomeScreenState extends State<HomeScreen> {
             end: [ActText('افتح', onTap: settings)],
           ),
           DRow(
-            title: 'قفل تلقائي',
+            title: 'قفل تلقائي', icon: Icons.lock_clock_outlined,
             sub: 'بعد ${HubPrefs.lockMinutes} دقايق بلا استعمال',
             end: [
               MiniSwitch(
@@ -1869,7 +1951,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (HubPrefs.admin)
             DRow(
               key: ValueKey('readOnlyRow'),
-              title: 'وضع القراءة فقط',
+              title: 'وضع القراءة فقط', icon: Icons.visibility_outlined,
               sub: 'لا تعديل على أي محل ما دام مفعّلاً',
               end: [
                 MiniSwitch(
@@ -1882,7 +1964,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           DRow(
             key: ValueKey('currencyRow'),
-            title: 'العملة',
+            title: 'العملة', icon: Icons.payments_outlined,
             sub: 'لعرض مجاميع الدفعات (حسب أسعار الصرف)',
             onTap: _pickCurrency,
             end: [
@@ -1891,15 +1973,24 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           DRow(
             key: ValueKey('lookRow'),
-            title: 'الشكل',
+            title: 'الشكل', icon: Icons.palette_outlined,
             sub: 'اضغط هنا للمزامنة مع نظام الجهاز',
             onTap: _syncLook,
-            end: [LookButton(look: HubPrefs.shown, onTap: _stepLook)],
+            end: [
+              desk
+                  ? SizedBox(
+                      width: Roomy.actWidth,
+                      child: Center(
+                        child: LookButton(look: HubPrefs.shown, onTap: _stepLook),
+                      ),
+                    )
+                  : LookButton(look: HubPrefs.shown, onTap: _stepLook),
+            ],
           ),
           const SnowRow(),
           DRow(
             key: ValueKey('depthRow'),
-            title: 'العمق (3D)',
+            title: 'العمق (3D)', icon: Icons.layers_outlined,
             sub: 'صناديق بارزة تميل مع اللمس',
             end: [
               MiniSwitch(
@@ -1916,7 +2007,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           DRow(
             key: ValueKey('plansRow'),
-            title: 'الباقات',
+            title: 'الباقات', icon: Icons.workspace_premium_outlined,
             onTap: () => _open(PlansScreen(hub: widget.hub)),
             end: [
               ActText('افتح', onTap: () => _open(PlansScreen(hub: widget.hub))),
@@ -1928,7 +2019,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: 'الإصدارات',
         children: [
           DRow(
-            title: 'قاعدة البيانات',
+            title: 'قاعدة البيانات', icon: Icons.dns_outlined,
             end: [
               FutureBuilder<String>(
                 future: _version,
@@ -1937,7 +2028,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           DRow(
-            title: 'تطبيق المحلات',
+            title: 'تطبيق المحلات', icon: Icons.phone_iphone,
             sub: [
               latest > 0 ? 'آخر نسخة $latest' : 'آخر نسخة لم تُقرأ',
               crashLine(),
@@ -1948,13 +2039,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           DRow(
             key: ValueKey('whatsNewRow'),
-            title: 'ما الجديد',
+            title: 'ما الجديد', icon: Icons.auto_awesome_outlined,
             sub: 'تحديثات تظهر لأصحاب المحلات في التطبيق',
             onTap: () => _openWhatsNew(shops),
             end: [ActText('افتح', onTap: () => _openWhatsNew(shops))],
           ),
           DRow(
-            title: 'الأعطال',
+            title: 'الأعطال', icon: Icons.bug_report_outlined,
             sub: 'أخطاء تطبيقات المحلات وأسبابها',
             end: [
               ActText('افتح', onTap: () => _openTool('تقارير الأعطال', shops)),
@@ -1994,21 +2085,73 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      Sec(
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ActText(
-                'خروج',
-                key: ValueKey('signOut'),
-                color: HubColors.danger,
-                onTap: widget.onSignOut,
+      // Big screen: a slim oval as wide as its column, with no box around it
+      // (owner, 2027-01-02). Phone: the line as it was.
+      if (desk)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Material(
+            color: HubColors.card,
+            shape: StadiumBorder(side: BorderSide(color: HubColors.edge)),
+            child: InkWell(
+              key: ValueKey('signOut'),
+              customBorder: const StadiumBorder(),
+              onTap: widget.onSignOut,
+              child: SizedBox(
+                height: 36,
+                child: Center(
+                  child: Text(
+                    'خروج',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: HubColors.danger,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ],
+        )
+      else
+        Sec(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ActText(
+                  'خروج',
+                  key: ValueKey('signOut'),
+                  color: HubColors.danger,
+                  onTap: widget.onSignOut,
+                ),
+              ),
+            ),
+          ],
+        ),
+    ];
+    if (!desk) {
+      return _pageList(wide, key: ValueKey('page_settings'), [head, ...boxes]);
+    }
+    // Big screen: the same lines, named groups in two columns.
+    final first = (boxes[0] as Sec).children;
+    final looks = first.indexWhere((w) => w.key == const ValueKey('currencyRow'));
+    return _pageList(wide, key: ValueKey('page_settings'), max: 1160, [
+      Roomy(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head,
+            _columns(
+              [
+                Sec(title: 'الأمان', children: first.sublist(0, looks)),
+                Sec(title: 'العرض', children: first.sublist(looks)),
+              ],
+              boxes.sublist(1),
+            ),
+          ],
+        ),
       ),
     ]);
   }
