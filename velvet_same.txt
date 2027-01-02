@@ -1,0 +1,17 @@
+300x650 t=7.0 max=0 over1=0 varied=true ms 111 -> 93
+300x650 t=61.0 max=0 over1=0 varied=true ms 105 -> 113
+300x650 t=233.0 max=0 over1=0 varied=true ms 99 -> 86
+300x650 t=501.0 max=0 over1=0 varied=true ms 99 -> 87
+666x888 t=7.0 max=0 over1=0 varied=true ms 304 -> 260
+666x888 t=61.0 max=0 over1=0 varied=true ms 341 -> 266
+666x888 t=233.0 max=0 over1=0 varied=true ms 303 -> 258
+666x888 t=501.0 max=0 over1=0 varied=true ms 305 -> 257
+888x666 t=7.0 max=0 over1=0 varied=true ms 305 -> 250
+888x666 t=61.0 max=0 over1=0 varied=true ms 309 -> 241
+888x666 t=233.0 max=0 over1=0 varied=true ms 304 -> 245
+888x666 t=501.0 max=0 over1=0 varied=true ms 296 -> 257
+900x520 t=7.0 max=0 over1=0 varied=true ms 237 -> 195
+900x520 t=61.0 max=0 over1=0 varied=true ms 239 -> 200
+900x520 t=233.0 max=0 over1=0 varied=true ms 241 -> 197
+900x520 t=501.0 max=0 over1=0 varied=true ms 239 -> 199
+worst=0

@@ -1,0 +1,318 @@
+Resolving dependencies...
+Downloading packages...
+  archive 4.7.1 (4.8.3 available)
+  bidi 2.0.13 (3.0.1 available)
+  cli_util 0.4.2 (0.6.2 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.1.7 (1.1.8 available)
+  dart_jsonwebtoken 3.4.1 (3.4.2 available)
+  firebase_core 5.2.0 (5.3.0 available)
+  firebase_core_web 4.2.0 (4.3.0 available)
+  firebase_messaging 17.1.0 (17.2.0 available)
+  firebase_messaging_platform_interface 4.12.0 (4.12.1 available)
+  functions_client 2.7.1 (2.7.2 available)
+  gotrue 2.27.3 (2.27.4 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  image 4.13.1 (4.15.1 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  local_auth 3.0.2 (3.0.4 available)
+  local_auth_android 2.3.2 (2.4.0 available)
+  local_auth_darwin 2.0.5 (2.2.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.12.0 (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  postgrest 2.9.1 (2.9.2 available)
+  qr 3.0.3 (4.0.1 available)
+  supabase 2.16.5 (2.16.7 available)
+  supabase_flutter 2.18.3 (2.18.6 available)
+  test_api 0.7.14 (0.7.16 available)
+  url_launcher_android 6.3.35 (6.3.36 available)
+  vector_math 2.4.3 (2.4.4 available)
+  yet_another_json_isolate 2.1.1 (2.1.2 available)
+Got dependencies!
+37 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+
+::group::✅ Passing tests
+✅ /home/runner/work/gold-hub/gold-hub/test/package_link_test.dart: a package sets every switch it decides, on or off, and none else
+✅ /home/runner/work/gold-hub/gold-hub/test/package_link_test.dart: on a shop page: no switch without an effect
+✅ /home/runner/work/gold-hub/gold-hub/test/package_link_test.dart: tools no package decides have their own switches
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: secret is 32 random bytes, base64url, no padding
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: same random source gives the same secret (seeded)
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: hash matches the push function (sha256 hex)
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: push url points at the hub push function
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: missing shop function is recognised
+✅ /home/runner/work/gold-hub/gold-hub/test/push_setup_test.dart: messages for each outcome
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: header, the 3 tabs and the members cards
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: old tab numbers land on the new tabs
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: the member sheet has the role control and the password field
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: owner: «مدة الدخول» with a note, saved on its own
+✅ /home/runner/work/gold-hub/gold-hub/test/open_app_button_test.dart: «فتح التطبيق» sits left of the tabs for a published shop
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: the last owner cannot be removed
+✅ /home/runner/work/gold-hub/gold-hub/test/open_app_button_test.dart: no button for a shop without a published app
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: «حذف الحساب»: the admin's alone, two questions, last owner refused
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: «أنشئ الحساب بكلمة السر» for a member who never signed up
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: a member with an account keeps «غيّر كلمة السر», no create
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: hub staff never see «أنشئ الحساب بكلمة السر»
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: «أنشئ الحساب بكلمة السر» refusals in Arabic
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: hub staff never see «حذف الحساب»
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: «تصفير كامل لبيانات المحل» sits in «إجراءات حساسة»
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: reset questions: what goes, what stays; «تصفير» typed
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: «حذف الحساب» refusals in Arabic
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: every old tab number renders in preview at 600.0
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: shops page: the country bar counts and filters
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: a Saudi shop gets its own switches, no pound prices
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: a Syrian shop looks as before
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: limits come from the shop server, an older one has none
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: limits: a typed number makes the version the shop's own
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_members_tab_test.dart: every old tab number renders in preview at 1200.0
+✅ /home/runner/work/gold-hub/gold-hub/test/saudi_section_test.dart: new shop: the currency follows the country
+✅ /home/runner/work/gold-hub/gold-hub/test/update_check_test.dart: newer build offers the platform file
+✅ /home/runner/work/gold-hub/gold-hub/test/update_check_test.dart: same or newer running build: nothing
+✅ /home/runner/work/gold-hub/gold-hub/test/update_check_test.dart: web falls back to top-level build
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: the seed of v012 matches the sample packages
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: switches: only keys the shop server knows, only what differs
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: limits: only what the shop server knows; its other numbers stay
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: every feature is linked, never locked, or marked as not ready
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: a shop row: follows the package, or keeps its own when custom
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: a month more: short months, still running, already ended
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: monthly: only the payments of the month that is due next
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: google maps links, typed limits and numbers
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: catalog: four packages with both prices
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: shop page: a feature switch makes the package custom
+✅ /home/runner/work/gold-hub/gold-hub/test/plans_test.dart: read-only mode blocks package changes
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_plans_a_test.dart: settings: read-only row switches it, home banner turns it off
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_plans_a_test.dart: support login: no read-only row and no banner
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_plans_a_test.dart: payment type: two segments, header shows the pick
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_plans_a_test.dart: license card: price, paid, remaining and owner
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_plans_a_test.dart: paidSummary: once counts all, yearly only the current year
+✅ /home/runner/work/gold-hub/gold-hub/test/fold_drag_test.dart: an open list: its edge throws it shut, the rest scrolls
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: everyone of the shop is in the list; a conversation opens on its own page
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: a server before v182: the owner only
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: the buttons are the ones the server knows
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: a button takes what it needs with it, both ways
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: record a voice reply, then close: all gone, one line stays
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: a picture waits with its words, the microphone stays; then both go
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: answering a message
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: support only: chats, shops and the account, nothing else
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: the shop's words in my language; mine stay
+✅ /home/runner/work/gold-hub/gold-hub/test/support_close_test.dart: wide: the list stays beside the conversation; Enter sends (variant: TargetPlatform.windows)
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: each button alone opens something and draws without errors
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: no buttons: only the account page
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: the admin chooses the buttons of a person
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: no code turned on: the password alone signs in, as before
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: password alone owes the code; either phone opens
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: a session older than the code is caught by asking the server
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: an unfinished phone neither counts nor piles up
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: a new person gets a code to pass on
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: tablet: the buttons beside the list
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: a shop's server an employee goes through the ticket, never straight
+✅ /home/runner/work/gold-hub/gold-hub/test/staff_test.dart: a shop's server an ended ticket is asked for again once
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: screens sign-in asks for the code before opening
+✅ /home/runner/work/gold-hub/gold-hub/test/look_test.dart: the button goes فاتح, غروب, ليلي and back the same way
+✅ /home/runner/work/gold-hub/gold-hub/test/look_test.dart: a phone that had «ليلي» keeps it; the choice stays
+✅ /home/runner/work/gold-hub/gold-hub/test/look_test.dart: «ليلي» is truly black and readable; the other two are as they were
+✅ /home/runner/work/gold-hub/gold-hub/test/look_test.dart: the bars over the app follow the look
+✅ /home/runner/work/gold-hub/gold-hub/test/look_test.dart: the web page starts with the same three colours
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: screens auto-lock: the password asks for the code again
+✅ /home/runner/work/gold-hub/gold-hub/test/velvet_test.dart: the cloth is drawn, moves, and starts over without a jump
+✅ /home/runner/work/gold-hub/gold-hub/test/velvet_test.dart: words outside the boxes stay readable on the cloth
+✅ /home/runner/work/gold-hub/gold-hub/test/mfa_test.dart: screens turn on, add a second phone, remove one
+✅ /home/runner/work/gold-hub/gold-hub/test/velvet_test.dart: the clock runs only for a live «العصر» on screen
+✅ /home/runner/work/gold-hub/gold-hub/test/velvet_test.dart: a raised box takes no room and only its picture leans
+✅ /home/runner/work/gold-hub/gold-hub/test/velvet_test.dart: boxes in «ليلي» are nearly the black of the page
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: few flakes, on every size
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: without a tilt it falls and gathers a little along the bottom
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: the heap never passes its height, however long it snows
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: tilted, the heap runs to the lower side and back
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: the flakes drift to the lower side
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: turned to another size, the snow stays inside
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: left is left however the device is turned
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_screen_test.dart: run asks first, then carries out and checks again
+✅ /home/runner/work/gold-hub/gold-hub/test/snow_test.dart: the switch: on at first, kept, touches pass through
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_joud_test.dart: «الخطة» in the shops table
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_joud_test.dart: Arabic day counts
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_joud_test.dart: «تجربة» asks how long
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_joud_test.dart: «نقل للقسم» moves the shop to the other section
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: every tool with its state, the plan and the update type
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: a tool on «حسب الخطة» shows what the shop server really opens
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: two groups: tools (unknown keys too), prices and settings
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: plan line says what each plan gives
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: «مخصّص» on overridden rows and «إعادة كل شيء إلى الخطة»
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: staff limit: value, sheet with stepper and «بلا حد»
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: staff limit on an older shop server: muted, no action
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_tools_tab_test.dart: older shop server without the switches says so
+✅ /home/runner/work/gold-hub/gold-hub/test/versions_screen_test.dart: versions: the shop server is shown
+✅ /home/runner/work/gold-hub/gold-hub/test/login_test.dart: login screen shows and asks for both fields
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: parseMesh reads rows and states
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: parseMesh 540 without the paused flag still counts as paused
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: parseMesh not rows → null (missing function / error)
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: parseMesh peer names in Arabic, shop names win
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: MeshSection collapsed: no call until opened, one call per server
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: MeshSection paused warning, missing line, peers on tap
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: MeshSection a failing call shows the muted line, not an error
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: MeshSection all fine says so
+✅ /home/runner/work/gold-hub/gold-hub/test/crash_reports_test.dart: new = first seen in the last 24h; sorted by last seen
+✅ /home/runner/work/gold-hub/gold-hub/test/mesh_test.dart: home preview shows «شبكة النداء» with sample data
+✅ /home/runner/work/gold-hub/gold-hub/test/crash_reports_test.dart: open tab lists open errors; «انحلّت» moves one
+✅ /home/runner/work/gold-hub/gold-hub/test/finger_test.dart: a section follows the finger, and goes back if left early
+✅ /home/runner/work/gold-hub/gold-hub/test/navigation_test.dart: swipe between sections; bar stays on opened pages and goes back
+✅ /home/runner/work/gold-hub/gold-hub/test/finger_test.dart: shops: the country row first, then the next section
+✅ /home/runner/work/gold-hub/gold-hub/test/finger_test.dart: a shop: its tabs, then back to the list
+✅ /home/runner/work/gold-hub/gold-hub/test/finger_test.dart: an opened screen goes back under the finger
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: home shows the server line, health, income and stop
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: a permanent shop is not offered a renewal
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: renewal adds one year from the later date
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: WhatsApp reminder uses the country code
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: receipt lines of a payment
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: server state from the last ping
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: records need their required fields
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: a trial request waits until it is started, and messages its number
+✅ /home/runner/work/gold-hub/gold-hub/test/contracts_test.dart: package line: package, way of paying, price
+✅ /home/runner/work/gold-hub/gold-hub/test/contracts_test.dart: a permanent contract has no end date
+✅ /home/runner/work/gold-hub/gold-hub/test/contracts_test.dart: a self-filled monthly contract leaves the alert to the payment
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: receipt is a PDF
+✅ /home/runner/work/gold-hub/gold-hub/test/home_extras_test.dart: shops search finds a shop by city
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: missing functions read as «needs update»
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: updates merge across servers, newest first
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: shop panel: one row per update with its three choices
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: shop panel: empty state
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: settings: global switches, add form, servers left out
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: published versions: distinct pairs, newest first, added ones left out
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: add sheet: nothing published → a line and no way to add
+✅ /home/runner/work/gold-hub/gold-hub/test/web_rollback_test.dart: the previous build sits next to the published one
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: add sheet: picks a published version and returns it
+✅ /home/runner/work/gold-hub/gold-hub/test/whats_new_test.dart: settings: every server without v147 says so
+✅ /home/runner/work/gold-hub/gold-hub/test/web_rollback_test.dart: goes back and forward
+✅ /home/runner/work/gold-hub/gold-hub/test/web_rollback_test.dart: a newer publish ends the rollback
+✅ /home/runner/work/gold-hub/gold-hub/test/web_rollback_test.dart: says so when nothing was kept
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: diff same snapshot: nothing differs
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: diff plan, block, tool and staff limit differences
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: diff a member added since the backup will be removed
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: diff a removed member comes back
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: diff old backups lack plan and tools
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: undo stack undo then redo, a new change clears redo
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: undo stack giveBack puts a failed undo back
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: undo stack seeded from the log: only rows with before / after
+✅ /home/runner/work/gold-hub/gold-hub/test/activity_log_test.dart: delete and clear only, after confirming
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: restore sheet picks the parts that differ
+✅ /home/runner/work/gold-hub/gold-hub/test/restore_test.dart: backups tab in preview: kinds, restore and history
+✅ /home/runner/work/gold-hub/gold-hub/test/shell_overview_test.dart: shop state from the license
+✅ /home/runner/work/gold-hub/gold-hub/test/shell_overview_test.dart: four pages, and every hub tool has a place or is hidden on purpose
+✅ /home/runner/work/gold-hub/gold-hub/test/shell_overview_test.dart: Syrian counts and dates
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/support_session_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/delete_reset_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/chats_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/staff_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/velvet_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/velvet_same_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/mesh_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/saudi_section_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/server_care_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/look_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/hub_batch_1231_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/messages_1230_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+⏭️ /home/runner/work/gold-hub/gold-hub/test/screenshots/package_preview_test.dart: (suite) (skipped)
+Skip: Preview pictures; run with --run-skipped --tags screenshots
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/gold-hub/gold-hub/test/screen_theme_row_test.dart: Dar Dahab lists its screen themes (generated from shop.json)
+✅ /home/runner/work/gold-hub/gold-hub/test/screen_theme_row_test.dart: picker shows the shop themes and switches in preview
+✅ /home/runner/work/gold-hub/gold-hub/test/screen_theme_row_test.dart: a shop without a screen shows nothing
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: the head says what waits, messages and requests apart
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: read marks: up to the newest read message, per conversation
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: a ring says where to go; an older ring by its title
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: the pulse never two looks at once; nothing while away; one on coming back
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: the pulse a look that hangs gives up; the next one runs
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: the pulse the same look twice has the same signature (no redraw)
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: «رسائل الدعم» «تم القراءة» clears one conversation, «قراءة الكل» the rest
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: «رسائل الدعم» opening a conversation clears its dot on the way back
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: 22 wires, 15 automatic, and the server allows each
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: every automatic wire has a check, and only those
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: checks read the facts
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: project ref of a server address
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: new shop: nothing done, next is the folder
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: toggle marks done and back, with the time
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: all done = خلص
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: missing keeps order even if done out of order
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: note is trimmed and keeps done state
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: unknown wire is refused
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: memory store keeps each shop apart
+✅ /home/runner/work/gold-hub/gold-hub/test/handoff_test.dart: server rows round trip, unknown wire skipped
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: «رسائل الدعم» a tap on a notification opens that conversation
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: home and «الرسائل» (preview) the request is listed under the head that counts it
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: home and «الرسائل» (preview) home: the chat request and the device request need action
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: home and «الرسائل» (preview) a tap on a device ring opens «طلبات الأجهزة»
+✅ /home/runner/work/gold-hub/gold-hub/test/support_read_test.dart: «طلبات الأجهزة»: approve takes it off the list
+✅ /home/runner/work/gold-hub/gold-hub/test/insights_test.dart: health score: healthy 100, unknown when not connected
+✅ /home/runner/work/gold-hub/gold-hub/test/insights_test.dart: per day + active users
+✅ /home/runner/work/gold-hub/gold-hub/test/insights_test.dart: total in USD with missing rates
+✅ /home/runner/work/gold-hub/gold-hub/test/insights_test.dart: contract alerts inside the reminder window
+✅ /home/runner/work/gold-hub/gold-hub/test/support_session_test.dart: pending → accept → chat → end: gone, one line with how long
+✅ /home/runner/work/gold-hub/gold-hub/test/support_session_test.dart: an open session shows on its row; no session = no composer until «فتح جلسة»
+✅ /home/runner/work/gold-hub/gold-hub/test/support_session_test.dart: a server without sessions: as before
+✅ /home/runner/work/gold-hub/gold-hub/test/support_session_test.dart: how long
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: server answer
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: healthy shop: no alerts
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: license near end, expired, stopped
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: silent 3 days, old build, pending, refused, prices
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: 4 refused sign-ins are not an alert
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: not connected
+✅ /home/runner/work/gold-hub/gold-hub/test/alerts_test.dart: billing: due soon and overdue
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: decisions, limits and the switch reach the callbacks
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: off: no limits, only the developer block
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: delete: on every row but this very device, both lists
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: delete: none without the callback, none for an employee
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: delete: asks first, then nothing runs on cancel
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: delete question warns about a block
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: delete refusals in Arabic
+✅ /home/runner/work/gold-hub/gold-hub/test/shop_devices_test.dart: screen
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: alerts a counting text keeps the same alert; the next due date is a new one
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: alerts deleted stays hidden, put off comes back at its time
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: alerts over only when its shop was read; without a mark it is new when back
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: alerts phone and iPad: the later decision wins, both keep their own
+✅ /home/runner/work/gold-hub/gold-hub/test/github_usage_test.dart: actions minutes with multipliers, other products ignored
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: alerts swipe either way shows the three buttons; delete, history, back
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shops lists search by name or city; one group per country
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shops lists 24 shops as chips stay short, open and search: Size(390.0, 1600.0)
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shops lists 24 shops as chips stay short, open and search: Size(1180.0, 820.0)
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shops lists messages: search, and a time for the message
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shops lists payments of 24 shops: one line each until pressed
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: delete a payment or an invoice: the admin only
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: packages by market an older hub server: every shop sees them all
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: packages by market two sections: Size(390.0, 1600.0)
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: packages by market two sections: Size(1180.0, 820.0)
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: packages by market a move takes the other market's package off and asks for one
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: packages by market no Syrian package yet: says where to add one
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: shop page: both dates, the message with its end, karats
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: karats: never none
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: message time in words
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: devices waiting ones and the three newest first, the rest by account
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: devices the long list is folded and opens
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: notifications: link all, who is linked, why some failed
+✅ /home/runner/work/gold-hub/gold-hub/test/hub_batch_1231_test.dart: cleaning: daily switch, and what the size means
+::endgroup::
+
+🎉 241 tests passed, 13 skipped.
