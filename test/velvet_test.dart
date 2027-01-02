@@ -211,4 +211,11 @@ void main() {
       greaterThan(b.frameBottom.computeLuminance()),
     );
   });
+
+  test('drawn a size smaller only while a page scrolls', () {
+    expect(Velvet.stretch(2), closeTo(2 / 1.3, 1e-9));
+    expect(Velvet.stretch(2, scrolling: true), 2);
+    expect(Velvet.stretch(1, scrolling: true), 1);
+    expect(velvet.scrolling, isFalse);
+  });
 }

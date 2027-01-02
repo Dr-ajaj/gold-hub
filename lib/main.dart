@@ -31,6 +31,7 @@ import 'src/tool_screens_2.dart';
 import 'src/look_button.dart' show lookStepDuration;
 import 'src/page_color.dart';
 import 'src/snow.dart';
+import 'src/velvet.dart';
 
 /// Preview screen name (build flag, or ?p= in the «gallery» preview build).
 String _pv = '';
@@ -165,7 +166,10 @@ class _HubAppState extends State<HubApp>
             auth: widget.auth,
             child: SnowLayer(
               allowed: () => _signedIn && HubPrefs.admin,
-              child: child ?? const SizedBox(),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: Velvet.instance.onScroll,
+                child: child ?? const SizedBox(),
+              ),
             ),
           ),
         ),
