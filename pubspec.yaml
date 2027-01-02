@@ -86,6 +86,10 @@ flutter:
           weight: 500
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
+    # The name in the opening intro.
+    - family: Great Vibes
+      fonts:
+        - asset: assets/fonts/GreatVibes-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

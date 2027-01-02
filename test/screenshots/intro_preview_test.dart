@@ -50,6 +50,9 @@ void main() {
           ),
         ))
         .load();
+    await (FontLoader('Great Vibes')
+          ..addFont(read('assets/fonts/GreatVibes-Regular.ttf')))
+        .load();
   });
 
   Widget app(Key key) => RepaintBoundary(

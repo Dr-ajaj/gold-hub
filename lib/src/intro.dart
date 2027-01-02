@@ -9,7 +9,8 @@ import 'velvet.dart';
 
 /// The intro over the app as it opens: the hub's diamond comes in, each look
 /// its own way, then the app fades in under it. صباح: a wave fills the stone.
-/// العصر: it settles like silk over the velvet. ليلي: a light draws it.
+/// العصر: lengths of the cloth fly in, wrap round it while it shines, then
+/// open out and leave. ليلي: a light draws it.
 ///
 /// Played once per run. The app is built underneath from the start, so its
 /// data loads meanwhile; it is only not painted until the end.
@@ -19,6 +20,10 @@ class IntroGate extends StatefulWidget {
 
   /// False in previews and tests: the app opens straight away.
   final bool play;
+
+  /// The name under the stone, in script. Provisional until he picks one.
+  static const name = 'Hub';
+  static const script = 'Great Vibes';
 
   /// Seconds of the intro itself, and of the fade into the app after it.
   static const run = 2.8, fade = .45;
@@ -172,11 +177,11 @@ class _IntroPainter extends CustomPainter {
       case AppLook.light:
         _wave(canvas, facets, stone);
       case AppLook.dusk:
-        _silk(canvas, facets, stone);
+        _cloth(canvas, facets, stone, at);
       case AppLook.night:
         _thread(canvas, facets, stone);
     }
-    _name(canvas, at + Offset(0, stone.height / 2 + width * .24), width);
+    _name(canvas, at + Offset(0, stone.height / 2 + width * .34), width);
   }
 
   static Path _whole(List<List<Offset>> facets) {
@@ -259,33 +264,58 @@ class _IntroPainter extends CustomPainter {
     return p..close();
   }
 
-  /// العصر: it comes out of the cloth rippling like silk, and settles.
-  void _silk(Canvas canvas, List<List<Offset>> facets, Rect stone) {
-    const beige = Color(0xFFD4C4A8);
-    final settle = Curves.easeOutCubic.transform(_part(.15, 2.1));
-    final amp = stone.width * .17 * (1 - settle);
-    final phase = c.value * 19;
-    // Two faint folds of it trail behind the stone itself.
-    for (final (lag, alpha) in const [(1.9, .14), (1.0, .26), (0.0, 1.0)]) {
-      if (lag > 0 && settle >= 1) continue;
-      final shape = Path();
-      for (final f in facets) {
-        shape.addPath(
-          _bent(f, stone, amp * (1 + lag * .25), phase - lag),
-          Offset.zero,
-        );
-      }
+  /// العصر: a beige length and a burgundy one of the cloth behind fly in,
+  /// wind round the stone while it shines, then open out and leave.
+  void _cloth(
+    Canvas canvas,
+    List<List<Offset>> facets,
+    Rect stone,
+    Offset at,
+  ) {
+    final wine = _Ribbon.lay(
+      at,
+      stone.width,
+      head: _part(.22, 2.85),
+      time: c.value * _IntroGateState._total,
+      lift: .16,
+      wide: .6,
+      turn: 2.1,
+      colors: const [Color(0xFF2E070F), Color(0xFF7A1B2B), Color(0xFFC25A62)],
+    );
+    final beige = _Ribbon.lay(
+      at,
+      stone.width,
+      head: _part(.08, 2.72),
+      time: c.value * _IntroGateState._total,
+      lift: 0,
+      wide: 1,
+      turn: 0,
+      colors: const [Color(0xFF4A2F22), Color(0xFFB09470), Color(0xFFF3E6CC)],
+    );
+    wine.paint(canvas, front: false);
+    beige.paint(canvas, front: false);
+
+    final show = Curves.easeOutCubic.transform(_part(.35, 1.15));
+    if (show > 0) {
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        ..scale(.9 + .1 * show)
+        ..translate(-at.dx, -at.dy);
+      final shape = _whole(facets);
       canvas.drawPath(
         shape,
-        Paint()
-          ..color = beige.withValues(
-            alpha: alpha * Curves.easeIn.transform(_part(.15, 1.0)),
-          ),
+        Paint()..color = const Color(0xFFD4C4A8).withValues(alpha: show),
       );
-      if (lag == 0) {
-        _sheen(canvas, shape, stone, _part(1.85, 2.65), const Color(0xB3FFF8EC));
-      }
+      _sheen(canvas, shape, stone, _part(1.35, 2.05), const Color(0xF2FFFFFF));
+      _sheen(canvas, shape, stone, _part(2.1, 2.7), const Color(0x99FFF8EC));
+      canvas.restore();
     }
+
+    wine.paint(canvas, front: true);
+    beige.paint(canvas, front: true);
+    _glint(canvas, facets[2][0], stone.width, _part(1.55, 2.2));
+    _glint(canvas, facets[0][0], stone.width * .62, _part(1.9, 2.5));
   }
 
   /// ليلي: a light runs round every facet, the stones fill one after another,
@@ -339,11 +369,15 @@ class _IntroPainter extends CustomPainter {
         Paint()..color = Color.lerp(light, sand, soft)!.withValues(alpha: soft),
       );
     }
-    final g = _part(2.15, 2.75);
+    _glint(canvas, facets[2][0], stone.width, _part(2.15, 2.75));
+  }
+
+  /// A four-pointed star and three sparks at [tip], as [g] runs 0 .. 1.
+  void _glint(Canvas canvas, Offset tip, double size, double g) {
+    const light = Color(0xFFFFF6E4);
     if (g <= 0 || g >= 1) return;
     final a = math.sin(math.pi * g);
-    final tip = facets[2][0];
-    final r = stone.width * .13 * a;
+    final r = size * .13 * a;
     final star = Path()
       ..moveTo(tip.dx, tip.dy - r)
       ..quadraticBezierTo(tip.dx, tip.dy, tip.dx + r, tip.dy)
@@ -352,15 +386,15 @@ class _IntroPainter extends CustomPainter {
       ..quadraticBezierTo(tip.dx, tip.dy, tip.dx, tip.dy - r)
       ..close();
     canvas.drawPath(star, Paint()..color = light.withValues(alpha: a));
-    final out = stone.width * Curves.easeOut.transform(g);
-    for (final (dx, dy, s) in const [
+    final out = size * Curves.easeOut.transform(g);
+    for (final (dx, dy, dot) in const [
       (.16, -.10, 1.7),
       (.20, .05, 1.2),
       (.06, -.18, 1.0),
     ]) {
       canvas.drawCircle(
         tip + Offset(dx, dy) * out,
-        s,
+        dot,
         Paint()..color = light.withValues(alpha: a),
       );
     }
@@ -385,32 +419,278 @@ class _IntroPainter extends CustomPainter {
     );
   }
 
+  /// The name writes itself from the left, then a long stroke stretches out
+  /// under it.
   void _name(Canvas canvas, Offset at, double width) {
-    final k = Curves.easeOutCubic.transform(_part(1.35, 2.15));
+    final k = Curves.easeInOutSine.transform(_part(1.2, 2.15));
     if (k <= 0) return;
     final ink = switch (look) {
-      AppLook.light => const Color(0xFF0D1B2A),
-      AppLook.dusk => const Color(0xFFF4E7E2),
-      AppLook.night => const Color(0xFFE9ECEF),
+      AppLook.light => const Color(0xFF2F4763),
+      AppLook.dusk => const Color(0xFFF1E2C8),
+      AppLook.night => const Color(0xFFD4C4A8),
     };
     final text = TextPainter(
       text: TextSpan(
-        text: 'قاعدة البيانات',
+        text: IntroGate.name,
         style: TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: width * .115,
-          fontWeight: FontWeight.w500,
-          color: ink.withValues(alpha: k),
+          fontFamily: IntroGate.script,
+          fontSize: width * .5,
+          height: 1.2,
+          color: ink,
         ),
       ),
-      textDirection: TextDirection.rtl,
+      textDirection: TextDirection.ltr,
     )..layout();
-    text
-      ..paint(canvas, at - Offset(text.width / 2, text.height / 2 - 10 * (1 - k)))
-      ..dispose();
+    final w = text.width, h = text.height;
+    final box = Rect.fromCenter(center: at, width: w * 1.6, height: h * 1.4);
+    final edge = box.left + box.width * k * 1.15;
+    canvas.saveLayer(box, Paint());
+    text.paint(canvas, at - Offset(w / 2, h / 2));
+    if (k < 1) {
+      canvas.drawRect(
+        box,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset(edge - box.width * .15, 0),
+            Offset(edge, 0),
+            const [Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          ),
+      );
+    }
+    canvas.restore();
+    text.dispose();
+
+    final run = Curves.easeInOutCubic.transform(_part(1.75, 2.55));
+    if (run <= 0) return;
+    final from = at + Offset(w * .55, h * .26);
+    final c1 = at + Offset(w * .2, h * .62);
+    final c2 = at + Offset(-w * .35, h * .28);
+    final to = at + Offset(-w * .72, h * .46);
+    var last = from;
+    const steps = 44;
+    for (var i = 1; i <= (steps * run).ceil(); i++) {
+      final u = math.min(i / steps, run);
+      final next = _cubic(from, c1, c2, to, u);
+      canvas.drawLine(
+        last,
+        next,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = .4 + width * .011 * math.sin(math.pi * u)
+          ..color = ink,
+      );
+      last = next;
+    }
   }
 
   @override
   bool shouldRepaint(_IntroPainter old) =>
       old.look != look || old.dpr != dpr || old.live != live;
+}
+
+Offset _cubic(Offset a, Offset b, Offset c, Offset d, double t) {
+  final m = 1 - t;
+  return a * (m * m * m) +
+      b * (3 * m * m * t) +
+      c * (3 * m * t * t) +
+      d * (t * t * t);
+}
+
+// ------------------------------------------------------------------- cloth
+
+/// A point of the cloth's path, in widths of the stone: x right, y down, z
+/// towards the eye.
+typedef _P = ({double x, double y, double z});
+
+_P _add(_P a, _P b, [double k = 1]) =>
+    (x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k);
+
+_P _unit(_P a) {
+  final n = math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+  return n == 0 ? a : (x: a.x / n, y: a.y / n, z: a.z / n);
+}
+
+_P _cross(_P a, _P b) => (
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+);
+
+/// The way one length flies: in from the lower left, one and a half times
+/// round the stone on a tipped ring, and away to the upper right.
+final _way = () {
+  _P bezier(_P a, _P b, _P c, _P d, double t) {
+    final m = 1 - t;
+    var p = (x: 0.0, y: 0.0, z: 0.0);
+    p = _add(p, a, m * m * m);
+    p = _add(p, b, 3 * m * m * t);
+    p = _add(p, c, 3 * m * t * t);
+    return _add(p, d, t * t * t);
+  }
+
+  _P ring(double u) {
+    final a = math.pi + u * math.pi * 3;
+    final z = .72 * math.sin(a);
+    return (x: .72 * math.cos(a), y: .34 - .68 * u + z * .34, z: z);
+  }
+
+  final points = <_P>[
+    for (var i = 0; i < 90; i++)
+      bezier(
+        (x: -3.4, y: 1.7, z: .1),
+        (x: -2.0, y: 1.6, z: 1.0),
+        (x: -.72, y: .95, z: 1.15),
+        ring(0),
+        i / 90,
+      ),
+    for (var i = 0; i < 220; i++) ring(i / 220),
+    for (var i = 0; i <= 110; i++)
+      bezier(
+        ring(1),
+        (x: .72, y: -.12, z: 1.0),
+        (x: 1.3, y: -1.5, z: .7),
+        (x: 3.6, y: -2.1, z: -.1),
+        i / 110,
+      ),
+  ];
+  final along = <double>[0];
+  for (var i = 1; i < points.length; i++) {
+    final d = _add(points[i], points[i - 1], -1);
+    along.add(along.last + math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
+  }
+  return (points: points, along: along, leaves: along[310]);
+}();
+
+class _Ribbon {
+  _Ribbon._(this._front, this._back);
+
+  /// Triangles (and their two hems) before and behind the stone.
+  final ({List<Offset> at, List<Color> colors, List<(Offset, Offset)> hem})
+  _front, _back;
+
+  static const _across = 9, _stations = 96;
+
+  /// The part of the length that is in the air when its head is [head]
+  /// (0 .. 1) of the way through.
+  factory _Ribbon.lay(
+    Offset centre,
+    double width, {
+    required double head,
+    required double time,
+    required double lift,
+    required double wide,
+    required double turn,
+    required List<Color> colors,
+  }) {
+    ({List<Offset> at, List<Color> colors, List<(Offset, Offset)> hem})
+    layer() => (at: [], colors: [], hem: []);
+    final front = layer(), back = layer();
+    final all = _way.along.last;
+    const long = 7.0;
+    final tip = (all + long) * Curves.slowMiddle.transform(head);
+    final a = math.max(0.0, tip - long), b = math.min(all, tip);
+    if (b - a < .05) return _Ribbon._(front, back);
+
+    var index = 0;
+    _P spot(double s) {
+      final along = _way.along;
+      while (index < along.length - 2 && along[index + 1] < s) {
+        index++;
+      }
+      while (index > 0 && along[index] > s) {
+        index--;
+      }
+      final k = ((s - along[index]) / (along[index + 1] - along[index])).clamp(
+        0.0,
+        1.0,
+      );
+      final p = _way.points[index], q = _way.points[index + 1];
+      return _add(p, _add(q, p, -1), k);
+    }
+
+    final light = _unit((x: -.35, y: -.55, z: .75));
+    final rows = <({List<Offset> at, List<Color> colors, double z})>[];
+    for (var i = 0; i <= _stations; i++) {
+      final s = a + (b - a) * i / _stations;
+      final p = spot(s);
+      final along = _unit(_add(spot(math.min(all, s + .06)), p, -1));
+      final out = _unit((x: p.x, y: 0, z: p.z));
+      final tw = .85 * math.sin(s * 1.05 - time * 2.6 + turn) + .2;
+      final side = _unit(
+        _add((x: 0, y: math.cos(tw), z: 0), out, math.sin(tw)),
+      );
+      final face = _unit(_cross(along, side));
+      // It opens out as it leaves, and both ends come to a point.
+      final open = Curves.easeInOut.transform(
+        ((s - _way.leaves) / (all - _way.leaves)).clamp(0.0, 1.0),
+      );
+      final ends = math.min(
+        1.0,
+        math.min((s - a) / 1.3, (b - s) / .9),
+      );
+      final span = (.23 + .75 * open) * wide * math.pow(math.max(0, ends), .6);
+      final at = <Offset>[];
+      final cs = <Color>[];
+      for (var j = 0; j < _across; j++) {
+        final v = j / (_across - 1) * 2 - 1;
+        final fold = v * math.pi * 1.9 + s * 2.3 - time * 4 + turn;
+        var q = _add(p, side, v * span / 2);
+        q = _add(q, face, .14 * span * math.sin(fold));
+        q = _add(q, (x: 0, y: 1, z: 0), lift * (1 - open));
+        final see = 4 / (4 - q.z);
+        at.add(centre + Offset(q.x * see, q.y * see) * width);
+        final lit = (face.x * light.x + face.y * light.y + face.z * light.z)
+            .abs();
+        var shade = (.14 + .56 * lit + .3 * math.cos(fold)).clamp(0.0, 1.0);
+        if (p.z < 0) shade *= .7;
+        final colour = shade < .55
+            ? Color.lerp(colors[0], colors[1], shade / .55)!
+            : Color.lerp(colors[1], colors[2], (shade - .55) / .45)!;
+        cs.add(colour.withValues(alpha: .93));
+      }
+      rows.add((at: at, colors: cs, z: p.z));
+    }
+    for (var i = 0; i < _stations; i++) {
+      final r = rows[i], n = rows[i + 1];
+      final to = (r.z + n.z) >= 0 ? front : back;
+      for (var j = 0; j < _across - 1; j++) {
+        void corner(({List<Offset> at, List<Color> colors, double z}) row, int k) {
+          to.at.add(row.at[k]);
+          to.colors.add(row.colors[k]);
+        }
+
+        corner(r, j);
+        corner(n, j);
+        corner(r, j + 1);
+        corner(r, j + 1);
+        corner(n, j);
+        corner(n, j + 1);
+      }
+      to.hem
+        ..add((r.at.first, n.at.first))
+        ..add((r.at.last, n.at.last));
+    }
+    return _Ribbon._(front, back);
+  }
+
+  void paint(Canvas canvas, {required bool front}) {
+    final part = front ? _front : _back;
+    if (part.at.isEmpty) return;
+    final cloth = ui.Vertices(
+      ui.VertexMode.triangles,
+      part.at,
+      colors: part.colors,
+    );
+    canvas.drawVertices(cloth, BlendMode.dst, Paint());
+    cloth.dispose();
+    // A fine hem smooths the edges the triangles leave.
+    final hem = Paint()
+      ..strokeWidth = .9
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0x55F6E9D2);
+    for (final (a, b) in part.hem) {
+      canvas.drawLine(a, b, hem);
+    }
+  }
 }
