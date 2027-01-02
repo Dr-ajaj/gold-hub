@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/server_care.dart';
 import 'src/auth.dart';
 import 'src/auto_lock.dart';
+import 'src/fresh_open.dart';
 import 'src/hub_prefs.dart';
 import 'src/security.dart';
 import 'src/github_usage.dart';
@@ -54,14 +55,16 @@ Future<void> main() async {
     // A tap on a notification opens that chat or list (2026-12-30).
     unawaited(listenPushOpens((data, title) => hubOpenTap(data, title: title)));
   }
-  runApp(HubApp(auth: auth, intro: previewScreen.isEmpty));
+  runApp(
+    HubApp(auth: auth, intro: previewScreen.isEmpty && await freshOpen()),
+  );
 }
 
 class HubApp extends StatefulWidget {
   const HubApp({super.key, this.auth, this.intro = false});
   final HubAuth? auth;
 
-  /// The opening intro: the real app only, not previews.
+  /// The opening intro: the real app, freshly opened; not previews.
   final bool intro;
 
   @override

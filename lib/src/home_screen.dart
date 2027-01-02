@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'finger_pager.dart';
 import 'alert_store.dart';
 import 'alerts.dart';
+import 'app_back.dart';
 import 'export/save_file.dart';
 import 'github_usage.dart';
 import 'handoff_checks.dart';
@@ -2239,15 +2240,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Back: out of what is open, then to the home page, and only from there
+    // out of the app. (StaffHome answers for an employee's pages.)
+    final atHome = _page == pageHome && !onAndroid;
     return PopScope(
-      canPop: !_deep && (_shop == null || _page != pageShops),
+      canPop:
+          !_deep &&
+          (_shop == null || _page != pageShops) &&
+          (!HubPrefs.admin || atHome),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         final nav = _nav.currentState;
         if (nav?.canPop() ?? false) {
           nav!.maybePop();
-        } else {
+        } else if (_page == pageShops && _shop != null) {
           setState(() => _shop = null);
+        } else if (!HubPrefs.admin) {
+          return;
+        } else if (_page != pageHome) {
+          _go(pageHome);
+        } else {
+          leaveApp();
         }
       },
       child: Scaffold(

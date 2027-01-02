@@ -12,7 +12,8 @@ import 'velvet.dart';
 /// العصر: lengths of the cloth fly in, wrap round it while it shines, then
 /// open out and leave. ليلي: a light draws it.
 ///
-/// Played once per run. The app is built underneath from the start, so its
+/// Played once per run, and only when the app is freshly opened (see
+/// fresh_open.dart). The app is built underneath from the start, so its
 /// data loads meanwhile; it is only not painted until the end.
 class IntroGate extends StatefulWidget {
   const IntroGate({super.key, required this.child, this.play = true});
