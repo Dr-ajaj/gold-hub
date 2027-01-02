@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../app_back.dart';
 import '../home/records.dart';
 import '../home_screen.dart' show hubWide;
 import '../hub_prefs.dart';
@@ -397,13 +398,14 @@ class _StaffHomeState extends State<StaffHome> {
     final pages = [for (final (p, _) in _pages) p];
     final at = _page.clamp(0, pages.length - 1);
     return PopScope(
-      canPop: !_deep && _shop == null && _page == 0,
+      canPop: !_deep && _shop == null && _page == 0 && !onAndroid,
       onPopInvokedWithResult: (did, _) async {
         if (did) return;
         if (await _nav.currentState?.maybePop() ?? false) return;
         if (!mounted) return;
         if (_shop != null) return setState(() => _shop = null);
-        if (_page != 0) setState(() => _page = 0);
+        if (_page != 0) return setState(() => _page = 0);
+        await leaveApp();
       },
       child: LayoutBuilder(
         builder: (context, box) {
