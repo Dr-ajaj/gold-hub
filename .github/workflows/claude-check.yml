@@ -1,0 +1,27 @@
+name: Claude check
+on:
+  push:
+    branches: ['claude/check-**']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Analyze, test, compare
+        run: |
+          mkdir -p out
+          flutter analyze --no-fatal-infos --no-fatal-warnings > out/analyze.txt 2>&1 || echo "analyze failed" >> out/analyze.txt
+          flutter test > out/test.txt 2>&1 || echo "TESTS FAILED" >> out/test.txt
+          PREVIEW_DIR="$PWD/out" flutter test --run-skipped --tags screenshots $(cat .claude-shots) > out/shots.txt 2>&1 || echo "SHOTS FAILED" >> out/shots.txt
+      - name: Keep the results on a branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && git init -q -b r && git add -A
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm results
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "r:refs/heads/claude/out-${GITHUB_REF_NAME#claude/check-}"
