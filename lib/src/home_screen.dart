@@ -2085,24 +2085,51 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      Sec(
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 9, vertical: desk ? 10 : 4),
-            child: Align(
-              alignment: desk
-                  ? Alignment.center
-                  : AlignmentDirectional.centerStart,
-              child: ActText(
-                'خروج',
-                key: ValueKey('signOut'),
-                color: HubColors.danger,
-                onTap: widget.onSignOut,
+      // Big screen: a slim oval as wide as its column, with no box around it
+      // (owner, 2027-01-02). Phone: the line as it was.
+      if (desk)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Material(
+            color: HubColors.card,
+            shape: StadiumBorder(side: BorderSide(color: HubColors.edge)),
+            child: InkWell(
+              key: ValueKey('signOut'),
+              customBorder: const StadiumBorder(),
+              onTap: widget.onSignOut,
+              child: SizedBox(
+                height: 36,
+                child: Center(
+                  child: Text(
+                    'خروج',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: HubColors.danger,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ],
-      ),
+        )
+      else
+        Sec(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ActText(
+                  'خروج',
+                  key: ValueKey('signOut'),
+                  color: HubColors.danger,
+                  onTap: widget.onSignOut,
+                ),
+              ),
+            ),
+          ],
+        ),
     ];
     if (!desk) {
       return _pageList(wide, key: ValueKey('page_settings'), [head, ...boxes]);
