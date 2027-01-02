@@ -119,23 +119,7 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
   /// How far the drawn cloth is stretched: 1.3 dots a point are enough for
   /// soft cloth, so a sharp screen costs little more than a plain one.
   @visibleForTesting
-  static double stretch(double dpr, {bool scrolling = false}) =>
-      math.max(1, dpr / (scrolling ? 1.0 : 1.3));
-
-  /// While a page scrolls, the cloth is drawn a size smaller (about 40% fewer
-  /// dots to work out), so that the scroll can have the frame (owner,
-  /// 2027-01-02: the highest frame rate comes first). It goes on moving.
-  bool get scrolling => _scrollFrames > 0;
-
-  /// Frames left before the full size comes back; a count, so that a page
-  /// that goes away in the middle of a scroll leaves nothing behind.
-  int _scrollFrames = 0;
-
-  /// For a NotificationListener over the whole app.
-  bool onScroll(ScrollNotification n) {
-    if (n is ScrollUpdateNotification) _scrollFrames = 8;
-    return false;
-  }
+  static double stretch(double dpr) => math.max(1, dpr / 1.3);
 
   /// Lays the cloth over [box] of a page; false = not there (yet). [live] says
   /// whether it moves, [show] how much of it is seen (the looks blending).
@@ -154,7 +138,7 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     }
     final seen = show * (live ? Curves.easeOut.transform(_shown) : 1);
     if (seen <= 0) return true;
-    final s = stretch(dpr, scrolling: scrolling);
+    final s = stretch(dpr);
     final small = size / s;
     _set(shader, small, live ? _seconds : startAt, ground, dpr);
     final box = Offset.zero & size;
@@ -238,7 +222,6 @@ class Velvet extends ChangeNotifier with WidgetsBindingObserver {
     _last = now;
     _seconds = (_seconds + dt) % round;
     _shown = math.min(1, _shown + dt / .8);
-    if (_scrollFrames > 0) _scrollFrames--;
     notifyListeners();
   }
 }
