@@ -610,7 +610,8 @@ class _Ribbon {
     }
 
     final light = _unit((x: -.35, y: -.55, z: .75));
-    final rows = <({List<Offset> at, List<Color> colors, double z})>[];
+    final rows =
+        <({List<Offset> at, List<Color> colors, List<double> deep, double z})>[];
     for (var i = 0; i <= _stations; i++) {
       final s = a + (b - a) * i / _stations;
       final p = spot(s);
@@ -632,6 +633,7 @@ class _Ribbon {
       final span = (.23 + .75 * open) * wide * math.pow(math.max(0, ends), .6);
       final at = <Offset>[];
       final cs = <Color>[];
+      final deep = <double>[];
       for (var j = 0; j < _across; j++) {
         final v = j / (_across - 1) * 2 - 1;
         final fold = v * math.pi * 1.9 + s * 2.3 - time * 4 + turn;
@@ -639,6 +641,7 @@ class _Ribbon {
         q = _add(q, face, .14 * span * math.sin(fold));
         q = _add(q, (x: 0, y: 1, z: 0), lift * (1 - open));
         final see = 4 / (4 - q.z);
+        deep.add(q.z);
         at.add(centre + Offset(q.x * see, q.y * see) * width);
         final lit = (face.x * light.x + face.y * light.y + face.z * light.z)
             .abs();
@@ -650,25 +653,45 @@ class _Ribbon {
             : Color.lerp(colors[1], colors[2], (shade - .55) / .45)!;
         cs.add(colour.withValues(alpha: .93));
       }
-      rows.add((at: at, colors: cs, z: p.z));
+      rows.add((at: at, colors: cs, deep: deep, z: p.z));
+    }
+    // The far pieces first, so the cloth folds over itself cleanly.
+    final pieces = <({int i, int j, double z})>[
+      for (var i = 0; i < _stations; i++)
+        for (var j = 0; j < _across - 1; j++)
+          (
+            i: i,
+            j: j,
+            z:
+                rows[i].deep[j] +
+                rows[i].deep[j + 1] +
+                rows[i + 1].deep[j] +
+                rows[i + 1].deep[j + 1],
+          ),
+    ]..sort((p, q) => p.z.compareTo(q.z));
+    for (final (:i, :j, z: _) in pieces) {
+      final r = rows[i], n = rows[i + 1];
+      final to = (r.z + n.z) >= 0 ? front : back;
+      to.at.addAll([
+        r.at[j],
+        n.at[j],
+        r.at[j + 1],
+        r.at[j + 1],
+        n.at[j],
+        n.at[j + 1],
+      ]);
+      to.colors.addAll([
+        r.colors[j],
+        n.colors[j],
+        r.colors[j + 1],
+        r.colors[j + 1],
+        n.colors[j],
+        n.colors[j + 1],
+      ]);
     }
     for (var i = 0; i < _stations; i++) {
       final r = rows[i], n = rows[i + 1];
-      final to = (r.z + n.z) >= 0 ? front : back;
-      for (var j = 0; j < _across - 1; j++) {
-        void corner(({List<Offset> at, List<Color> colors, double z}) row, int k) {
-          to.at.add(row.at[k]);
-          to.colors.add(row.colors[k]);
-        }
-
-        corner(r, j);
-        corner(n, j);
-        corner(r, j + 1);
-        corner(r, j + 1);
-        corner(n, j);
-        corner(n, j + 1);
-      }
-      to.hem
+      ((r.z + n.z) >= 0 ? front : back).hem
         ..add((r.at.first, n.at.first))
         ..add((r.at.last, n.at.last));
     }
