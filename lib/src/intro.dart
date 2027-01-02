@@ -21,8 +21,8 @@ class IntroGate extends StatefulWidget {
   /// False in previews and tests: the app opens straight away.
   final bool play;
 
-  /// The name under the stone, in script. Provisional until he picks one.
-  static const name = 'Hub';
+  /// The name under the stone, in script (picked on 2027-01-02).
+  static const name = 'Database';
   static const script = 'Great Vibes';
 
   /// Seconds of the intro itself, and of the fade into the app after it.
@@ -434,7 +434,7 @@ class _IntroPainter extends CustomPainter {
         text: IntroGate.name,
         style: TextStyle(
           fontFamily: IntroGate.script,
-          fontSize: width * .5,
+          fontSize: width * .42,
           height: 1.2,
           color: ink,
         ),
@@ -463,10 +463,10 @@ class _IntroPainter extends CustomPainter {
 
     final run = Curves.easeInOutCubic.transform(_part(1.75, 2.55));
     if (run <= 0) return;
-    final from = at + Offset(w * .55, h * .26);
-    final c1 = at + Offset(w * .2, h * .62);
-    final c2 = at + Offset(-w * .35, h * .28);
-    final to = at + Offset(-w * .72, h * .46);
+    final from = at + Offset(w * .50, h * .22);
+    final c1 = at + Offset(w * .18, h * .62);
+    final c2 = at + Offset(-w * .24, h * .30);
+    final to = at + Offset(-w * .54, h * .50);
     var last = from;
     const steps = 44;
     for (var i = 1; i <= (steps * run).ceil(); i++) {
