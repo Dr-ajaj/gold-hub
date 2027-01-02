@@ -15,16 +15,20 @@ class HubBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _GroundPainter(
-      HubColors.bg,
-      HubColors.look,
-      MediaQuery.maybeDevicePixelRatioOf(context) ?? 2,
-      live:
-          homeMotion &&
-          !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+  Widget build(BuildContext context) => RepaintBoundary(
+    // The moving ground is painted again on every frame: on a layer of its
+    // own, so nothing around it is painted again with it.
+    child: CustomPaint(
+      painter: _GroundPainter(
+        HubColors.bg,
+        HubColors.look,
+        MediaQuery.maybeDevicePixelRatioOf(context) ?? 2,
+        live:
+            homeMotion &&
+            !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+      ),
+      child: RepaintBoundary(child: child),
     ),
-    child: RepaintBoundary(child: child),
   );
 }
 

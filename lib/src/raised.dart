@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import 'home/widgets.dart' show homeMotion;
@@ -191,6 +194,9 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
   );
   late final _moves = Listenable.merge([_settle, _press]);
   Offset _finger = Offset.zero, _down = Offset.zero;
+
+  /// In a list: the lean waits to see that the finger is not there to scroll.
+  Timer? _wait;
   bool _first = true, _still = false;
 
   @override
@@ -216,6 +222,7 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _wait?.cancel();
     _settle.dispose();
     _press.dispose();
     super.dispose();
@@ -232,11 +239,36 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
       (at.dx / half.dx).clamp(-1.0, 1.0),
       (at.dy / half.dy).clamp(-1.0, 1.0),
     );
-    _press.forward();
+    _wait?.cancel();
+    if (Scrollable.maybeOf(context) == null) {
+      _press.forward();
+      return;
+    }
+    // As buttons in a list do: a swipe never starts the lean, so nothing
+    // leans (and no soft shadow is drawn again) while the page scrolls.
+    _wait = Timer(kPressTimeout, () {
+      _wait = null;
+      _press.forward();
+    });
   }
 
   void _leave([PointerEvent? _]) {
+    _wait?.cancel();
+    _wait = null;
     if (_press.value > 0) _press.reverse();
+  }
+
+  void _up(PointerEvent e) {
+    // A quick tap: still a short lean before it goes back.
+    if (_wait != null) {
+      _wait!.cancel();
+      _wait = null;
+      _press.animateTo(.5).whenComplete(() {
+        if (mounted) _press.reverse();
+      });
+      return;
+    }
+    _leave();
   }
 
   /// How far back an edge goes, in points: the same for small and big boxes.
@@ -266,7 +298,7 @@ class _LiftedState extends State<Lifted> with TickerProviderStateMixin {
   Widget build(BuildContext context) => _Inside(
     child: Listener(
       onPointerDown: _touch,
-      onPointerUp: _leave,
+      onPointerUp: _up,
       onPointerCancel: _leave,
       onPointerMove: (e) {
         // A scroll or a swipe: it is not resting on the box.
