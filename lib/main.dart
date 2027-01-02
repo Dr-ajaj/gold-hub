@@ -9,6 +9,7 @@ import 'src/auto_lock.dart';
 import 'src/hub_prefs.dart';
 import 'src/security.dart';
 import 'src/github_usage.dart';
+import 'src/intro.dart';
 import 'src/handoff_screen.dart';
 import 'src/tool_screens_3.dart';
 import 'src/tool_screens_4.dart';
@@ -53,12 +54,15 @@ Future<void> main() async {
     // A tap on a notification opens that chat or list (2026-12-30).
     unawaited(listenPushOpens((data, title) => hubOpenTap(data, title: title)));
   }
-  runApp(HubApp(auth: auth));
+  runApp(HubApp(auth: auth, intro: previewScreen.isEmpty));
 }
 
 class HubApp extends StatefulWidget {
-  const HubApp({super.key, this.auth});
+  const HubApp({super.key, this.auth, this.intro = false});
   final HubAuth? auth;
+
+  /// The opening intro: the real app only, not previews.
+  final bool intro;
 
   @override
   State<HubApp> createState() => _HubAppState();
@@ -145,18 +149,21 @@ class _HubAppState extends State<HubApp>
         ? _pv.substring(5).replaceFirst('_', '')
         : _pv;
     return MaterialApp(
-      title: 'قاعدة البيانات',
+      title: 'Database',
       debugShowCheckedModeBanner: false,
       theme: hubTheme(),
       color: HubColors.bg,
       themeAnimationDuration: Duration.zero,
       builder: (context, child) => AnnotatedRegion(
         value: hubBars(),
-        child: AutoLock(
-          auth: widget.auth,
-          child: SnowLayer(
-            allowed: () => _signedIn && HubPrefs.admin,
-            child: child ?? const SizedBox(),
+        child: IntroGate(
+          play: widget.intro,
+          child: AutoLock(
+            auth: widget.auth,
+            child: SnowLayer(
+              allowed: () => _signedIn && HubPrefs.admin,
+              child: child ?? const SizedBox(),
+            ),
           ),
         ),
       ),
