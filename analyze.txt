@@ -1,0 +1,103 @@
+Resolving dependencies...
+Downloading packages...
+  archive 4.7.1 (4.8.3 available)
+  bidi 2.0.13 (3.0.1 available)
+  cli_util 0.4.2 (0.6.2 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.1.7 (1.1.8 available)
+  dart_jsonwebtoken 3.4.1 (3.4.2 available)
+  firebase_core 5.2.0 (5.3.0 available)
+  firebase_core_web 4.2.0 (4.3.0 available)
+  firebase_messaging 17.1.0 (17.2.0 available)
+  firebase_messaging_platform_interface 4.12.0 (4.12.1 available)
+  functions_client 2.7.1 (2.7.2 available)
+  gotrue 2.27.3 (2.27.4 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  image 4.13.1 (4.15.1 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  local_auth 3.0.2 (3.0.4 available)
+  local_auth_android 2.3.2 (2.4.0 available)
+  local_auth_darwin 2.0.5 (2.2.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.12.0 (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  postgrest 2.9.1 (2.9.2 available)
+  qr 3.0.3 (4.0.1 available)
+  supabase 2.16.5 (2.16.7 available)
+  supabase_flutter 2.18.3 (2.18.6 available)
+  test_api 0.7.14 (0.7.16 available)
+  url_launcher_android 6.3.35 (6.3.36 available)
+  vector_math 2.4.3 (2.4.4 available)
+  yet_another_json_isolate 2.1.1 (2.1.2 available)
+Got dependencies!
+37 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing gold-hub...                                           
+
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/src/alerts.dart:118:7 • use_null_aware_elements
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/finger_pager.dart:162:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/finger_pager.dart:169:11 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/login_screen.dart:9:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/login_screen.dart:271:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/plans.dart:636:9 • curly_braces_in_flow_control_structures
+   info • 'getToken' is deprecated and shouldn't be used. Use register() and onRegistered instead. Try replacing the use of the deprecated member with the replacement • lib/src/push/web_token_io.dart:37:18 • deprecated_member_use
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/push_screen.dart:17:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/server_care.dart:213:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/server_care.dart:330:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/server_care.dart:709:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/server_care.dart:742:7 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/shop/extra_tabs.dart:145:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/shop/voice_note.dart:36:9 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/support_inbox.dart:102:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/support_inbox.dart:368:7 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens.dart:21:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens.dart:53:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens.dart:172:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens.dart:304:3 • prefer_const_constructors_in_immutables
+   info • Constructors for public widgets should have a named 'key' parameter. Try adding a named parameter to the constructor • lib/src/tool_screens_2.dart:14:3 • use_key_in_widget_constructors
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_2.dart:14:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_2.dart:278:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_2.dart:502:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_2.dart:576:11 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_2.dart:604:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_2.dart:708:3 • prefer_const_constructors_in_immutables
+   info • Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' • lib/src/tool_screens_3.dart:108:7 • use_null_aware_elements
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:120:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:214:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:339:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:456:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:547:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:836:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_3.dart:865:11 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:956:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_3.dart:986:9 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1085:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_3.dart:1166:9 • curly_braces_in_flow_control_structures
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_3.dart:1238:9 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1365:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1460:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1626:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1679:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/tool_screens_3.dart:1726:9 • curly_braces_in_flow_control_structures
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:1773:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:2006:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_3.dart:2085:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_4.dart:100:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tool_screens_5.dart:48:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tools_section.dart:101:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tools_section.dart:127:3 • prefer_const_constructors_in_immutables
+   info • Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration • lib/src/tools_section.dart:171:3 • prefer_const_constructors_in_immutables
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/src/web_rollback.dart:157:9 • curly_braces_in_flow_control_structures
+   info • Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;` • test/screenshots/chats_preview_test.dart:3:27 • unintended_html_in_doc_comment
+   info • The import of 'package:gold_hub/src/support_inbox.dart' is unnecessary because all of the used elements are also provided by the import of 'package:gold_hub/src/tool_screens_4.dart'. Try removing the import directive • test/screenshots/messages_1230_preview_test.dart:19:8 • unnecessary_import
+   info • The import of 'package:gold_hub/src/support_inbox.dart' is unnecessary because all of the used elements are also provided by the import of 'package:gold_hub/src/tool_screens_4.dart'. Try removing the import directive • test/screenshots/support_session_preview_test.dart:15:8 • unnecessary_import
+
+57 issues found. (ran in 15.5s)
