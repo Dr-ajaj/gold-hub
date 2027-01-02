@@ -569,7 +569,7 @@ class _Ribbon {
   final ({List<Offset> at, List<Color> colors, List<(Offset, Offset)> hem})
   _front, _back;
 
-  static const _across = 9, _stations = 96;
+  static const _across = 11, _stations = 170;
 
   /// The part of the length that is in the air when its head is [head]
   /// (0 .. 1) of the way through.
@@ -642,8 +642,9 @@ class _Ribbon {
         at.add(centre + Offset(q.x * see, q.y * see) * width);
         final lit = (face.x * light.x + face.y * light.y + face.z * light.z)
             .abs();
-        var shade = (.14 + .56 * lit + .3 * math.cos(fold)).clamp(0.0, 1.0);
-        if (p.z < 0) shade *= .7;
+        var shade = (.18 + .56 * lit + .24 * math.cos(fold)).clamp(0.0, 1.0);
+        // Dimmer the further back, without a step where it passes behind.
+        shade *= .85 + .15 * (p.z * 2.2).clamp(-1.0, 1.0);
         final colour = shade < .55
             ? Color.lerp(colors[0], colors[1], shade / .55)!
             : Color.lerp(colors[1], colors[2], (shade - .55) / .45)!;
@@ -689,8 +690,8 @@ class _Ribbon {
       ..strokeWidth = .9
       ..strokeCap = StrokeCap.round
       ..color = const Color(0x55F6E9D2);
-    for (final (a, b) in part.hem) {
-      canvas.drawLine(a, b, hem);
-    }
+    canvas.drawPoints(ui.PointMode.lines, [
+      for (final (a, b) in part.hem) ...[a, b],
+    ], hem);
   }
 }
