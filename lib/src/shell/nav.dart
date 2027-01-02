@@ -43,6 +43,7 @@ Widget _item(
   required double height,
   required Color activeBg,
   double iconSize = 19,
+  bool flash = true,
 }) {
   final fg = on ? HubColors.text : HubColors.label;
   return Material(
@@ -50,6 +51,9 @@ Widget _item(
     borderRadius: BorderRadius.circular(999),
     child: InkWell(
       key: ValueKey('nav_$i'),
+      // The bar marks a press by its flowing mark alone.
+      splashFactory: flash ? null : NoSplash.splashFactory,
+      overlayColor: flash ? null : WidgetStatePropertyAll(Colors.transparent),
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: SizedBox(
@@ -250,6 +254,7 @@ class _FloatingNavState extends State<FloatingNav>
                 width: FloatingNav.itemWidth,
                 height: FloatingNav.itemHeight,
                 activeBg: Colors.transparent,
+                flash: false,
               ),
             ],
           ],
